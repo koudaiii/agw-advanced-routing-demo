@@ -53,6 +53,7 @@
 | `deploy/canary-check.sh` | 指定した URI に 100 回連続で送り、`x-backend-srv` からサーバー別の件数と割合を表示します。カナリアは `FRONTEND=<IP>:8080` |
 | `deploy/lb-check.sh` | 指定した URI に件数分 (既定は同時 6 件) 送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。サーバー選択は `FRONTEND=<IP>:8110`、`:8120`、`:8130` |
 | `deploy/test.sh` | シミュレーターのシナリオを curl で実機に送り、応答したサーバーを一覧表示します |
+| `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `FRONTEND=<IP> ./e2e.sh` |
 | `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイドと Ignite 2026 の発表まとめだけを GitHub Pages で公開します。シミュレーターは任意の URL に多数の要求を送れるため公開せず、シミュレーターへのリンクはこのリポジトリ内のファイルを指します。トップ ページ (`index.html`) は英語ガイドのコピーで、日本語のブラウザーでは日本語ガイドを開きます。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、シミュレーターを含むリポジトリ全体が公開されます |
 
 ## 手順

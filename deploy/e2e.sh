@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+# End-to-end checks against the real gateway for behavior the simulator only assumes.
+# test.sh replays the simulator's scenarios; this script probes the edges of those assumptions
+# (rule overlap, case, duplicate headers, path normalization, query strings, WAF on every listener,
+# pool selection counts). It does not change the gateway or stop any server.
+#
+# Each check prints PASS / FAIL against the expected result, or OBSERVE when the behavior has not been
+# confirmed yet (OBSERVE never fails the run). Once an OBSERVE result is confirmed on the real gateway,
+# record it in the README with the date and turn it into an expect_* check.
+#
+# Usage:
+#   FRONTEND=<gateway IP> ./e2e.sh            # N (pool selection count) defaults to 100
+#   FRONTEND=<gateway IP> N=200 ./e2e.sh
+#   FRONTEND=<gateway IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
+# D changes the gateway (and sets 90:10 again at the end); it needs az login and Azure CLI 2.92.0 or later.
+# RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
+# Exit code: 0 when no check failed, 1 otherwise.
+set -uo pipefail
+: "${FRONTEND:?Set FRONTEND to the gateway public IP or host name (no port)}"
+N="${N:-100}"
+DESKTOP_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/131.0"
+IPHONE_UA="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"
+pass=0 fail=0 observe=0
+
+# Sends one request and prints the result as "srv=<name>", "loc=<Location>", or "code=<HTTP code>".
+probe() { # port, path, curl args...
+  local port="$1" path="$2"; shift 2
+  local out code srv loc
+  out="$(curl -s -o /dev/null -D - --max-time 10 --path-as-is -A "$DESKTOP_UA" "$@" "http://$FRONTEND:$port$path")"
+  out="$(printf '%s' "$out" | tr -d '\r')"
+  code="$(printf '%s\n' "$out" | head -1 | awk '{print $2}')"
+  # head -1: with -I (HEAD) curl writes the headers to both stdout and -D.
+  srv="$(printf '%s\n' "$out" | awk -F': ' 'tolower($1)=="x-backend-srv"{print $2}' | head -1)"
+  loc="$(printf '%s\n' "$out" | awk -F': ' 'tolower($1)=="location"{print $2}' | head -1)"
+  if [ -n "$srv" ]; then echo "srv=$srv"
+  elif [ -n "$loc" ]; then echo "loc=$loc"
+  else echo "code=${code:-ERR}"
+  fi
+}
+
+report() { # status, id, label, expected, actual
+  printf '%-7s %-4s %-46s expected %-28s got %s\n' "$1" "$2" "$3" "$4" "$5"
+}
+
+expect() { # id, label, expected (srv=... | loc=... | code=...), port, path, curl args...
+  local id="$1" label="$2" want="$3"; shift 3
+  local got; got="$(probe "$@")"
+  if [ "$got" = "$want" ]; then pass=$((pass + 1)); report PASS "$id" "$label" "$want" "$got"
+  else fail=$((fail + 1)); report FAIL "$id" "$label" "$want" "$got"
+  fi
+}
+
+observe() { # id, label, note, port, path, curl args...
+  local id="$1" label="$2" note="$3"; shift 3
+  local got; got="$(probe "$@")"
+  observe=$((observe + 1)); report OBSERVE "$id" "$label" "($note)" "$got"
+}
+
+# Sends N requests and checks how many reached one server: count within [min, max].
+expect_count() { # id, label, server, min, max, port, path, curl args...
+  local id="$1" label="$2" server="$3" min="$4" max="$5"; shift 5
+  local tally hits
+  tally="$(for _ in $(seq 1 "$N"); do probe "$@"; done | sort | uniq -c | sort -rn \
+    | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
+  hits="$(printf '%s\n' "$tally" | tr ' ' '\n' | awk -F: -v s="srv=$server" '$1==s{print $2}')"
+  hits="${hits:-0}"
+  if [ "$hits" -ge "$min" ] && [ "$hits" -le "$max" ]; then
+    pass=$((pass + 1)); report PASS "$id" "$label" "$server $min-$max/$N" "$tally"
+  else
+    fail=$((fail + 1)); report FAIL "$id" "$label" "$server $min-$max/$N" "$tally"
+  fi
+}
+
+# ---------- D. Canary weight changes without downtime (opt-in: CANARY_STEPS) ----------
+# Changes the weights of canaryMap / canary-split on the live gateway with the Azure CLI (2.92.0 or later),
+# one step at a time, while a background loop keeps sending requests to :8080 and :80 (5 per second each).
+# A step passes when no request failed (non-2xx/3xx or timeout) during and after the update, and the
+# srv-web share after the update is within 10 points of the configured share. main.bicep stays at 90:10;
+# the script always sets 90:10 again on exit.
+RG="${RG:-rg-agw-advrouting-demo}"
+AGW="${AGW:-agwdemo-agw}"
+SETTLE="${SETTLE:-30}"   # seconds to wait after an update before counting the split
+WATCH_LOG=""
+WATCH_PID=""
+WEIGHT_PATH=""
+
+canary_rule() { # az args...
+  az network application-gateway advanced-routing-map rule "$@" \
+    -g "$RG" --gateway-name "$AGW" --map-name canaryMap -n canary-split
+}
+
+# The CLI has no weight option, so --set writes the weights. Find the property path from rule show.
+find_weight_path() {
+  local p
+  for p in backendAddressPoolsAndSettings properties.backendAddressPoolsAndSettings; do
+    if [ -n "$(canary_rule show --query "$p[0].weight" -o tsv 2>/dev/null)" ]; then
+      WEIGHT_PATH="$p"; return 0
+    fi
+  done
+  echo "Could not find the weights in 'rule show' output; check Azure CLI 2.92.0+ and az login." >&2
+  return 1
+}
+
+current_weights() {
+  canary_rule show --query "join(':', $WEIGHT_PATH[].to_string(weight))" -o tsv
+}
+
+set_weights() { # web, canary
+  canary_rule update --set "$WEIGHT_PATH[0].weight=$1" --set "$WEIGHT_PATH[1].weight=$2" -o none
+}
+
+watch_start() {
+  WATCH_LOG="$(mktemp)"
+  (
+    while :; do
+      for port in 8080 80; do
+        line="$(curl -s -o /dev/null --max-time 5 -A "$DESKTOP_UA" \
+          -w "%{http_code} %{time_total}" "http://$FRONTEND:$port/app/home" 2>/dev/null)"
+        echo "$(date +%s) $port ${line:-000 5}"
+      done
+      sleep 0.2
+    done
+  ) >> "$WATCH_LOG" &
+  WATCH_PID=$!
+}
+
+# Failed requests (code 000 = timeout or reset, or 4xx/5xx) logged at or after a given epoch second.
+watch_failures_since() { # epoch, port
+  awk -v t="$1" -v p="$2" '$1>=t && $2==p && ($3=="000" || $3>=400){n++} END{print n+0}' "$WATCH_LOG"
+}
+
+watch_max_time_since() { # epoch, port
+  awk -v t="$1" -v p="$2" '$1>=t && $2==p && $4>m{m=$4} END{printf "%.2f", m+0}' "$WATCH_LOG"
+}
+
+canary_cleanup() {
+  [ -n "$WATCH_PID" ] && kill "$WATCH_PID" 2>/dev/null
+  if [ -n "$WEIGHT_PATH" ] && [ "$(current_weights)" != "90:10" ]; then
+    echo "Restoring canary-split to 90:10"
+    set_weights 90 10
+  fi
+  [ -n "$WATCH_LOG" ] && rm -f "$WATCH_LOG"
+}
+
+canary_steps() {
+  echo
+  echo "== D. Canary weight changes on $AGW (steps: $CANARY_STEPS, then 90:10)"
+  find_weight_path || { fail=$((fail + 1)); return; }
+  echo "   current weights: $(current_weights)"
+  trap canary_cleanup EXIT
+  watch_start
+  local step web new t0 t1 f8080 f80 want got
+  for step in $CANARY_STEPS 90:10; do
+    web="${step%%:*}" new="${step##*:}"
+    t0="$(date +%s)"
+    if ! set_weights "$web" "$new"; then
+      fail=$((fail + 1)); report FAIL D1 "Set weights $step" "update succeeds" "az error"; continue
+    fi
+    t1="$(date +%s)"
+    sleep "$SETTLE"
+    f8080="$(watch_failures_since "$t0" 8080)" f80="$(watch_failures_since "$t0" 80)"
+    if [ "$f8080" -eq 0 ] && [ "$f80" -eq 0 ]; then
+      pass=$((pass + 1)); report PASS D1 "No failed requests while setting $step" "0 on :8080 / :80" "update $((t1 - t0)) s, max $(watch_max_time_since "$t0" 8080) s"
+    else
+      fail=$((fail + 1)); report FAIL D1 "No failed requests while setting $step" "0 on :8080 / :80" ":8080 $f8080, :80 $f80"
+    fi
+    want=$((N * web / (web + new)))
+    expect_count D2 "Split after $step (srv-web)" srv-web \
+      $(( want - N / 10 < 0 ? 0 : want - N / 10 )) $(( want + N / 10 > N ? N : want + N / 10 )) 8080 /app/home
+    # Requests between steps belong to the next step's window, so reset the log.
+    : > "$WATCH_LOG"
+  done
+  got="$(current_weights)"
+  [ "$got" = "90:10" ] || { fail=$((fail + 1)); report FAIL D3 "Weights restored" "90:10" "$got"; }
+}
+
+echo "== A. Advanced rule matching (port 80 unless noted)"
+expect  A1  "Partner + Tenant: lower priority value wins"   srv=srv-partner 80 /app/home -H "X-Partner-Id: fabrikam" -H "X-Tenant-Id: customer-1"
+expect  A1b "Tenant + Mobile UA: tenant (20) beats mobile (60)" srv=srv-tenant 80 /app/home -H "X-Tenant-Id: customer-1" -A "$IPHONE_UA"
+expect  A2  "Header name is case-insensitive"               srv=srv-partner 80 /api/orders -H "x-partner-id: fabrikam"
+expect  A3  "Value list is case-sensitive (Fabrikam)"       srv=srv-web     80 /api/orders -H "X-Partner-Id: Fabrikam"
+expect  A3b "Flag value NEW is not new (:8100)"             srv=srv-flag-off 8100 / -H "X-Feature: NEW"
+expect  A3c "Flag value New is not new (:8100)"             srv=srv-flag-off 8100 / -H "X-Feature: New"
+expect  A3d "Flag header name x-feature (:8100)"            srv=srv-flag-on  8100 / -H "x-feature: new"
+observe A4  "Duplicate header: other, then fabrikam"        "unconfirmed" 80 /api/orders -H "X-Partner-Id: other" -H "X-Partner-Id: fabrikam"
+observe A4b "Comma-joined value: other, fabrikam"           "unconfirmed" 80 /api/orders -H "X-Partner-Id: other, fabrikam"
+observe A5  "Value with surrounding spaces ' 2 '"           "unconfirmed" 80 /api/orders -H "X-Api-Version:  2 "
+expect  A6  "Tenant path /app (no slash)"                   srv=srv-tenant 80 /app      -H "X-Tenant-Id: customer-1"
+expect  A6b "Tenant path /app/"                             srv=srv-tenant 80 /app/     -H "X-Tenant-Id: customer-1"
+expect  A6c "Tenant path /application does not match"       srv=srv-web    80 /application -H "X-Tenant-Id: customer-1"
+expect  A6d "Tenant path /APP/home (regex is case-sensitive)" srv=srv-web  80 /APP/home -H "X-Tenant-Id: customer-1"
+expect  A6e "Tenant id customer-1x does not match"          srv=srv-web    80 /app/home -H "X-Tenant-Id: customer-1x"
+observe A7  "Dot segments /app/../api/orders + API v2"      "normalized? WAF 403?" 80 /app/../api/orders -H "X-Api-Version: 2"
+observe A7b "Dot segment /api/./orders + API v2"            "normalized? WAF 403?" 80 /api/./orders -H "X-Api-Version: 2"
+observe A8  "Query value SUMMER"                            "unconfirmed" 80 "/landing?campaign=SUMMER"
+observe A8b "Query key Campaign"                            "unconfirmed" 80 "/landing?Campaign=summer"
+observe A8c "Duplicate key campaign=x&campaign=summer"      "unconfirmed" 80 "/landing?campaign=x&campaign=summer"
+observe A8d "Encoded value sum%6Der"                        "decoded?"    80 "/landing?campaign=sum%6Der"
+expect  A9  "Campaign redirect keeps the query string"      "loc=https://www.contoso.com/campaign?campaign=summer&utm=mail" 80 "/landing?campaign=summer&utm=mail"
+expect  A10 "POST matches API v2"                           srv=srv-api-v2 80 /api/orders/1001 -X POST -H "X-Api-Version: 2"
+expect  A10b "HEAD matches API v2"                          srv=srv-api-v2 80 /api/orders/1001 -I -H "X-Api-Version: 2"
+
+echo
+echo "== B. WAF on every listener (User-Agent rule BlockDemoUA)"
+for port in 80 8080 8090 8100 8110 8120 8130; do
+  expect "B1" "WAF blocks agw-block-demo on :$port" code=403 "$port" /app/home -A agw-block-demo
+done
+
+echo
+echo "== C. Pool selection counts ($N requests each)"
+expect_count C1 "Priority (:8090): all to srv-primary" srv-primary "$N" "$N" 8090 /app/home
+# 90:10 split: accept 80%-97% on srv-web so a fair run does not fail by chance.
+expect_count C2 "Canary (:8080): about 90% srv-web" srv-web $((N * 80 / 100)) $((N * 97 / 100)) 8080 /app/home
+
+if [ -n "${CANARY_STEPS:-}" ]; then
+  canary_steps
+fi
+
+echo
+echo "PASS $pass  FAIL $fail  OBSERVE $observe"
+[ "$fail" -eq 0 ]
