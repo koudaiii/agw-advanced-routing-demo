@@ -14,8 +14,10 @@
 #   FRONTEND=<gateway IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
 #   FRONTEND=<gateway IP> INFLIGHT=1 ./e2e.sh   # also E: in-flight requests during a weight change
 #   FRONTEND=<gateway IP> INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15 s responses
+#   FRONTEND=<gateway IP> POOL_AFFINITY=1 ./e2e.sh   # also F: weighted pool selection with cookie affinity
 # D changes the gateway (and sets 90:10 again at the end) through az rest; it needs az login and python3.
 # E also adds temporary slow servers to both canary pools and removes them at the end (same needs).
+# F turns affinity on for hs-pool-web for the duration and off again at the end (same needs).
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
 # Exit code: 0 when no check failed, 1 otherwise.
 set -uo pipefail
@@ -443,9 +445,107 @@ inflight_check() {
   fi
 }
 
-# One EXIT handler for D and E: remove E's temporary servers, stop D's monitor, set 90:10 again.
+# ---------- F. Weighted pool selection with cookie affinity (opt-in: POOL_AFFINITY=1) ----------
+# Learn (advanced load balancing): with cookie-based affinity on, weighted pool selection pins existing
+# sessions to their pool with a cookie, so a weight change affects new sessions only. F turns affinity on
+# for hs-pool-web (the setting both canary-split pools use) for the duration, keeps client X on srv-web,
+# sets the weights to 0:100, and checks that X stays on srv-web (F2) while cookie-less requests go to
+# srv-canary (F3). Then it sets 90:10 and affinity off again, also after a failure (F4 checks both).
+# Meanwhile port 80's default pool (pool-web, hs-pool-web) has affinity on as well. Needs az login, python3.
+POOL_AFFINITY_SETUP=""
+
+# Sets cookieBasedAffinity of hs-pool-web in a gateway JSON. Exits 3 when it already has that value.
+affinity_json() { # file, Enabled|Disabled
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+path, value = sys.argv[1:3]
+gw = json.load(open(path))
+hs = next(h for h in gw["properties"]["backendHttpSettingsCollection"] if h["name"] == "hs-pool-web")
+if hs["properties"].get("cookieBasedAffinity") == value:
+    sys.exit(3)
+hs["properties"]["cookieBasedAffinity"] = value
+json.dump(gw, open(path, "w"))
+PY
+}
+
+set_affinity() { # Enabled|Disabled
+  gw_get || return 1
+  affinity_json "$GW_JSON" "$1"
+  case $? in 0) gw_put ;; 3) return 0 ;; *) return 1 ;; esac
+}
+
+current_affinity() {
+  az rest --method get --url "$GW_URL" > "$GW_JSON" && python3 -c 'import json, sys
+gw = json.load(open(sys.argv[1]))
+print(next(h for h in gw["properties"]["backendHttpSettingsCollection"] if h["name"] == "hs-pool-web")["properties"].get("cookieBasedAffinity"))' "$GW_JSON"
+}
+
+pool_affinity_restore() {
+  [ -n "$POOL_AFFINITY_SETUP" ] || return 0
+  echo "   turning affinity off on hs-pool-web"
+  set_affinity Disabled || { echo "Could not turn affinity off on hs-pool-web; run deploy.sh again." >&2; return 1; }
+  POOL_AFFINITY_SETUP=""
+}
+
+pool_affinity_check() {
+  echo
+  echo "== F. Weighted pool selection with cookie affinity (POOL_AFFINITY=1)"
+  local before jar tally srv _ names
+  if [ -z "$GW_URL" ] && ! gw_url_init; then
+    fail=$((fail + 1)); report FAIL F0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
+  fi
+  if ! before="$(current_weights)" || [ "$before" != "90:10" ]; then
+    fail=$((fail + 1)); report FAIL F0 "Canary weights before F" "90:10" "${before:-error}"; GW_URL=""; return
+  fi
+  trap on_exit EXIT
+  POOL_AFFINITY_SETUP=1
+  echo "   turning affinity on for hs-pool-web (both canary pools); this takes a few minutes"
+  if ! set_affinity Enabled; then
+    fail=$((fail + 1)); report FAIL F0 "Turn affinity on for hs-pool-web" "update succeeds" "az error"; pool_affinity_restore; return
+  fi
+  # Client X: a cookie jar that has reached srv-web. A miss (srv-canary) starts a new jar.
+  jar="$(mktemp)"; srv=""
+  for _ in $(seq 1 20); do
+    : > "$jar"
+    srv="$(probe 8080 /app/home -c "$jar" -b "$jar")"
+    [ "$srv" = "srv=srv-web" ] && break
+  done
+  if [ "$srv" != "srv=srv-web" ]; then
+    fail=$((fail + 1)); report FAIL F0 "Client X reaches srv-web with affinity on" "srv=srv-web within 20 tries" "${srv:-none}"
+    rm -f "$jar"; pool_affinity_restore; return
+  fi
+  pass=$((pass + 1)); report PASS F0 "Client X reaches srv-web with affinity on" "srv=srv-web" "ready"
+  names="$(awk '(!/^#/ || /^#HttpOnly_/) && NF >= 7 {printf "%s%s", sep, $6; sep=" "}' "$jar")"
+  observe=$((observe + 1)); report OBSERVE F1 "Cookies X got from :8080 with affinity on" "(names)" "${names:-none}"
+  set_weights 0 100 || { fail=$((fail + 1)); report FAIL F2 "Set weights 0:100" "update succeeds" "az error"; }
+  tally="$(for _ in $(seq 1 "$N"); do probe 8080 /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
+  if [ "$tally" = "srv=srv-web:$N" ]; then
+    pass=$((pass + 1)); report PASS F2 "After 0:100, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
+  else
+    fail=$((fail + 1)); report FAIL F2 "After 0:100, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
+  fi
+  tally="$(for _ in $(seq 1 "$N"); do probe 8080 /app/home; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
+  if [ "$tally" = "srv=srv-canary:$N" ]; then
+    pass=$((pass + 1)); report PASS F3 "After 0:100, requests without a cookie go to srv-canary" "srv=srv-canary:$N" "$tally"
+  else
+    fail=$((fail + 1)); report FAIL F3 "After 0:100, requests without a cookie go to srv-canary" "srv=srv-canary:$N" "$tally"
+  fi
+  rm -f "$jar"
+  set_weights 90 10 || echo "Could not set 90:10 here; on_exit tries again." >&2
+  pool_affinity_restore
+  local w a; w="$(current_weights)"; a="$(current_affinity)"
+  if [ "$w" = "90:10" ] && [ "$a" = "Disabled" ]; then
+    pass=$((pass + 1)); report PASS F4 "Weights and affinity restored" "90:10, Disabled" "$w, $a"
+  else
+    fail=$((fail + 1)); report FAIL F4 "Weights and affinity restored" "90:10, Disabled" "$w, $a"
+  fi
+}
+
+# One EXIT handler for D, E and F: remove E's temporary servers, turn F's affinity off, stop D's monitor,
+# set 90:10 again.
 on_exit() {
   inflight_teardown
+  pool_affinity_restore
   canary_cleanup
 }
 
@@ -523,6 +623,9 @@ if [ -n "${CANARY_STEPS:-}" ]; then
 fi
 if [ "${INFLIGHT:-}" = 1 ]; then
   inflight_check
+fi
+if [ "${POOL_AFFINITY:-}" = 1 ]; then
+  pool_affinity_check
 fi
 
 echo
