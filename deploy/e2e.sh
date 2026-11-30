@@ -84,12 +84,15 @@ expect_count() { # id, label, server, min, max, port, path, curl args...
 # API_VERSION (2026-03-01, the version main.bicep uses), changing only the two weights. GET returns
 # the single backendAddressPool / backendHttpSettings next to backendAddressPoolsAndSettings, and PUT
 # rejects both forms together, so the single form is dropped on multi-pool rules before the PUT.
+# The PUT carries If-Match with the GET's ETag, so a change made by another test in between is not
+# overwritten (the PUT fails with 412 instead).
 # A CLI update on 2026-11-30 removed every multi-pool setting on the gateway (#148).
 # Needs az login and python3.
 #
-# The monitor runs where this script runs. On 2026-11-30 a home network dropped about 1 in 10 TCP SYNs
-# to port 8080 even with no change (port 80 and 8110 were fine; from VM 1 in Azure 0 of 450 failed),
-# so D1 can fail for reasons outside the gateway. Run D from Azure (Cloud Shell or a VM) for a clean
+# The monitor runs where this script runs. On 2026-11-30, from a client outside Azure, about 1 in 10
+# TCP connections to port 8080 timed out even with no change (ports 80, 8090, 8100, 8110, 8130 were
+# fine; from VM 1 in Azure 0 of 450 failed). The cause is outside the gateway but not identified yet,
+# so D1 can fail for reasons unrelated to the weight change. Run D from Azure (Cloud Shell or a VM) for a clean
 # result; on that day, a monitor on VM 1 saw 0 failures in 2,240 requests per port over all four steps.
 RG="${RG:-rg-agw-advrouting-demo}"
 AGW="${AGW:-agwdemo-agw}"
@@ -147,10 +150,17 @@ current_weights() {
 }
 
 set_weights() { # web, canary
-  local state
+  local state etag
   az rest --method get --url "$GW_URL" > "$GW_JSON" || return 1
+  etag="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["etag"])' "$GW_JSON")" || return 1
   canary_weights_json "$GW_JSON" "$1" "$2" > /dev/null || return 1
-  az rest --method put --url "$GW_URL" --body "@$GW_JSON" -o none || return 1
+  # If-Match: if anything else updated the gateway after our GET, the PUT fails with 412
+  # (PreconditionFailedEtagMismatch) instead of overwriting that change. Checked on 2026-11-30.
+  if ! az rest --method put --url "$GW_URL" --headers "If-Match=$etag" --body "@$GW_JSON" -o none; then
+    echo "PUT refused. If the error is PreconditionFailed, the gateway changed after the GET (another" >&2
+    echo "update ran at the same time); nothing was overwritten. Run D again when it is idle." >&2
+    return 1
+  fi
   # The PUT returns while the gateway is still updating; wait for Succeeded.
   for _ in $(seq 1 120); do
     state="$(az rest --method get --url "$GW_URL" --query properties.provisioningState -o tsv)"

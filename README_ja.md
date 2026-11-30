@@ -168,7 +168,7 @@ node --test backend/server.test.js tests/simulator.test.mjs
   - パス: `/app/../api/orders` は WAF に遮断されます (403)。`/api/./orders` は正規化されてから照合され、一致します。
   - クエリ文字列: 同じ名前が複数あるときは、どれかの値が一致すれば一致します。エンコードされた値 (`sum%6Der`) は、デコードしてから照合されます。リダイレクトは、送られたクエリ文字列をそのまま引き継ぎます。
   - WAF の User-Agent のルールは、7 つのリスナーすべてで 403 を返します。
-  - カナリアの割合の変更 (70:30 → 50:50 → 0:100 → 90:10、`CANARY_STEPS`) では、要求は 1 件も落ちませんでした。VM 1 から監視し、8080 番と 80 番にそれぞれ 2,240 件を送って失敗は 0 件でした。更新は 1 回 24〜56 秒で、比率は更新が終わる前に切り替わりました。セクション D は Azure 内から実行してください。家庭のネットワークからは、構成を何も変えなくても、8080 番への接続の約 1 割が落ちました。
+  - カナリアの割合の変更 (70:30 → 50:50 → 0:100 → 90:10、`CANARY_STEPS`) では、要求は 1 件も落ちませんでした。VM 1 から監視し、8080 番と 80 番にそれぞれ 2,240 件を送って失敗は 0 件でした。更新は 1 回 24〜56 秒で、比率は更新が終わる前に切り替わりました。セクション D は Azure 内から実行してください。Azure の外のクライアントからは、構成を何も変えなくても、8080 番への接続の約 1 割がタイムアウトしました (ほかのポートでは起きませんでした。原因はゲートウェイの外にありますが、まだ特定できていません)。
   - Azure CLI 2.93.0 では、このゲートウェイの構成を変更できません。同じ値を書き戻すだけの `advanced-routing-map rule update` (優先度を同じ値で更新) で、複数プールの設定 (カナリアの重み、優先度のプール、Least Connections) がすべて消えました。`deploy.sh` を再実行するまで、8080 番の要求はすべて `srv-canary` に送られました (#148)。`e2e.sh` は、代わりに `az rest` で API 2026-03-01 を使います。
 - ARM API の確認 (2026-11-20): テンプレートは API バージョン 2026-03-01、2026-05-01、2026-07-01 のどれでも検証に成功します。高度なルールは、単一プール (`backendAddressPool`) と複数プール (`backendAddressPoolsAndSettings` + `poolSelectionAlgorithm`) のどちらも指定できます。`loadDistributionPolicy` だけを指定すると、ARM は `ApplicationGatewayAdvancedRoutingRuleMustReference` で拒否します。Bicep 0.49.2 は `loadDistributionPolicy` を BCP037 で指摘します。
 - Microsoft Learn には「パブリック プレビュー中は Header 条件のみサポート」とも書かれています。Path、QueryString、ClientIP、Method の条件の作成に失敗した場合は、そのルールを Header 条件だけにしてください。
