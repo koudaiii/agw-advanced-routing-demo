@@ -12,7 +12,7 @@
 #   FRONTEND=<gateway IP> ./e2e.sh            # N (pool selection count) defaults to 100
 #   FRONTEND=<gateway IP> N=200 ./e2e.sh
 #   FRONTEND=<gateway IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
-# D changes the gateway (and sets 90:10 again at the end); it needs az login and Azure CLI 2.92.0 or later.
+# D changes the gateway (and sets 90:10 again at the end) through az rest; it needs az login and python3.
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
 # Exit code: 0 when no check failed, 1 otherwise.
 set -uo pipefail
@@ -72,41 +72,74 @@ expect_count() { # id, label, server, min, max, port, path, curl args...
 }
 
 # ---------- D. Canary weight changes without downtime (opt-in: CANARY_STEPS) ----------
-# Changes the weights of canaryMap / canary-split on the live gateway with the Azure CLI (2.92.0 or later),
-# one step at a time, while a background loop keeps sending requests to :8080 and :80 (5 per second each).
+# Changes the weights of canaryMap / canary-split on the live gateway, one step at a time, while a
+# background loop keeps sending requests to :8080 and :80 (5 per second each).
 # A step passes when no request failed (non-2xx/3xx or timeout) during and after the update, and the
 # srv-web share after the update is within 10 points of the configured share. main.bicep stays at 90:10;
 # the script always sets 90:10 again on exit.
+#
+# Why az rest and not `az network application-gateway advanced-routing-map rule update`: the CLI (2.93.0)
+# sends the whole gateway with API version 2026-01-01, and its schema has no backendAddressPoolsAndSettings
+# or weight, so a CLI update could drop the multi-pool settings. az rest GETs and PUTs the gateway with
+# API_VERSION (2026-03-01, the version main.bicep uses), changing only the two weights.
+# Needs az login and python3.
 RG="${RG:-rg-agw-advrouting-demo}"
 AGW="${AGW:-agwdemo-agw}"
+API_VERSION="${API_VERSION:-2026-03-01}"
 SETTLE="${SETTLE:-30}"   # seconds to wait after an update before counting the split
 WATCH_LOG=""
 WATCH_PID=""
-WEIGHT_PATH=""
+GW_URL=""
+GW_JSON=""
 
-canary_rule() { # az args...
-  az network application-gateway advanced-routing-map rule "$@" \
-    -g "$RG" --gateway-name "$AGW" --map-name canaryMap -n canary-split
+gw_url_init() {
+  local sub
+  sub="$(az account show --query id -o tsv)" || return 1
+  GW_URL="https://management.azure.com/subscriptions/$sub/resourceGroups/$RG/providers/Microsoft.Network/applicationGateways/$AGW?api-version=$API_VERSION"
+  GW_JSON="$(mktemp)"
 }
 
-# The CLI has no weight option, so --set writes the weights. Find the property path from rule show.
-find_weight_path() {
-  local p
-  for p in backendAddressPoolsAndSettings properties.backendAddressPoolsAndSettings; do
-    if [ -n "$(canary_rule show --query "$p[0].weight" -o tsv 2>/dev/null)" ]; then
-      WEIGHT_PATH="$p"; return 0
-    fi
-  done
-  echo "Could not find the weights in 'rule show' output; check Azure CLI 2.92.0+ and az login." >&2
-  return 1
+# Reads (2 args: file) or writes (4 args: file, web, canary) the canary-split weights in a gateway JSON.
+# Prints the weights as web:canary. Exits 1 when the rule or its two weighted pools are missing.
+canary_weights_json() { # file [web canary]
+  python3 - "$@" <<'PY'
+import json, sys
+path, new = sys.argv[1], sys.argv[2:]
+gw = json.load(open(path))
+try:
+    amap = next(m for m in gw["properties"]["advancedRoutingMaps"] if m["name"] == "canaryMap")
+    rule = next(r for r in amap["properties"]["advancedRoutingRules"] if r["name"] == "canary-split")
+    pools = rule["properties"]["backendAddressPoolsAndSettings"]
+except (KeyError, StopIteration):
+    sys.exit("canaryMap / canary-split / backendAddressPoolsAndSettings not found in the gateway")
+names = [p["backendAddressPool"]["id"].rsplit("/", 1)[-1] for p in pools]
+if names != ["pool-web", "pool-canary"]:
+    sys.exit(f"unexpected pools in canary-split: {names}")
+if new:
+    for p, w in zip(pools, new):
+        p["weight"] = int(w)
+    json.dump(gw, open(path, "w"))
+print(":".join(str(p.get("weight")) for p in pools))
+PY
 }
 
 current_weights() {
-  canary_rule show --query "join(':', $WEIGHT_PATH[].to_string(weight))" -o tsv
+  az rest --method get --url "$GW_URL" > "$GW_JSON" && canary_weights_json "$GW_JSON"
 }
 
 set_weights() { # web, canary
-  canary_rule update --set "$WEIGHT_PATH[0].weight=$1" --set "$WEIGHT_PATH[1].weight=$2" -o none
+  local state
+  az rest --method get --url "$GW_URL" > "$GW_JSON" || return 1
+  canary_weights_json "$GW_JSON" "$1" "$2" > /dev/null || return 1
+  az rest --method put --url "$GW_URL" --body "@$GW_JSON" -o none || return 1
+  # The PUT returns while the gateway is still updating; wait for Succeeded.
+  for _ in $(seq 1 120); do
+    state="$(az rest --method get --url "$GW_URL" --query properties.provisioningState -o tsv)"
+    [ "$state" = "Succeeded" ] && return 0
+    [ "$state" = "Failed" ] && return 1
+    sleep 10
+  done
+  return 1
 }
 
 watch_start() {
@@ -135,18 +168,23 @@ watch_max_time_since() { # epoch, port
 
 canary_cleanup() {
   [ -n "$WATCH_PID" ] && kill "$WATCH_PID" 2>/dev/null
-  if [ -n "$WEIGHT_PATH" ] && [ "$(current_weights)" != "90:10" ]; then
+  if [ -n "$GW_URL" ] && [ "$(current_weights)" != "90:10" ]; then
     echo "Restoring canary-split to 90:10"
-    set_weights 90 10
+    set_weights 90 10 || echo "Could not restore 90:10; run deploy.sh again." >&2
   fi
-  [ -n "$WATCH_LOG" ] && rm -f "$WATCH_LOG"
+  rm -f "$WATCH_LOG" "$GW_JSON"
 }
 
 canary_steps() {
   echo
   echo "== D. Canary weight changes on $AGW (steps: $CANARY_STEPS, then 90:10)"
-  find_weight_path || { fail=$((fail + 1)); return; }
-  echo "   current weights: $(current_weights)"
+  # Read the weights before changing anything; stop if the gateway does not look as expected.
+  local before
+  if ! gw_url_init || ! before="$(current_weights)"; then
+    fail=$((fail + 1)); report FAIL D0 "Read canary-split weights (API $API_VERSION)" "web:canary" "error (see above)"
+    GW_URL=""; return
+  fi
+  echo "   current weights: $before"
   trap canary_cleanup EXIT
   watch_start
   local step web new t0 t1 f8080 f80 want got
