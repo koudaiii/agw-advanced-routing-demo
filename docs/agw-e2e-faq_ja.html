@@ -78,6 +78,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <li><a href="#read">結果はどう読むか</a></li>
 <li><a href="#checks">何を確かめているか</a></li>
 <li><a href="#restore">D はゲートウェイを変えるのか、元に戻るのか</a></li>
+<li><a href="#inflight">更新中に、処理中の要求や張っている接続はどうなるか</a></li>
 <li><a href="#cli">重みを Azure CLI で変えないのはなぜか</a></li>
 <li><a href="#drops">D1 が FAIL になる、件数に ERR が混じるのはなぜか</a></li>
 <li><a href="#azure">D を Azure 内から実行するには</a></li>
@@ -92,7 +93,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="need"><h2>実行に何が必要か <a class="hlink" href="#need" aria-label="この見出しへのリンク">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">対象</th><th scope="col">必要なもの</th></tr></thead><tbody>
 <tr><td>A〜C (構成を変えない確認)</td><td><code>deploy.sh</code> でデプロイ済みの環境と、そのフロントエンド IP。手元には bash と curl があればよい</td></tr>
-<tr><td>D (カナリアの重みの変更)</td><td>上に加えて <code>az login</code> と python3。対象のサブスクリプションを既定にしておく。Azure CLI のバージョンは問わない (<code>az rest</code> と <code>az account show</code> しか使わない)</td></tr>
+<tr><td>D、E (カナリアの重みの変更)</td><td>上に加えて <code>az login</code> と python3。対象のサブスクリプションを既定にしておく。Azure CLI のバージョンは問わない (<code>az rest</code> と <code>az account show</code> しか使わない)</td></tr>
 </tbody></table></div>
 <p>デプロイの直後は、VM の初期化 (cloud-init) が終わるまで 502 が返ることがあります。先に <code>test.sh</code> を実行し、すべて 200 (WAF の行は 403) になってから <code>e2e.sh</code> を実行してください。</p>
 </section>
@@ -100,7 +101,8 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="run"><h2>どう実行するか <a class="hlink" href="#run" aria-label="この見出しへのリンク">#</a></h2>
 <pre><code>cd deploy
 FRONTEND=&lt;フロントエンド IP&gt; ./e2e.sh                                # A〜C (数分)
-FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)</code></pre>
+FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)
+FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 ./e2e.sh                     # A〜C と E (10〜15 分)</code></pre>
 <p><code>FRONTEND</code> にはポートを付けません。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8130) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">変数</th><th scope="col">既定値</th><th scope="col">意味</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>C と D2 で、比率を数えるために送る件数</td></tr>
@@ -108,6 +110,7 @@ FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e
 <tr><td><code>RG</code> / <code>AGW</code></td><td><code>rg-agw-advrouting-demo</code> / <code>agwdemo-agw</code></td><td>D で変更するリソース グループとゲートウェイ (<code>deploy.sh</code> の既定値と同じ)</td></tr>
 <tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>D で GET と PUT に使う API バージョン</td></tr>
 <tr><td><code>SETTLE</code></td><td>30</td><td>D で、更新が終わってから比率を数え始めるまでの秒数</td></tr>
+<tr><td><code>INFLIGHT</code></td><td>(なし)</td><td><code>1</code> のときだけ E を実行する</td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(なし)</td><td>ファイル名を指定すると、D の監視ログ (時刻、ポート、HTTP コード、応答時間、curl のエラー) を残す</td></tr>
 </tbody></table></div>
 </section>
@@ -131,6 +134,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>B</td><td>WAF の User-Agent のルール (<code>BlockDemoUA</code>) が、7 つのリスナーすべてで 403 を返すか</td><td>なし</td></tr>
 <tr><td>C</td><td>件数による確認。優先度ベース (8090) ではすべて <code>srv-primary</code> に届くか、カナリア (8080) では srv-web が 80〜97% か</td><td>なし</td></tr>
 <tr><td>D</td><td>カナリアの重みを段階的に変えても要求が落ちないか (D1)、変えた後の比率が設定どおりか (D2、±10 ポイント)、最後に 90:10 に戻ったか (D3)</td><td>重みを一時的に変える</td></tr>
+<tr><td>E</td><td>張りっぱなしの接続で 100 件を送りながら重みを変え、処理中の要求が切られないか (E1)、タイムアウトや 4xx/5xx がないか (E2)、待機中の接続がいくつ閉じられたか (E3、OBSERVE)、一時的なサーバーを消せたか (E4)。<a href="#inflight">次の次の項目</a>を参照</td><td>重みと、両方のカナリアのプールを一時的に変える</td></tr>
 </tbody></table></div>
 </section>
 
@@ -144,6 +148,18 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <li>更新の状態が <code>Succeeded</code> になるまで待つ</li>
 </ol>
 <p>D の前に重みを読み、<code>canary-split</code> に <code>pool-web</code> と <code>pool-canary</code> が見つからなければ、何も変えずに D0 を FAIL として止まります。</p>
+</section>
+
+<section id="inflight"><h2>更新中に、処理中の要求や張っている接続はどうなるか <a class="hlink" href="#inflight" aria-label="この見出しへのリンク">#</a></h2>
+<p>D の監視は要求のたびに新しい接続を張るので、すでに張っている接続のことはわかりません。E (<code>INFLIGHT=1</code>) は、張りっぱなしの接続 (keep-alive) 10 本で 10 件ずつ、合わせて 100 件を送りながら、重みを 70:30 に変えて 90:10 に戻します。応答が終わる前に更新が進むよう、カナリアの 2 つのプールに、応答に 3 秒かかるサーバーを 1 台ずつ一時的に足します。</p>
+<p>プールに登録できるのはアドレスだけで、ポートはプールの HTTP 設定 (<code>hs-pool-web</code>、8080 番) で決まります。そこで E は、VM 1 と VM 2 の既存の NIC に 2 つめのプライベート IP を足し、その IP の 8080 番を遅いサーバーへ転送します (VM 1 は既存の <code>srv-slow</code>、VM 2 は一時的に起動する <code>srv-slow-canary</code>)。終了時には、プール、VM の転送、NIC の IP を順に消します。<code>pool-web</code> は 80 番の既定のプールでもあるので、E の間は 80 番の既定の要求も半分ほどが 3 秒かかります。NIC に IP を足している間、既存の通信 (8080 番と 80 番) は 1 件も失敗しませんでした。</p>
+<p>2026-11-30 に 2 回実行した結果は次のとおりです。1 回目は手作業、2 回目は E として実行しました。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">更新の時点での接続の状態</th><th scope="col">1 回目</th><th scope="col">2 回目</th><th scope="col">どうなったか</th></tr></thead><tbody>
+<tr><td>待機中 (要求の合間)</td><td>5 本</td><td>6 本</td><td>更新の途中 (PUT の開始から約 12 秒後) に、予告なく一斉に閉じられた。その接続で次に送った要求は、送った直後に失敗した (<code>RemoteDisconnected</code>)</td></tr>
+<tr><td>処理中 (3 秒の応答を待っている途中)</td><td>5 本</td><td>4 本</td><td>応答は最後まで 200 で返り、その応答に <code>Connection: close</code> が付いて、接続が閉じられた</td></tr>
+</tbody></table></div>
+<p>どちらの回も、処理中の要求が途中で切られたことはなく、タイムアウトや 4xx/5xx もありませんでした。挙動は、既存のサーバー (<code>srv-web</code>) と、カナリアのサーバー (<code>srv-canary</code>) と、遅いサーバーとで同じでした。何も更新しない状態で同じ 100 件を送ったときは、閉じられた接続は 0 本でした。</p>
+<p>このため、重みの変更でサービスが止まる時間はありません。ただし、更新の時点で待機していた接続は閉じられるので、閉じられた接続を使い回して送り直さないクライアントでは、その接続で送った次の要求が 1 件エラーになります。ブラウザーや多くの HTTP ライブラリは、GET のように何度送っても結果が変わらない要求なら自動で送り直すことが多いので、利用者には見えない可能性が高いと考えられます。この点は、E で使った Python の <code>http.client</code> (送り直さない) でしか確かめていません。</p>
 </section>
 
 <section id="cli"><h2>重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h2>

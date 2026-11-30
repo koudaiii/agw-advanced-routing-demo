@@ -78,6 +78,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <li><a href="#read">How do I read the results?</a></li>
 <li><a href="#checks">What does it check?</a></li>
 <li><a href="#restore">Does D change the gateway, and does it restore it?</a></li>
+<li><a href="#inflight">What happens to in-flight requests and open connections during an update?</a></li>
 <li><a href="#cli">Why not change the weights with the Azure CLI?</a></li>
 <li><a href="#drops">Why does D1 fail, or ERR show up in the counts?</a></li>
 <li><a href="#azure">How do I run D from inside Azure?</a></li>
@@ -92,7 +93,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="need"><h2>What does it need? <a class="hlink" href="#need" aria-label="Link to this heading">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">Part</th><th scope="col">Needs</th></tr></thead><tbody>
 <tr><td>A–C (no configuration change)</td><td>An environment deployed with <code>deploy.sh</code> and its frontend IP. Locally, bash and curl</td></tr>
-<tr><td>D (canary weight changes)</td><td>The above, plus <code>az login</code> (with the target subscription as the default) and python3. Any Azure CLI version works; D only uses <code>az rest</code> and <code>az account show</code></td></tr>
+<tr><td>D, E (canary weight changes)</td><td>The above, plus <code>az login</code> (with the target subscription as the default) and python3. Any Azure CLI version works; D only uses <code>az rest</code> and <code>az account show</code></td></tr>
 </tbody></table></div>
 <p>Right after a deployment, the backends can return 502 until the VM bootstrap (cloud-init) finishes. Run <code>test.sh</code> first, and start <code>e2e.sh</code> once every line shows 200 (403 on the WAF line).</p>
 </section>
@@ -100,7 +101,8 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="run"><h2>How do I run it? <a class="hlink" href="#run" aria-label="Link to this heading">#</a></h2>
 <pre><code>cd deploy
 FRONTEND=&lt;frontend IP&gt; ./e2e.sh                                # A–C (a few minutes)
-FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)</code></pre>
+FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
+FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)</code></pre>
 <p>Pass <code>FRONTEND</code> without a port; the script adds each listener's port (80, 8080, 8090, 8100, 8110–8130). Other settings are environment variables.</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>Requests sent to count a split in C and D2</td></tr>
@@ -108,6 +110,7 @@ FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C
 <tr><td><code>RG</code> / <code>AGW</code></td><td><code>rg-agw-advrouting-demo</code> / <code>agwdemo-agw</code></td><td>Resource group and gateway that D changes (the <code>deploy.sh</code> defaults)</td></tr>
 <tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>API version for D's GET and PUT</td></tr>
 <tr><td><code>SETTLE</code></td><td>30</td><td>Seconds D waits after an update before it counts the split</td></tr>
+<tr><td><code>INFLIGHT</code></td><td>(none)</td><td>Runs E only when set to <code>1</code></td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(none)</td><td>A file name to keep D's monitor log (time, port, HTTP code, response time, curl error)</td></tr>
 </tbody></table></div>
 </section>
@@ -131,6 +134,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>B</td><td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all seven listeners</td><td>No</td></tr>
 <tr><td>C</td><td>Counts: priority-based selection (8090) sends everything to <code>srv-primary</code>; the canary (8080) sends 80–97% to srv-web</td><td>No</td></tr>
 <tr><td>D</td><td>No request is dropped while the canary weights change step by step (D1), the split after each change matches the weights within 10 points (D2), and the weights end at 90:10 (D3)</td><td>Changes the weights for a while</td></tr>
+<tr><td>E</td><td>Changes the weights while 100 requests go over keep-alive connections: no in-flight request is cut (E1), no timeout or 4xx/5xx (E2), how many idle connections were closed (E3, OBSERVE), and the temporary servers are removed (E4). See <a href="#inflight">the in-flight question</a></td><td>Changes the weights and both canary pools for a while</td></tr>
 </tbody></table></div>
 </section>
 
@@ -144,6 +148,18 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <li>Wait until the provisioning state is <code>Succeeded</code>.</li>
 </ol>
 <p>Before changing anything, D reads the weights. If <code>canary-split</code> does not have <code>pool-web</code> and <code>pool-canary</code>, it stops with D0 FAIL and changes nothing.</p>
+</section>
+
+<section id="inflight"><h2>What happens to in-flight requests and open connections during an update? <a class="hlink" href="#inflight" aria-label="Link to this heading">#</a></h2>
+<p>D's monitor opens a new connection per request, so it says nothing about connections that are already open. E (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change to 70:30 and back to 90:10. So that responses are still on their way while the update runs, it adds a server that takes 3 seconds per request to each canary pool for the duration.</p>
+<p>A pool member is an address only; its port comes from the pool's HTTP settings (<code>hs-pool-web</code>, 8080). So E adds a second private IP to the existing NICs of VM 1 and VM 2 and redirects port 8080 of that IP to a slow server (the existing <code>srv-slow</code> on VM 1, a temporary <code>srv-slow-canary</code> on VM 2). At the end it removes the pool members, the redirects, and the extra IPs, in that order. <code>pool-web</code> is also port 80's default pool, so during E half of port 80's default requests take 3 seconds too. While the IPs were added to the NICs, no existing request (ports 8080 and 80) failed.</p>
+<p>Two runs on November 30, 2026, the first by hand and the second as E:</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Connection state at the update</th><th scope="col">Run 1</th><th scope="col">Run 2</th><th scope="col">What happened</th></tr></thead><tbody>
+<tr><td>Idle (between requests)</td><td>5</td><td>6</td><td>Closed all at once without notice, partway through the update (about 12 s after the PUT started). The next request on such a connection failed as soon as it was sent (<code>RemoteDisconnected</code>)</td></tr>
+<tr><td>In flight (waiting for a 3 s response)</td><td>5</td><td>4</td><td>The response arrived in full with 200 and carried <code>Connection: close</code>; then the connection was closed</td></tr>
+</tbody></table></div>
+<p>In both runs no in-flight request was cut, and there was no timeout or 4xx/5xx. The behavior was the same for the existing server (<code>srv-web</code>), the canary server (<code>srv-canary</code>), and the slow servers. The same 100 requests with no update closed no connection.</p>
+<p>So a weight change has no time during which the service is down. But connections that are idle at the update are closed, so a client that reuses such a connection and does not retry gets one error for its next request on it. Browsers and many HTTP libraries retry idempotent requests such as GET on their own, so users probably do not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by E.</p>
 </section>
 
 <section id="cli"><h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h2>

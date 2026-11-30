@@ -12,7 +12,9 @@
 #   FRONTEND=<gateway IP> ./e2e.sh            # N (pool selection count) defaults to 100
 #   FRONTEND=<gateway IP> N=200 ./e2e.sh
 #   FRONTEND=<gateway IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
+#   FRONTEND=<gateway IP> INFLIGHT=1 ./e2e.sh   # also E: in-flight requests during a weight change
 # D changes the gateway (and sets 90:10 again at the end) through az rest; it needs az login and python3.
+# E also adds temporary slow servers to both canary pools and removes them at the end (same needs).
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
 # Exit code: 0 when no check failed, 1 otherwise.
 set -uo pipefail
@@ -103,6 +105,8 @@ WATCH_LOG=""
 WATCH_PID=""
 GW_URL=""
 GW_JSON=""
+GW_ETAG=""
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
 gw_url_init() {
   local sub
@@ -130,17 +134,6 @@ if names != ["pool-web", "pool-canary"]:
 if new:
     for p, w in zip(pools, new):
         p["weight"] = int(w)
-    # GET also returns a single backendAddressPool / backendHttpSettings on rules that use
-    # backendAddressPoolsAndSettings, and PUT rejects both forms together
-    # (ApplicationGatewayRuleCannotReferenceMultiplePoolForms). Drop the single form on those rules.
-    rules = [r for m in gw["properties"].get("advancedRoutingMaps", [])
-             for r in m["properties"].get("advancedRoutingRules", [])]
-    rules += gw["properties"].get("requestRoutingRules", [])
-    for r in rules:
-        rp = r.get("properties", {})
-        if rp.get("backendAddressPoolsAndSettings"):
-            rp.pop("backendAddressPool", None)
-            rp.pop("backendHttpSettings", None)
     json.dump(gw, open(path, "w"))
 print(":".join(str(p.get("weight")) for p in pools))
 PY
@@ -150,16 +143,33 @@ current_weights() {
   az rest --method get --url "$GW_URL" > "$GW_JSON" && canary_weights_json "$GW_JSON"
 }
 
-set_weights() { # web, canary
-  local state etag
+# GET the whole gateway into GW_JSON and keep its ETag for the PUT.
+gw_get() {
   az rest --method get --url "$GW_URL" > "$GW_JSON" || return 1
-  etag="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["etag"])' "$GW_JSON")" || return 1
-  canary_weights_json "$GW_JSON" "$1" "$2" > /dev/null || return 1
+  GW_ETAG="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["etag"])' "$GW_JSON")"
+}
+
+# PUT GW_JSON back and wait until the update finishes.
+gw_put() {
+  local state
+  # GET also returns a single backendAddressPool / backendHttpSettings on rules that use
+  # backendAddressPoolsAndSettings, and PUT rejects both forms together
+  # (ApplicationGatewayRuleCannotReferenceMultiplePoolForms). Drop the single form on those rules.
+  python3 - "$GW_JSON" <<'PY' || return 1
+import json, sys
+path = sys.argv[1]; gw = json.load(open(path)); p = gw["properties"]
+rules = [r for m in p.get("advancedRoutingMaps", []) for r in m["properties"].get("advancedRoutingRules", [])]
+for r in rules + p.get("requestRoutingRules", []):
+    rp = r.get("properties", {})
+    if rp.get("backendAddressPoolsAndSettings"):
+        rp.pop("backendAddressPool", None); rp.pop("backendHttpSettings", None)
+json.dump(gw, open(path, "w"))
+PY
   # If-Match: if anything else updated the gateway after our GET, the PUT fails with 412
   # (PreconditionFailedEtagMismatch) instead of overwriting that change. Checked on 2026-11-30.
-  if ! az rest --method put --url "$GW_URL" --headers "If-Match=$etag" --body "@$GW_JSON" -o none; then
+  if ! az rest --method put --url "$GW_URL" --headers "If-Match=$GW_ETAG" --body "@$GW_JSON" -o none; then
     echo "PUT refused. If the error is PreconditionFailed, the gateway changed after the GET (another" >&2
-    echo "update ran at the same time); nothing was overwritten. Run D again when it is idle." >&2
+    echo "update ran at the same time); nothing was overwritten. Run again when it is idle." >&2
     return 1
   fi
   # The PUT returns while the gateway is still updating; wait for Succeeded.
@@ -170,6 +180,12 @@ set_weights() { # web, canary
     sleep 10
   done
   return 1
+}
+
+set_weights() { # web, canary
+  gw_get || return 1
+  canary_weights_json "$GW_JSON" "$1" "$2" > /dev/null || return 1
+  gw_put
 }
 
 watch_start() {
@@ -224,7 +240,7 @@ canary_steps() {
     GW_URL=""; return
   fi
   echo "   current weights: $before"
-  trap canary_cleanup EXIT
+  trap on_exit EXIT
   watch_start
   local step web new t0 t1 f8080 f80 want got
   for step in $CANARY_STEPS 90:10; do
@@ -252,6 +268,170 @@ canary_steps() {
   done
   got="$(current_weights)"
   [ "$got" = "90:10" ] || { fail=$((fail + 1)); report FAIL D3 "Weights restored" "90:10" "$got"; }
+}
+
+# ---------- E. In-flight requests and keep-alive connections during a weight change (opt-in: INFLIGHT=1) ----------
+# Adds a slow server (3 s per request) to each canary pool for the duration of the check:
+#   pool-web    += SLOW_WEB_IP    (a second IP on VM 1's NIC; its port 8080 is redirected to srv-slow, 8086)
+#   pool-canary += SLOW_CANARY_IP (a second IP on VM 2's NIC; its port 8080 is redirected to a temporary
+#                                  srv-slow-canary, 8095)
+# A pool member is an address only; the port comes from the pool's HTTP settings (hs-pool-web, 8080),
+# so a second IP plus an iptables redirect is how srv-slow gets into a pool on port 8080. pool-web is
+# also the default pool of port 80, so port 80 is slow for half of its default requests meanwhile.
+# Then e2e-inflight.py sends 100 requests over 10 keep-alive connections (half of them take 3 s) while
+# the weights change to 70:30 and back to 90:10. Everything is removed again at the end (also after a
+# failure). Adding the IP configurations to the NICs did not disturb existing traffic (2026-11-30).
+# Needs az login and python3.
+SLOW_WEB_IP="${SLOW_WEB_IP:-192.168.1.20}"
+SLOW_CANARY_IP="${SLOW_CANARY_IP:-192.168.1.21}"
+VM1="${VM1:-agwdemo-backend}"
+VM2="${VM2:-agwdemo-backend-canary}"
+SLOW_IPCONFIG="${SLOW_IPCONFIG:-ipconfig-e2e-slow}"
+INFLIGHT_SETUP=""
+
+vm_run() { # vm, script
+  az vm run-command invoke -g "$RG" -n "$1" --command-id RunShellScript --scripts "$2" \
+    --query "value[0].message" -o tsv 2>/dev/null
+}
+
+# True when a VM script printed the marker. (Not "vm_run | grep -q": with pipefail, grep -q exiting
+# early can fail the pipeline even when the marker was found.)
+vm_ok() { # vm, script, marker
+  local out; out="$(vm_run "$1" "$2")"; [[ "$out" == *"$3"* ]]
+}
+
+# Adds (add) or removes (remove) the slow servers in pool-web / pool-canary of GW_JSON.
+# Exits 3 when there is nothing to change.
+slow_pools_json() { # file, add|remove
+  python3 - "$1" "$2" "$SLOW_WEB_IP" "$SLOW_CANARY_IP" <<'PY'
+import json, sys
+path, mode, web_ip, canary_ip = sys.argv[1:5]
+gw = json.load(open(path)); changed = False
+pools = {x["name"]: x for x in gw["properties"]["backendAddressPools"]}
+for name, ip in (("pool-web", web_ip), ("pool-canary", canary_ip)):
+    addrs = pools[name]["properties"].setdefault("backendAddresses", [])
+    has = any(a.get("ipAddress") == ip for a in addrs)
+    if mode == "add" and not has:
+        addrs.append({"ipAddress": ip}); changed = True
+    if mode == "remove" and has:
+        addrs[:] = [a for a in addrs if a.get("ipAddress") != ip]; changed = True
+if not changed:
+    sys.exit(3)
+json.dump(gw, open(path, "w"))
+PY
+}
+
+redirect_script() { # ip, to-port: add the IP to eth0 and redirect its port 8080 (idempotent)
+  echo "ip addr add $1/24 dev eth0 2>/dev/null; \
+iptables -t nat -C PREROUTING -d $1 -p tcp --dport 8080 -j REDIRECT --to-ports $2 2>/dev/null \
+|| iptables -t nat -A PREROUTING -d $1 -p tcp --dport 8080 -j REDIRECT --to-ports $2; echo redirect-ok"
+}
+
+unredirect_script() { # ip, to-port
+  echo "while iptables -t nat -C PREROUTING -d $1 -p tcp --dport 8080 -j REDIRECT --to-ports $2 2>/dev/null; \
+do iptables -t nat -D PREROUTING -d $1 -p tcp --dport 8080 -j REDIRECT --to-ports $2; done; \
+ip addr del $1/24 dev eth0 2>/dev/null; echo unredirect-ok"
+}
+
+inflight_setup() {
+  INFLIGHT_SETUP=1   # from here on, on_exit tears everything down, also after a half-done setup
+  local nic ip
+  for nic_ip in "$VM1-nic:$SLOW_WEB_IP" "$VM2-nic:$SLOW_CANARY_IP"; do
+    nic="${nic_ip%%:*}" ip="${nic_ip##*:}"
+    az network nic ip-config show -g "$RG" --nic-name "$nic" -n "$SLOW_IPCONFIG" -o none 2>/dev/null \
+      || az network nic ip-config create -g "$RG" --nic-name "$nic" -n "$SLOW_IPCONFIG" \
+           --private-ip-address "$ip" -o none 2>/dev/null || { echo "   could not add $ip to $nic" >&2; return 1; }
+  done
+  vm_ok "$VM1" "$(redirect_script "$SLOW_WEB_IP" 8086)" redirect-ok \
+    || { echo "   VM 1: could not redirect $SLOW_WEB_IP:8080 to srv-slow" >&2; return 1; }
+  vm_ok "$VM2" "printf 'SERVER_NAME=srv-slow-canary\nPORT=8095\nSERVER_LABEL=\"Slow canary (3 s, e2e.sh E)\"\nSERVER_COLOR=\"#b91c1c\"\nDELAY_MS=3000\n' \
+> /etc/agw-demo/srv-slow-canary.env && systemctl start agw-srv@srv-slow-canary && $(redirect_script "$SLOW_CANARY_IP" 8095)" redirect-ok \
+    || { echo "   VM 2: could not start srv-slow-canary or redirect $SLOW_CANARY_IP:8080" >&2; return 1; }
+  gw_get || return 1
+  slow_pools_json "$GW_JSON" add
+  case $? in 0) gw_put || { echo "   could not add the slow servers to the pools" >&2; return 1; } ;; 3) ;; *) return 1 ;; esac
+  # Wait until the health probe lets srv-slow take requests (the probe runs every 30 s).
+  local _ i seen
+  for _ in $(seq 1 18); do
+    seen="$(for i in 1 2 3 4 5 6; do probe 8080 /app/home; done)"
+    [[ "$seen" == *"srv=srv-slow"* ]] && return 0
+    sleep 10
+  done
+  echo "   srv-slow did not answer on :8080 within 3 minutes" >&2
+  return 1
+}
+
+inflight_teardown() {
+  [ -n "$INFLIGHT_SETUP" ] || return 0
+  local ok=1 nic
+  echo "   removing the temporary slow servers"
+  if gw_get; then
+    slow_pools_json "$GW_JSON" remove; case $? in 0) gw_put || ok="" ;; 3) ;; *) ok="" ;; esac
+  else ok=""; fi
+  vm_ok "$VM1" "$(unredirect_script "$SLOW_WEB_IP" 8086)" unredirect-ok || ok=""
+  vm_ok "$VM2" "systemctl stop agw-srv@srv-slow-canary 2>/dev/null; rm -f /etc/agw-demo/srv-slow-canary.env; \
+$(unredirect_script "$SLOW_CANARY_IP" 8095)" unredirect-ok || ok=""
+  for nic in "$VM1-nic" "$VM2-nic"; do
+    if az network nic ip-config show -g "$RG" --nic-name "$nic" -n "$SLOW_IPCONFIG" -o none 2>/dev/null; then
+      az network nic ip-config delete -g "$RG" --nic-name "$nic" -n "$SLOW_IPCONFIG" -o none 2>/dev/null || ok=""
+    fi
+  done
+  INFLIGHT_SETUP=""
+  [ -n "$ok" ] || { echo "Could not remove everything; run deploy.sh again." >&2; return 1; }
+}
+
+inflight_check() {
+  echo
+  echo "== E. In-flight requests and keep-alive connections during a weight change (INFLIGHT=1)"
+  local before log summary v
+  if [ -z "$GW_URL" ] && ! gw_url_init; then
+    fail=$((fail + 1)); report FAIL E0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
+  fi
+  if ! before="$(current_weights)"; then
+    fail=$((fail + 1)); report FAIL E0 "Read canary-split weights" "web:canary" "error (see above)"; GW_URL=""; return
+  fi
+  trap on_exit EXIT
+  echo "   adding a slow server (3 s) to pool-web and pool-canary; this takes a few minutes"
+  if ! inflight_setup; then
+    fail=$((fail + 1)); report FAIL E0 "Add slow servers to both canary pools" "srv-slow answers on :8080" "setup failed"
+    inflight_teardown; return
+  fi
+  pass=$((pass + 1)); report PASS E0 "Add slow servers to both canary pools" "srv-slow answers on :8080" "ready"
+  log="$(mktemp)"
+  python3 "$HERE/e2e-inflight.py" --host "$FRONTEND" --port 8080 > "$log" 2>&1 &
+  local cpid=$!
+  sleep 2
+  set_weights 70 30 || { fail=$((fail + 1)); report FAIL E0 "Set weights 70:30" "update succeeds" "az error"; }
+  wait "$cpid"
+  set_weights 90 10 || echo "Could not set 90:10 here; on_exit tries again." >&2
+  [ -n "${WATCH_KEEP:-}" ] && { echo "# E: requests during the 70:30 update"; cat "$log"; } >> "$WATCH_KEEP"
+  summary="$(grep '^SUMMARY' "$log")"; rm -f "$log"
+  v() { printf '%s\n' "$summary" | tr ' ' '\n' | awk -F= -v k="$1" '$1==k{print $2}'; }
+  if [ "$(v cut_inflight)" = "0" ]; then
+    pass=$((pass + 1)); report PASS E1 "No in-flight request is cut by the update" "cut_inflight=0" "$summary"
+  else
+    fail=$((fail + 1)); report FAIL E1 "No in-flight request is cut by the update" "cut_inflight=0" "$summary"
+  fi
+  if [ "$(v timeout)" = "0" ] && [ "$(v error)" = "0" ]; then
+    pass=$((pass + 1)); report PASS E2 "No timeout or 4xx/5xx during the update" "timeout=0 error=0" "ok=$(v ok)"
+  else
+    fail=$((fail + 1)); report FAIL E2 "No timeout or 4xx/5xx during the update" "timeout=0 error=0" "$summary"
+  fi
+  # How many idle connections were closed (the next request on them failed at once) and how many
+  # responses ended with Connection: close depends on timing; on 2026-11-30 it was 5 and 5.
+  observe=$((observe + 1)); report OBSERVE E3 "Idle keep-alive connections closed by the update" "(timing-dependent)" \
+    "cut_idle=$(v cut_idle) close_after_response=$(v close_after_response)"
+  if inflight_teardown; then
+    pass=$((pass + 1)); report PASS E4 "Temporary slow servers removed" "pools, VMs, NICs as before" "removed"
+  else
+    fail=$((fail + 1)); report FAIL E4 "Temporary slow servers removed" "pools, VMs, NICs as before" "see above"
+  fi
+}
+
+# One EXIT handler for D and E: remove E's temporary servers, stop D's monitor, set 90:10 again.
+on_exit() {
+  inflight_teardown
+  canary_cleanup
 }
 
 echo "== A. Advanced rule matching (port 80 unless noted)"
@@ -300,6 +480,9 @@ expect_count C2 "Canary (:8080): about 90% srv-web" srv-web $((N * 80 / 100)) $(
 
 if [ -n "${CANARY_STEPS:-}" ]; then
   canary_steps
+fi
+if [ "${INFLIGHT:-}" = 1 ]; then
+  inflight_check
 fi
 
 echo
