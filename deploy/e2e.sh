@@ -81,8 +81,16 @@ expect_count() { # id, label, server, min, max, port, path, curl args...
 # Why az rest and not `az network application-gateway advanced-routing-map rule update`: the CLI (2.93.0)
 # sends the whole gateway with API version 2026-01-01, and its schema has no backendAddressPoolsAndSettings
 # or weight, so a CLI update could drop the multi-pool settings. az rest GETs and PUTs the gateway with
-# API_VERSION (2026-03-01, the version main.bicep uses), changing only the two weights.
+# API_VERSION (2026-03-01, the version main.bicep uses), changing only the two weights. GET returns
+# the single backendAddressPool / backendHttpSettings next to backendAddressPoolsAndSettings, and PUT
+# rejects both forms together, so the single form is dropped on multi-pool rules before the PUT.
+# A CLI update on 2026-11-30 removed every multi-pool setting on the gateway (#148).
 # Needs az login and python3.
+#
+# The monitor runs where this script runs. On 2026-11-30 a home network dropped about 1 in 10 TCP SYNs
+# to port 8080 even with no change (port 80 and 8110 were fine; from VM 1 in Azure 0 of 450 failed),
+# so D1 can fail for reasons outside the gateway. Run D from Azure (Cloud Shell or a VM) for a clean
+# result; on that day, a monitor on VM 1 saw 0 failures in 2,240 requests per port over all four steps.
 RG="${RG:-rg-agw-advrouting-demo}"
 AGW="${AGW:-agwdemo-agw}"
 API_VERSION="${API_VERSION:-2026-03-01}"
@@ -118,6 +126,17 @@ if names != ["pool-web", "pool-canary"]:
 if new:
     for p, w in zip(pools, new):
         p["weight"] = int(w)
+    # GET also returns a single backendAddressPool / backendHttpSettings on rules that use
+    # backendAddressPoolsAndSettings, and PUT rejects both forms together
+    # (ApplicationGatewayRuleCannotReferenceMultiplePoolForms). Drop the single form on those rules.
+    rules = [r for m in gw["properties"].get("advancedRoutingMaps", [])
+             for r in m["properties"].get("advancedRoutingRules", [])]
+    rules += gw["properties"].get("requestRoutingRules", [])
+    for r in rules:
+        rp = r.get("properties", {})
+        if rp.get("backendAddressPoolsAndSettings"):
+            rp.pop("backendAddressPool", None)
+            rp.pop("backendHttpSettings", None)
     json.dump(gw, open(path, "w"))
 print(":".join(str(p.get("weight")) for p in pools))
 PY
@@ -147,8 +166,9 @@ watch_start() {
   (
     while :; do
       for port in 8080 80; do
+        # Fields: epoch port code seconds [curl error message]
         line="$(curl -s -o /dev/null --max-time 5 -A "$DESKTOP_UA" \
-          -w "%{http_code} %{time_total}" "http://$FRONTEND:$port/app/home" 2>/dev/null)"
+          -w "%{http_code} %{time_total} %{errormsg}" "http://$FRONTEND:$port/app/home" 2>/dev/null)"
         echo "$(date +%s) $port ${line:-000 5}"
       done
       sleep 0.2
@@ -164,6 +184,14 @@ watch_failures_since() { # epoch, port
 
 watch_max_time_since() { # epoch, port
   awk -v t="$1" -v p="$2" '$1>=t && $2==p && $4>m{m=$4} END{printf "%.2f", m+0}' "$WATCH_LOG"
+}
+
+# When the failures happened, relative to the start of the update, and what curl saw.
+watch_failure_detail() { # epoch, port
+  awk -v t="$1" -v p="$2" '$1>=t && $2==p && ($3=="000" || $3>=400){
+      d=$1-t; if(n==0||d<a)a=d; if(d>b)b=d; n++
+      msg=$3; for(i=5;i<=NF;i++) msg=msg " " $i; k[msg]++ }
+    END{ if(n){ printf "at +%d..+%d s:", a, b; for(m in k) printf " [%s] x%d", m, k[m] } }' "$WATCH_LOG"
 }
 
 canary_cleanup() {
@@ -200,12 +228,15 @@ canary_steps() {
     if [ "$f8080" -eq 0 ] && [ "$f80" -eq 0 ]; then
       pass=$((pass + 1)); report PASS D1 "No failed requests while setting $step" "0 on :8080 / :80" "update $((t1 - t0)) s, max $(watch_max_time_since "$t0" 8080) s"
     else
-      fail=$((fail + 1)); report FAIL D1 "No failed requests while setting $step" "0 on :8080 / :80" ":8080 $f8080, :80 $f80"
+      fail=$((fail + 1)); report FAIL D1 "No failed requests while setting $step" "0 on :8080 / :80" ":8080 $f8080, :80 $f80 (update $((t1 - t0)) s)"
+      [ "$f8080" -gt 0 ] && echo "        :8080 $(watch_failure_detail "$t0" 8080)"
+      [ "$f80" -gt 0 ] && echo "        :80 $(watch_failure_detail "$t0" 80)"
     fi
     want=$((N * web / (web + new)))
     expect_count D2 "Split after $step (srv-web)" srv-web \
       $(( want - N / 10 < 0 ? 0 : want - N / 10 )) $(( want + N / 10 > N ? N : want + N / 10 )) 8080 /app/home
-    # Requests between steps belong to the next step's window, so reset the log.
+    # Requests between steps belong to the next step's window, so start a new log (kept if WATCH_KEEP is set).
+    [ -n "${WATCH_KEEP:-}" ] && { echo "# step $step: update $t0..$t1"; cat "$WATCH_LOG"; } >> "$WATCH_KEEP"
     : > "$WATCH_LOG"
   done
   got="$(current_weights)"
@@ -213,6 +244,7 @@ canary_steps() {
 }
 
 echo "== A. Advanced rule matching (port 80 unless noted)"
+# Confirmed on the real gateway on 2026-11-30 unless marked OBSERVE.
 expect  A1  "Partner + Tenant: lower priority value wins"   srv=srv-partner 80 /app/home -H "X-Partner-Id: fabrikam" -H "X-Tenant-Id: customer-1"
 expect  A1b "Tenant + Mobile UA: tenant (20) beats mobile (60)" srv=srv-tenant 80 /app/home -H "X-Tenant-Id: customer-1" -A "$IPHONE_UA"
 expect  A2  "Header name is case-insensitive"               srv=srv-partner 80 /api/orders -H "x-partner-id: fabrikam"
@@ -220,22 +252,28 @@ expect  A3  "Value list is case-sensitive (Fabrikam)"       srv=srv-web     80 /
 expect  A3b "Flag value NEW is not new (:8100)"             srv=srv-flag-off 8100 / -H "X-Feature: NEW"
 expect  A3c "Flag value New is not new (:8100)"             srv=srv-flag-off 8100 / -H "X-Feature: New"
 expect  A3d "Flag header name x-feature (:8100)"            srv=srv-flag-on  8100 / -H "x-feature: new"
-observe A4  "Duplicate header: other, then fabrikam"        "unconfirmed" 80 /api/orders -H "X-Partner-Id: other" -H "X-Partner-Id: fabrikam"
-observe A4b "Comma-joined value: other, fabrikam"           "unconfirmed" 80 /api/orders -H "X-Partner-Id: other, fabrikam"
-observe A5  "Value with surrounding spaces ' 2 '"           "unconfirmed" 80 /api/orders -H "X-Api-Version:  2 "
+expect  A4  "Duplicate header: other, then fabrikam"        srv=srv-partner 80 /api/orders -H "X-Partner-Id: other" -H "X-Partner-Id: fabrikam"
+expect  A4b "Duplicate header: fabrikam, then other"        srv=srv-partner 80 /api/orders -H "X-Partner-Id: fabrikam" -H "X-Partner-Id: other"
+expect  A4c "Comma-joined value 'other, fabrikam' no match" srv=srv-web     80 /api/orders -H "X-Partner-Id: other, fabrikam"
+expect  A5  "Spaces around the value are trimmed (' 2 ')"   srv=srv-api-v2  80 /api/orders -H "X-Api-Version:  2 "
 expect  A6  "Tenant path /app (no slash)"                   srv=srv-tenant 80 /app      -H "X-Tenant-Id: customer-1"
 expect  A6b "Tenant path /app/"                             srv=srv-tenant 80 /app/     -H "X-Tenant-Id: customer-1"
 expect  A6c "Tenant path /application does not match"       srv=srv-web    80 /application -H "X-Tenant-Id: customer-1"
-expect  A6d "Tenant path /APP/home (regex is case-sensitive)" srv=srv-web  80 /APP/home -H "X-Tenant-Id: customer-1"
+# Regex conditions ignore case: the gateway defaults propertyValueMatcher.ignoreCase to true (#149).
+expect  A6d "Path regex ignores case: /APP/home"            srv=srv-tenant 80 /APP/home -H "X-Tenant-Id: customer-1"
 expect  A6e "Tenant id customer-1x does not match"          srv=srv-web    80 /app/home -H "X-Tenant-Id: customer-1x"
-observe A7  "Dot segments /app/../api/orders + API v2"      "normalized? WAF 403?" 80 /app/../api/orders -H "X-Api-Version: 2"
-observe A7b "Dot segment /api/./orders + API v2"            "normalized? WAF 403?" 80 /api/./orders -H "X-Api-Version: 2"
-observe A8  "Query value SUMMER"                            "unconfirmed" 80 "/landing?campaign=SUMMER"
-observe A8b "Query key Campaign"                            "unconfirmed" 80 "/landing?Campaign=summer"
-observe A8c "Duplicate key campaign=x&campaign=summer"      "unconfirmed" 80 "/landing?campaign=x&campaign=summer"
-observe A8d "Encoded value sum%6Der"                        "decoded?"    80 "/landing?campaign=sum%6Der"
+expect  A6f "Header regex ignores case: CUSTOMER-1"         srv=srv-tenant 80 /app/home -H "X-Tenant-Id: CUSTOMER-1"
+expect  A6g "Header regex ignores case: UA (IPHONE)"        srv=srv-mobile 80 /app/home -A "Mozilla/5.0 (IPHONE)"
+expect  A7  "Dot segments /app/../ are blocked by WAF"      code=403       80 /app/../api/orders -H "X-Api-Version: 2"
+expect  A7b "Dot segment /api/./orders is normalized"       srv=srv-api-v2 80 /api/./orders -H "X-Api-Version: 2"
+expect  A8  "Query value is case-sensitive (SUMMER)"        srv=srv-web    80 "/landing?campaign=SUMMER"
+expect  A8b "Query name is case-sensitive (Campaign)"       srv=srv-web    80 "/landing?Campaign=summer"
+expect  A8c "Duplicate query name: any value matches"       "loc=https://www.contoso.com/campaign?campaign=x&campaign=summer" 80 "/landing?campaign=x&campaign=summer"
+expect  A8d "Encoded query value is decoded (sum%6Der)"     "loc=https://www.contoso.com/campaign?campaign=sum%6Der" 80 "/landing?campaign=sum%6Der"
 expect  A9  "Campaign redirect keeps the query string"      "loc=https://www.contoso.com/campaign?campaign=summer&utm=mail" 80 "/landing?campaign=summer&utm=mail"
-expect  A10 "POST matches API v2"                           srv=srv-api-v2 80 /api/orders/1001 -X POST -H "X-Api-Version: 2"
+# curl -X POST without data sends no Content-Length; the WAF (OWASP rules) blocks that with 403.
+expect  A10 "POST with a body matches API v2"               srv=srv-api-v2 80 /api/orders/1001 -d '' -H "X-Api-Version: 2"
+expect  A10c "POST without Content-Length: WAF 403"         code=403       80 /api/orders/1001 -X POST -H "X-Api-Version: 2"
 expect  A10b "HEAD matches API v2"                          srv=srv-api-v2 80 /api/orders/1001 -I -H "X-Api-Version: 2"
 
 echo
