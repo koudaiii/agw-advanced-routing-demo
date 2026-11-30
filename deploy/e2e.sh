@@ -89,10 +89,11 @@ expect_count() { # id, label, server, min, max, port, path, curl args...
 # A CLI update on 2026-11-30 removed every multi-pool setting on the gateway (#148).
 # Needs az login and python3.
 #
-# The monitor runs where this script runs. On 2026-11-30, from a client outside Azure, about 1 in 10
-# TCP connections to port 8080 timed out even with no change (ports 80, 8090, 8100, 8110, 8130 were
-# fine; from VM 1 in Azure 0 of 450 failed). The cause is outside the gateway but not identified yet,
-# so D1 can fail for reasons unrelated to the weight change. Run D from Azure (Cloud Shell or a VM) for a clean
+# The monitor runs where this script runs, so the client's own network path counts too. On 2026-11-30
+# one Mac on a home network saw about 1 in 10 TCP connections time out on every port (80, 8080, 8110)
+# with no change at all; the same Mac over phone tethering, and VM 1 in Azure, saw 0 of 400. The drops
+# were on that home network path (router or ISP), not in the gateway or on the Mac, and they make D1
+# fail for reasons unrelated to the weight change. Run D from Azure (Cloud Shell or a VM) for a clean
 # result; on that day, a monitor on VM 1 saw 0 failures in 2,240 requests per port over all four steps.
 RG="${RG:-rg-agw-advrouting-demo}"
 AGW="${AGW:-agwdemo-agw}"
