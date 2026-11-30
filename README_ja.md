@@ -145,11 +145,12 @@ FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6   # srv-slow は 10 件以下�
 ## テスト
 
 ```bash
-node --test backend/server.test.js tests/simulator.test.mjs
+node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs
 ```
 
 - `backend/server.test.js`: バックエンドの遅延、正常性の確認、CORS の事前確認。
 - `tests/simulator.test.mjs`: headless Chrome でシミュレーターを動かします。「要求を送信」や「テスト要求を送る」を押したときに、予測が入力欄 (ヘッダー、メソッド、パス、クエリ、クライアント IP) に従うこと、テスト要求が入力欄の要求を送ること (ローカルの代役ゲートウェイで確認)、ポート 8080、8090、8110〜8130 では要求で振り分けないと表示すること、ルールの編集で 100 件の上限をマップごとに数え、`(?i)` などの RE2 のフラグを受け付けること (先読みは受け付けない)、経路図のリスナーが要求のポートに従うこと (WAF に遮断された場合も)、保存した設定がそのまま読み込まれることを確かめます。Chrome が見つからないときはスキップします。場所は `CHROME_PATH` で指定できます。
+- `tests/docs.test.mjs`: ドキュメントの各ページで、h1〜h4 の見出しが自分へのリンクを持つこと、id が重複しないこと、英語版と日本語版が同じアンカーを使うことを確かめます。
 - GitHub Actions (`.github/workflows/test.yml`) が、pull request ごとと `main` への push ごとに同じコマンドを実行します。
 
 ## 補足
