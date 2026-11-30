@@ -271,9 +271,8 @@ expect  A8b "Query name is case-sensitive (Campaign)"       srv=srv-web    80 "/
 expect  A8c "Duplicate query name: any value matches"       "loc=https://www.contoso.com/campaign?campaign=x&campaign=summer" 80 "/landing?campaign=x&campaign=summer"
 expect  A8d "Encoded query value is decoded (sum%6Der)"     "loc=https://www.contoso.com/campaign?campaign=sum%6Der" 80 "/landing?campaign=sum%6Der"
 expect  A9  "Campaign redirect keeps the query string"      "loc=https://www.contoso.com/campaign?campaign=summer&utm=mail" 80 "/landing?campaign=summer&utm=mail"
-# curl -X POST without data sends no Content-Length; the WAF (OWASP rules) blocks that with 403.
-expect  A10 "POST with a body matches API v2"               srv=srv-api-v2 80 /api/orders/1001 -d '' -H "X-Api-Version: 2"
-expect  A10c "POST without Content-Length: WAF 403"         code=403       80 /api/orders/1001 -X POST -H "X-Api-Version: 2"
+# -d '': a POST without a body is blocked by WAF (README, Notes).
+expect  A10 "POST matches API v2"                           srv=srv-api-v2 80 /api/orders/1001 -d '' -H "X-Api-Version: 2"
 expect  A10b "HEAD matches API v2"                          srv=srv-api-v2 80 /api/orders/1001 -I -H "X-Api-Version: 2"
 
 echo

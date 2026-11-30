@@ -161,8 +161,8 @@ node --test backend/server.test.js tests/simulator.test.mjs
   curl -i http://<FRONTEND>/app/home                        # → 200
   ```
   The source IP rule (`BlockDemoIp`) is also there. Source IPs differ per environment, so the demo uses the User-Agent rule.
-- Known issue: a POST without a body is blocked by WAF (managed rules, DRS 2.1) and returns 403. A POST with a JSON body, GET, and PUT pass. The partner scenario in the tests and the simulator uses GET. The rule ID that blocks it has not been identified. On 2026-11-30, `curl -X POST` (no `Content-Length` header) got 403 and `curl -d ''` (`Content-Length: 0`) reached the backend, so the missing `Content-Length` is what WAF blocks.
-- Checked with `deploy/e2e.sh` on 2026-11-30 (37 checks pass):
+- Known issue: a POST without a body is blocked by WAF (managed rules, DRS 2.1) and returns 403. A POST with a JSON body, GET, and PUT pass. The partner scenario in the tests and the simulator uses GET. The rule ID that blocks it has not been identified.
+- Checked with `deploy/e2e.sh` on 2026-11-30 (36 checks pass):
   - Regex conditions (`propertyValueMatcher`) ignore case: the gateway fills in `ignoreCase: true` and `negate: false` when the template omits them. `/APP/home`, `X-Tenant-Id: CUSTOMER-1`, and a User-Agent with `IPHONE` match. Exact values (`propertyValues`) are case-sensitive (`Fabrikam`, `X-Feature: NEW`, `campaign=SUMMER`, `Campaign=summer` do not match). The simulator still treats regex as case-sensitive (#149).
   - Headers: a duplicate header matches if any copy matches (in either order); a comma-joined value (`other, fabrikam`) does not; spaces around a value are trimmed.
   - Paths: `/app/../api/orders` is blocked by WAF (403); `/api/./orders` is normalized and matches.

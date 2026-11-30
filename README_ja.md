@@ -161,8 +161,8 @@ node --test backend/server.test.js tests/simulator.test.mjs
   curl -i http://<FRONTEND>/app/home                        # → 200
   ```
   送信元 IP による遮断 (`BlockDemoIp`) もあります。送信元 IP は環境で変わるため、デモでは User-Agent のルールを使います。
-- 既知の問題: 本文のない POST は、WAF (マネージド ルール DRS 2.1) に遮断されて 403 になります。本文 (JSON) を付けた POST、GET、PUT は通ります。テストとシミュレーターのパートナーのシナリオは GET で送ります。遮断しているルール ID は未特定です。2026-11-30 の確認では、`curl -X POST` (`Content-Length` ヘッダーなし) は 403 になり、`curl -d ''` (`Content-Length: 0`) はバックエンドに届きました。WAF が遮断しているのは、`Content-Length` がないことです。
-- `deploy/e2e.sh` での確認 (2026-11-30、37 件すべて PASS):
+- 既知の問題: 本文のない POST は、WAF (マネージド ルール DRS 2.1) に遮断されて 403 になります。本文 (JSON) を付けた POST、GET、PUT は通ります。テストとシミュレーターのパートナーのシナリオは GET で送ります。遮断しているルール ID は未特定です。
+- `deploy/e2e.sh` での確認 (2026-11-30、36 件すべて PASS):
   - 正規表現の条件 (`propertyValueMatcher`) は、大文字と小文字を区別しません。テンプレートで省略すると、ゲートウェイが `ignoreCase: true` と `negate: false` を補います。`/APP/home`、`X-Tenant-Id: CUSTOMER-1`、`IPHONE` を含む User-Agent も一致します。値のリスト (`propertyValues`) は区別します (`Fabrikam`、`X-Feature: NEW`、`campaign=SUMMER`、`Campaign=summer` は一致しません)。シミュレーターは、まだ正規表現を区別して照合します (#149)。
   - ヘッダー: 同じヘッダーが複数あるときは、どれか 1 つが一致すれば一致します (順番は関係ありません)。カンマでまとめた値 (`other, fabrikam`) は一致しません。値の前後の空白は取り除かれます。
   - パス: `/app/../api/orders` は WAF に遮断されます (403)。`/api/./orders` は正規化されてから照合され、一致します。
