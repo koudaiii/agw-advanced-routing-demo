@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+// Language: ?lang=ja|en wins; otherwise Japanese only when the browser language is ja*. This file is the "en" version.
+(function(){var me="en",other="agw-e2e-faq_ja.html";
+var q=new URLSearchParams(location.search).get("lang"),chosen=q==="ja"||q==="en";
+var want=chosen?q:((navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en");
+if(want!==me)location.replace(other+(chosen?"?lang="+q:"")+location.hash)})();
+</script>
+<title>Real-gateway checks (e2e.sh) FAQ</title>
+<style>
+/* Blog theme (colors and typefaces of the Jekyll blog-theme) */
+:root{
+  --bg:#faf8f3;--fg:#191919;--muted:rgba(25,25,25,.66);
+  --line:rgba(25,25,25,.30);--line-soft:rgba(25,25,25,.16);
+  --soft:#f1ece2;--card:#fffdf8;--code:#f1ece2;
+  --accent:#7d5a4c;--accent-hi:#a4614f;--logo:#5c4f43;
+  --note:#f5ead6;--note-line:#d6bb8d;
+  --sans:"Segoe Sans","Segoe UI Variable Text","Segoe UI",Arial,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+  --serif:"Segoe Serif",Georgia,"Yu Mincho","YuMincho","Hiragino Mincho ProN",serif;
+  --g1:linear-gradient(118deg,#85939f 0%,#5e8aa3 30%,#658da5 45%,#919597 68%,#d6bb8d 100%);
+}
+html{background:var(--bg);color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.75;font-size:15px;-webkit-font-smoothing:antialiased}
+main{max-inline-size:980px;margin-inline:auto;padding-block:48px 96px;padding-inline:clamp(28px,7vw,96px)}
+header{position:relative;padding-block-start:28px}
+header::before{content:"";position:absolute;inset-block-start:0;inset-inline:0;block-size:6px;border-radius:999px;background:var(--g1)}
+.eyebrow{color:var(--logo);font-size:13px;letter-spacing:.04em;margin:0}
+h1{font:400 clamp(28px,4vw,38px)/1.25 var(--serif);letter-spacing:-.02em;margin-block:8px 14px}
+h2{font:400 24px/1.35 var(--serif);letter-spacing:.01em;margin-block:56px 14px;padding-block-end:8px;border-block-end:1px solid var(--line)}
+h3{font:400 18px/1.45 var(--serif);margin-block:30px 8px}
+.lead{font-size:16px;margin-block:0 10px}
+.meta{color:var(--muted);font-size:13px}
+nav{background:var(--soft);border:0;border-radius:16px;padding:6px 24px 16px;margin-block-start:28px}
+nav h2{border:0;margin-block:14px 0 4px;font-size:17px}
+nav ol{columns:2;margin-block:6px}
+a{color:var(--accent);text-underline-offset:3px}
+a:hover{color:var(--accent-hi)}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,"BIZ UDGothic",monospace;font-size:.9em;background:var(--soft);padding-inline:5px;border-radius:4px}
+pre{background:var(--code);border:0;border-radius:12px;padding:16px 20px;overflow-x:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+pre code{background:none;padding:0;font-size:inherit}
+table{border-collapse:collapse;inline-size:100%;margin-block:14px;font-size:14px}
+th,td{border-block-end:1px solid var(--line-soft);padding:8px 10px;text-align:start;vertical-align:top}
+td code{word-break:break-all}
+p code,li code{overflow-wrap:anywhere}
+thead th{border-block-end:1px solid var(--line);font-weight:600;color:var(--logo)}
+.note{background:var(--note);border-inline-start:3px solid var(--note-line);padding:10px 16px;border-radius:0 12px 12px 0;font-size:14px}
+.table-wrap{overflow-x:auto}
+@media (max-width:600px){
+  main{padding-inline:16px}
+  nav ol{columns:1}
+  h2{margin-block:44px 12px}
+}
+@media print{body{font-size:11pt}main{padding:0}nav{break-after:page}pre,table{break-inside:avoid}a{color:inherit}header::before{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* Heading self-links: copy a URL to the heading */
+.hlink{margin-inline-start:.35em;color:var(--muted);text-decoration:none;font-family:var(--sans);font-weight:400;opacity:0;transition:opacity .15s}
+h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-visible{opacity:1}
+.hlink:hover{color:var(--accent-hi)}
+@media (hover:none){.hlink{opacity:.55}}
+@media print{.hlink{display:none}}
+</style></head>
+<body><main>
+<header>
+<p class="meta"><a href="https://github.com/koudaiii/agw-advanced-routing-demo">GitHub: koudaiii/agw-advanced-routing-demo</a> · English | <a href="agw-e2e-faq_ja.html?lang=ja" lang="ja" hreflang="ja">日本語</a></p>
+<p class="eyebrow">Application Gateway Advanced Routing demo</p>
+<h1 id="top">Real-gateway checks (e2e.sh) FAQ <a class="hlink" href="#top" aria-label="Link to this heading">#</a></h1>
+<p class="lead"><code>deploy/e2e.sh</code> checks on a real gateway the behavior that the simulator assumes. This page covers how to run it, how to read the results, and what went wrong when it was run on November 30, 2026.</p>
+<p class="meta">Related: <a href="agw-advanced-routing-demo-guide.html?lang=en">Demo environment build guide</a> (building the environment, and <code>test.sh</code>)</p>
+</header>
+
+<nav aria-label="Contents"><h2 id="contents">Contents <a class="hlink" href="#contents" aria-label="Link to this heading">#</a></h2><ol>
+<li><a href="#what">How is e2e.sh different from test.sh?</a></li>
+<li><a href="#need">What does it need?</a></li>
+<li><a href="#run">How do I run it?</a></li>
+<li><a href="#read">How do I read the results?</a></li>
+<li><a href="#checks">What does it check?</a></li>
+<li><a href="#restore">Does D change the gateway, and does it restore it?</a></li>
+<li><a href="#inflight">What happens to in-flight requests and open connections during an update?</a></li>
+<li><a href="#cli">Why not change the weights with the Azure CLI?</a></li>
+<li><a href="#drops">Why does D1 fail, or ERR show up in the counts?</a></li>
+<li><a href="#azure">How do I run D from inside Azure?</a></li>
+<li><a href="#results">Where are the results?</a></li>
+</ol></nav>
+
+<section id="what"><h2>How is e2e.sh different from test.sh? <a class="hlink" href="#what" aria-label="Link to this heading">#</a></h2>
+<p><code>deploy/test.sh</code> sends the simulator's scenarios (tenant, partner, canary, and so on) to the real gateway one at a time and lists which server answered. It does not check each answer against an expected result.</p>
+<p><code>deploy/e2e.sh</code> probes the edges of what the simulator assumes the gateway does: priority when rules overlap, case in header names and values, duplicate headers, path normalization, query strings, and more. Each check prints PASS or FAIL against its expected result, and the script exits with code 1 when any check fails.</p>
+</section>
+
+<section id="need"><h2>What does it need? <a class="hlink" href="#need" aria-label="Link to this heading">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">Part</th><th scope="col">Needs</th></tr></thead><tbody>
+<tr><td>A–C (no configuration change)</td><td>An environment deployed with <code>deploy.sh</code> and its frontend IP. Locally, bash and curl</td></tr>
+<tr><td>D, E (canary weight changes)</td><td>The above, plus <code>az login</code> (with the target subscription as the default) and python3. Any Azure CLI version works; D only uses <code>az rest</code> and <code>az account show</code></td></tr>
+</tbody></table></div>
+<p>Right after a deployment, the backends can return 502 until the VM bootstrap (cloud-init) finishes. Run <code>test.sh</code> first, and start <code>e2e.sh</code> once every line shows 200 (403 on the WAF line).</p>
+</section>
+
+<section id="run"><h2>How do I run it? <a class="hlink" href="#run" aria-label="Link to this heading">#</a></h2>
+<pre><code>cd deploy
+FRONTEND=&lt;frontend IP&gt; ./e2e.sh                                # A–C (a few minutes)
+FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
+FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)
+FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses</code></pre>
+<p>Pass <code>FRONTEND</code> without a port; the script adds each listener's port (80, 8080, 8090, 8100, 8110–8130). Other settings are environment variables.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td><code>N</code></td><td>100</td><td>Requests sent to count a split in C and D2</td></tr>
+<tr><td><code>CANARY_STEPS</code></td><td>(none)</td><td>Runs D only when set. Space-separated <code>web:canary</code> weights. The script always sets 90:10 again at the end</td></tr>
+<tr><td><code>RG</code> / <code>AGW</code></td><td><code>rg-agw-advrouting-demo</code> / <code>agwdemo-agw</code></td><td>Resource group and gateway that D changes (the <code>deploy.sh</code> defaults)</td></tr>
+<tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>API version for D's GET and PUT</td></tr>
+<tr><td><code>SETTLE</code></td><td>30</td><td>Seconds D waits after an update before it counts the split</td></tr>
+<tr><td><code>INFLIGHT</code></td><td>(none)</td><td>Runs E only when set to <code>1</code></td></tr>
+<tr><td><code>SLOW_DELAY_MS</code></td><td>3000</td><td>Response time (ms) of the slow servers E adds. Keep it below the request timeout (20 s)</td></tr>
+<tr><td><code>WATCH_KEEP</code></td><td>(none)</td><td>A file name to keep D's monitor log (time, port, HTTP code, response time, curl error)</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="read"><h2>How do I read the results? <a class="hlink" href="#read" aria-label="Link to this heading">#</a></h2>
+<p>Each line is one check: the verdict, the check's ID, what it checks, the expected result, and what came back.</p>
+<pre><code>PASS    A6d  Path regex ignores case: /APP/home            expected srv=srv-tenant               got srv=srv-tenant
+PASS    C2   Canary (:8080): about 90% srv-web              expected srv-web 80-97/100            got srv=srv-web:93 srv=srv-canary:7
+PASS 36  FAIL 0  OBSERVE 0</code></pre>
+<div class="table-wrap"><table><thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td>PASS</td><td>Matched the expected result</td></tr>
+<tr><td>FAIL</td><td>Did not match. Any FAIL makes the exit code 1</td></tr>
+<tr><td>OBSERVE</td><td>Behavior not confirmed yet. The result is printed and never counted as a failure. Once confirmed on a real gateway, it goes into the README with the date and becomes a check with an expected result. None are left as of November 30, 2026</td></tr>
+</tbody></table></div>
+<p>What came back is <code>srv=&lt;server&gt;</code> when the response has an <code>x-backend-srv</code> header, <code>loc=&lt;Location&gt;</code> for a redirect, and <code>code=&lt;HTTP code&gt;</code> otherwise. The counting checks (C, D2) count a request with no response as <code>code=ERR</code>.</p>
+</section>
+
+<section id="checks"><h2>What does it check? <a class="hlink" href="#checks" aria-label="Link to this heading">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">Part</th><th scope="col">Checks</th><th scope="col">Changes the configuration</th></tr></thead><tbody>
+<tr><td>A</td><td>Advanced rule matching (ports 80 and 8100): overlapping rules, case in header names and values, case in regex conditions, duplicate headers, spaces around values, path boundaries and normalization, query strings, the redirect's Location, POST and HEAD</td><td>No</td></tr>
+<tr><td>B</td><td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all seven listeners</td><td>No</td></tr>
+<tr><td>C</td><td>Counts: priority-based selection (8090) sends everything to <code>srv-primary</code>; the canary (8080) sends 80–97% to srv-web</td><td>No</td></tr>
+<tr><td>D</td><td>No request is dropped while the canary weights change step by step (D1), the split after each change matches the weights within 10 points (D2), and the weights end at 90:10 (D3)</td><td>Changes the weights for a while</td></tr>
+<tr><td>E</td><td>Changes the weights while 100 requests go over keep-alive connections: no in-flight request is cut (E1), no timeout or 4xx/5xx (E2), how many idle connections were closed (E3, OBSERVE), and the temporary servers are removed (E4). See <a href="#inflight">the in-flight question</a></td><td>Changes the weights and both canary pools for a while</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="restore"><h2>Does D change the gateway, and does it restore it? <a class="hlink" href="#restore" aria-label="Link to this heading">#</a></h2>
+<p>D changes only the weights of <code>canaryMap</code> / <code>canary-split</code> on the live gateway. <code>main.bicep</code> stays at 90:10, and the script sets 90:10 again when it exits, also after a failure. If it cannot, it says so; run <code>deploy.sh</code> again to bring the configuration back to the template.</p>
+<p>The gateway API has no endpoint for a single rule. Maps and rules are part of the gateway resource, so D updates it like this:</p>
+<ol>
+<li>GET the whole gateway with <code>az rest</code> at API 2026-03-01.</li>
+<li>Change only the two weights of <code>canary-split</code>. The GET result has the single-pool form (<code>backendAddressPool</code> and <code>backendHttpSettings</code>) next to the multi-pool form (<code>backendAddressPoolsAndSettings</code>), and a PUT with both is rejected with <code>ApplicationGatewayRuleCannotReferenceMultiplePoolForms</code>. So the single-pool form is removed from multi-pool rules.</li>
+<li>PUT the whole gateway with <code>If-Match</code> set to the ETag from the GET. If anything else updated the gateway in between, the PUT is rejected with 412 (<code>PreconditionFailedEtagMismatch</code>) and that change is not overwritten.</li>
+<li>Wait until the provisioning state is <code>Succeeded</code>.</li>
+</ol>
+<p>Before changing anything, D reads the weights. If <code>canary-split</code> does not have <code>pool-web</code> and <code>pool-canary</code>, it stops with D0 FAIL and changes nothing.</p>
+</section>
+
+<section id="inflight"><h2>What happens to in-flight requests and open connections during an update? <a class="hlink" href="#inflight" aria-label="Link to this heading">#</a></h2>
+<p>D's monitor opens a new connection per request, so it says nothing about connections that are already open. E (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change to 70:30 and back to 90:10. So that responses are still on their way while the update runs, it adds a slow server to each canary pool for the duration. <code>SLOW_DELAY_MS</code> sets how long it takes (default 3,000 ms).</p>
+<p>A pool member is an address only; its port comes from the pool's HTTP settings (<code>hs-pool-web</code>, 8080). So E adds a second private IP to the existing NICs of VM 1 and VM 2 and redirects port 8080 of that IP to a temporary slow server (<code>srv-slow-web</code> on VM 1, <code>srv-slow-canary</code> on VM 2, both on port 8095). The existing <code>srv-slow</code> used by ports 8120 and 8130 is left alone. At the end it removes the pool members, the redirects, and the extra IPs, in that order. <code>pool-web</code> is also port 80's default pool, so during E half of port 80's default requests take 3 seconds too. While the IPs were added to the NICs, no existing request (ports 8080 and 80) failed.</p>
+<p>Three runs on November 30, 2026: the first by hand, the second and third as E. The third used 15-second responses (<code>SLOW_DELAY_MS=15000</code>).</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Connection at the update</th><th scope="col">Run 1 (3 s)</th><th scope="col">Run 2 (3 s)</th><th scope="col">Run 3 (15 s)</th></tr></thead><tbody>
+<tr><td>Idle (between requests)</td><td>5</td><td>6</td><td>0</td></tr>
+<tr><td>In flight (waiting for a slow response)</td><td>5</td><td>4</td><td>10</td></tr>
+</tbody></table></div>
+<ul>
+<li>Idle connections were closed all at once without notice, partway through the update (about 12 s after the PUT started). The next request on such a connection failed as soon as it was sent (<code>RemoteDisconnected</code>).</li>
+<li>In-flight responses arrived in full with 200 and carried <code>Connection: close</code>; then the connection was closed.</li>
+</ul>
+<p>In every run no in-flight request was cut, and there was no timeout or 4xx/5xx. In run 3, all 10 connections were waiting for a 15-second response at the update, and all 10 responses arrived in full after 15.1–15.2 s, the last about 18 s after the update started. So even when an in-flight request takes 15 seconds, the gateway waited for the response to finish before closing the connection; no cut of long requests was seen below the request timeout (20 s in this demo's HTTP settings). Requests longer than 20 s fail on the request timeout even without an update, so they are out of scope. The behavior was the same for the existing server (<code>srv-web</code>), the canary server (<code>srv-canary</code>), and the slow servers. The same 100 requests with no update closed no connection.</p>
+<p>So a weight change has no time during which the service is down. But connections that are idle at the update are closed, so a client that reuses such a connection and does not retry gets one error for its next request on it. Browsers and many HTTP libraries retry idempotent requests such as GET on their own, so users probably do not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by E.</p>
+</section>
+
+<section id="cli"><h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h2>
+<p>Every <code>az network application-gateway</code> command in Azure CLI 2.93.0 uses API version 2026-01-01 or older. That is older than the 2026-03-01 that advanced load balancing needs, and the CLI's schema has no weights, priority pools, or <code>serverSelectionAlgorithm</code>. The CLI's update commands also GET the whole gateway and PUT it back, so settings missing from the schema are dropped from the PUT.</p>
+<p>On November 30, 2026, a no-op update on the real gateway (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule, yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to <code>srv-canary</code> until <code>deploy.sh</code> ran again.</p>
+<p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code> commands do not show the weights or priority pools either. To read the whole configuration, use <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.</p>
+</section>
+
+<section id="drops"><h2>Why does D1 fail, or ERR show up in the counts? <a class="hlink" href="#drops" aria-label="Link to this heading">#</a></h2>
+<p>D1 counts failures among the requests sent from the machine that runs <code>e2e.sh</code>. If connections are dropped between that machine and the gateway, D1 fails for reasons unrelated to the weight change. The <code>code=ERR</code> entries in C2 and D2 have the same cause.</p>
+<p>On November 30, 2026, a Mac on a home network saw about 11% of connections time out on every port (80, 8080, 8110), with no change at all. One run at a time, 2 × 200 requests per port:</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">From</th><th scope="col">:80</th><th scope="col">:8080</th><th scope="col">:8110</th></tr></thead><tbody>
+<tr><td>Mac on the home network (two runs)</td><td>44 / 400, 44 / 400</td><td>44 / 400, 44 / 400</td><td>45 / 400, 44 / 400</td></tr>
+<tr><td>The same Mac over phone tethering</td><td>0 / 400</td><td>0 / 400</td><td>0 / 400</td></tr>
+<tr><td>VM 1 in Azure</td><td>0 / 400</td><td>0 / 400</td><td>0 / 400</td></tr>
+</tbody></table></div>
+<p>Over tethering the same Mac (with Defender network protection and Global Secure Access still running) had no failures, and neither did VM 1 in Azure. So the connections were dropped on that home network's path, not by the gateway or the Mac.</p>
+<p>The likely cause is how that line shares IPv4. It uses MAP-E (IPv4 shared over IPv6), and the source ports the gateway saw were limited to 240 (the middle two hex digits fixed). Sending 600 requests in a row, one per local source port, showed failures in clusters: the first began once this test had used 219 of the ports, and they repeated about every 250 requests (24 failures in all), with no relation to the local port number. They began before 240 probably because other devices and apps on the same line share the same 240 ports. <code>e2e.sh</code> opens a new TCP connection for every request, so the 240 ports can run out while closed connections are still held in the router's translation table, and new connections are dropped. The router's table was not inspected, so this is an explanation consistent with what was observed, not a confirmed cause.</p>
+<p>For a reliable D result, run D from inside Azure (next question) or from a network without such a limit. On the same day, a monitor on VM 1 in Azure sent 2,240 requests each to ports 8080 and 80 during the four weight changes, and none failed. Running D on the same Mac over tethering, all 44 checks passed and D2 had no <code>ERR</code>; from the home network, D1 failed once (one connection timeout) and each D2 count had 4–5 <code>ERR</code>.</p>
+</section>
+
+<section id="azure"><h2>How do I run D from inside Azure? <a class="hlink" href="#azure" aria-label="Link to this heading">#</a></h2>
+<p>The easiest way is Azure Cloud Shell (Bash). It is already signed in and has python3 and curl, so clone the repository and run the script:</p>
+<pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
+cd agw-advanced-routing-demo/deploy
+FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
+<p>A Cloud Shell session ends after a while without input, and D takes 20–40 minutes, so touch the terminal now and then. If the session ends in the middle, the weights may not be back at 90:10. Run the script again with <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.</p>
+</section>
+
+<section id="results"><h2>Where are the results? <a class="hlink" href="#results" aria-label="Link to this heading">#</a></h2>
+<p>The behavior confirmed on the real gateway is in the README's Notes, with the date (<a href="https://github.com/koudaiii/agw-advanced-routing-demo/blob/main/README.md#notes">README.md</a>): for example, that regex conditions ignore case and that changing the canary weights dropped no request. The expected results are in the lines of <code>e2e.sh</code>, so if the gateway's behavior changes, those lines fail.</p>
+</section>
+
+<p class="meta">Based on checks on a real gateway as of November 30, 2026. Preview features can change.</p>
+</main></body></html>
