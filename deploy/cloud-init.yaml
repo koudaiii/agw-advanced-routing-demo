@@ -125,7 +125,7 @@ write_files:
       SERVER_NAME=srv-aff-a
       PORT=8084
       SERVER_LABEL="Affinity A"
-      SERVER_COLOR="#4d7c0f"
+      SERVER_COLOR="#047857"
       DELAY_MS=0
 runcmd:
   - systemctl daemon-reload

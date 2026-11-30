@@ -208,7 +208,7 @@ for (const lang of ["en", "ja"]) {
   test(`ports that ignore the request say so, and a header change does not change their prediction (${lang})`, { skip }, async () => {
     await open(lang);
     const note = lang === "ja" ? /ヘッダー、メソッド、パス、クエリでは振り分けません/ : /does not route by header, method, path, or query/;
-    for (const port of [8080, 8090, 8110, 8120, 8130]) {
+    for (const port of [8080, 8090, 8110, 8120, 8130, 8140]) {
       const r = await page(`t.preset("ポート ${port}|port ${port}"); await t.send(); const before = t.prediction();
         t.addHeader("X-Partner-Id", "fabrikam"); t.set("method", "POST"); await t.send(); return { before, after: t.prediction() };`);
       assert.match(r.before, note, `note on ${port}`);
@@ -253,13 +253,13 @@ for (const lang of ["en", "ja"]) {
     }
   });
 
-  test(`the diagram has 7 rules, 13 pools, 14 servers in three columns (${lang})`, { skip }, async () => {
+  test(`the diagram has 8 rules, 14 pools, 16 servers in three columns (${lang})`, { skip }, async () => {
     await open(lang);
     const boxes = await diagramBoxes();
     const of = (k) => boxes.filter((b) => b.box === k);
-    assert.equal(of("rule").length, 7);
-    assert.equal(of("pool").length, 13);
-    assert.equal(of("server").length, 14);
+    assert.equal(of("rule").length, 8);
+    assert.equal(of("pool").length, 14);
+    assert.equal(of("server").length, 16);
     assert.equal(of("redirect").length, 1);
     const right = (k) => Math.max(...of(k).map((b) => b.x + b.w)), left = (k) => Math.min(...of(k).map((b) => b.x));
     assert.ok(right("rule") < left("pool"), "rules left of pools");
@@ -287,6 +287,23 @@ for (const lang of ["en", "ja"]) {
     }
   });
 }
+
+// Port 8140: cookie-based affinity over two servers (#144).
+for (const lang of ["en", "ja"]) {
+  test(`8140 explains cookie affinity (${lang})`, { skip }, async () => {
+    await open(lang);
+    const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); return t.prediction();`);
+    assert.match(r, /pool-affinity/);
+    assert.match(r, /ApplicationGatewayAffinity/);
+    assert.match(r, /curl .*-c .*-b|curl .*-b .*-c/);
+  });
+}
+
+test("on 8140 the route lights rule-affinity, pool-affinity, srv-aff-a and srv-aff-b", { skip }, async () => {
+  await open("en");
+  await page(`t.preset("port 8140"); await t.send();`);
+  assert.deepEqual([...await hitIds()].sort(), ["pool-affinity", "rule-affinity", "srv-aff-a", "srv-aff-b"]);
+});
 
 test("on 8120 the route lights rule-rr-slow, pool-rr-slow, srv-slow and srv-fast, not pool-lc", { skip }, async () => {
   await open("en");
@@ -406,6 +423,16 @@ test("srv-slow is pool-rr-slow on 8120 and pool-lc on 8130", { skip }, async (t)
   } finally { g8120.close(); g8130.close(); }
 });
 
+test("a live srv-aff-a on 8140 shows pool-affinity › srv-aff-a", { skip }, async (t) => {
+  const g = await standIn(8140, "srv-aff-a");
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const r = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.testRequests(3); return t.$("testResult").textContent;`);
+    assert.match(r, /pool-affinity › srv-aff-a: 3/);
+  } finally { g.close(); }
+});
+
 test("an old gateway that only sends x-backend-pool shows that x-backend-srv is missing", { skip }, async (t) => {
   const g8080 = await standIn(8080, "pool-web", "x-backend-pool");
   if (!g8080) { t.skip("port 8080 is in use"); return; }
@@ -492,6 +519,10 @@ for (const [lang, flag, canary] of [["en", "listener-flag :8100", "listener-cana
     const prediction = await page(`t.preset("^(Canary|カナリア)"); ${setUserAgent("agw-block-demo")} await t.send(); return t.prediction();`);
     assert.match(prediction, /403/);
     assert.equal(await listenerLabel(), canary);
+    await open(lang);
+    const p8140 = await page(`t.preset("port 8140|ポート 8140"); ${setUserAgent("agw-block-demo")} await t.send(); return t.prediction();`);
+    assert.match(p8140, /403/);
+    assert.equal(await listenerLabel(), "listener-affinity :8140");
   });
 }
 
