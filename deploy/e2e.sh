@@ -483,7 +483,7 @@ expect  A10b "HEAD matches API v2"                          srv=srv-api-v2 80 /a
 
 echo
 echo "== B. WAF on every listener (User-Agent rule BlockDemoUA)"
-for port in 80 8080 8090 8100 8110 8120 8130; do
+for port in 80 8080 8090 8100 8110 8120 8130 8140; do
   expect "B1" "WAF blocks agw-block-demo on :$port" code=403 "$port" /app/home -A agw-block-demo
 done
 
@@ -492,6 +492,31 @@ echo "== C. Pool selection counts ($N requests each)"
 expect_count C1 "Priority (:8090): all to srv-primary" srv-primary "$N" "$N" 8090 /app/home
 # 90:10 split: accept 80%-97% on srv-web so a fair run does not fail by chance.
 expect_count C2 "Canary (:8080): about 90% srv-web" srv-web $((N * 80 / 100)) $((N * 97 / 100)) 8080 /app/home
+
+# Port 8140: cookie-based affinity on hs-8084 (#144). Without a cookie Round Robin spreads the requests;
+# with the cookie the gateway set (kept in a cookie jar), every request reaches the same server.
+affinity_tally() { # curl args... -> "srv=a:N srv=b:M"
+  for _ in $(seq 1 "$N"); do probe 8140 /app/home "$@"; done | sort | uniq -c | sort -rn \
+    | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}'
+}
+tally="$(affinity_tally)"
+if [[ "$tally" == *"srv=srv-aff-a:"* && "$tally" == *"srv=srv-aff-b:"* ]]; then
+  pass=$((pass + 1)); report PASS C3 "Affinity (:8140) without a cookie: both servers" "srv-aff-a and srv-aff-b" "$tally"
+else
+  fail=$((fail + 1)); report FAIL C3 "Affinity (:8140) without a cookie: both servers" "srv-aff-a and srv-aff-b" "$tally"
+fi
+jar="$(mktemp)"
+tally="$(affinity_tally -c "$jar" -b "$jar")"
+if [ "$(printf '%s\n' "$tally" | tr ' ' '\n' | grep -c '^srv=srv-aff-')" = 1 ]; then
+  pass=$((pass + 1)); report PASS C4 "Affinity (:8140) with the cookie: one server" "one of srv-aff-a / srv-aff-b" "$tally"
+else
+  fail=$((fail + 1)); report FAIL C4 "Affinity (:8140) with the cookie: one server" "one of srv-aff-a / srv-aff-b" "$tally"
+fi
+rm -f "$jar"
+# The cookies the gateway sets (name and attributes, values left out).
+cookies="$(curl -s -o /dev/null -D - --max-time 10 -A "$DESKTOP_UA" "http://$FRONTEND:8140/app/home" | tr -d '\r' \
+  | awk -F': ' 'tolower($1)=="set-cookie"{split($2, a, "="); rest=$2; sub(/^[^;]*;? ?/, "", rest); printf "%s%s[%s]", sep, a[1], rest; sep=" "}')"
+observe=$((observe + 1)); report OBSERVE C5 "Affinity (:8140): Set-Cookie names" "(attributes)" "${cookies:-none}"
 
 if [ -n "${CANARY_STEPS:-}" ]; then
   canary_steps
