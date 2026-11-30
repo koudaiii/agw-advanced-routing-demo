@@ -67,23 +67,30 @@ svg .b{font-weight:700}
   h2{margin-block:44px 12px}
 }
 @media print{body{font-size:11pt}main{padding:0}nav{break-after:page}pre,table,figure{break-inside:avoid}a{color:inherit}header::before{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Heading self-links: copy a URL to the heading */
+.hlink{margin-inline-start:.35em;color:var(--muted);text-decoration:none;font-family:var(--sans);font-weight:400;opacity:0;transition:opacity .15s}
+h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-visible{opacity:1}
+.hlink:hover{color:var(--accent-hi)}
+@media (hover:none){.hlink{opacity:.55}}
+@media print{.hlink{display:none}}
 </style></head>
 <body><main>
 <header>
 <p class="meta"><a href="https://github.com/koudaiii/agw-advanced-routing-demo">GitHub: koudaiii/agw-advanced-routing-demo</a> · English | <a href="agw-advanced-routing-demo-guide_ja.html?lang=ja" lang="ja" hreflang="ja">日本語</a></p>
 <p class="eyebrow">Build guide</p>
-<h1>Application Gateway Advanced Routing demo environment</h1>
+<h1 id="top">Application Gateway Advanced Routing demo environment <a class="hlink" href="#top" aria-label="Link to this heading">#</a></h1>
 <p class="lead">How to demonstrate Advanced routing rules (preview) on a real gateway: the simulator is the front end that explains and drives the demo, and a real Application Gateway with backends answers the requests.</p>
 <p class="meta">Related: <a href="../agw-routing-simulator.html?lang=en">Simulator</a> · <a href="agw-ignite-2026-announcements.html?lang=en">Microsoft Ignite 2026: Azure Application Gateway announcements</a></p>
 <p class="meta">Repository: <code>agw-advanced-routing-demo/</code> · Simulator: App Gateway Routing Simulator · Created: 2026-11-18</p>
 </header>
 
-<nav aria-label="Contents"><h2>Contents</h2><ol>
+<nav aria-label="Contents"><h2 id="contents">Contents <a class="hlink" href="#contents" aria-label="Link to this heading">#</a></h2><ol>
 <li><a href="#arch">Architecture</a></li><li><a href="#prereq">Prerequisites</a></li><li><a href="#backend">How the backend is built</a></li>
 <li><a href="#agw">Building the Application Gateway</a></li><li><a href="#front">Using the simulator as the front end</a></li>
 <li><a href="#demo">Running the demo</a></li><li><a href="#trouble">Troubleshooting</a></li><li><a href="#notes">Limits and notes</a></li><li><a href="#cleanup">Cleanup</a></li><li><a href="#refs">References</a></li></ol></nav>
 
-<section id="arch"><h2>1. Architecture</h2>
+<section id="arch"><h2>1. Architecture <a class="hlink" href="#arch" aria-label="Link to this heading">#</a></h2>
 
 <figure class="diagram">
 <svg viewBox="0 0 960 662" role="img" aria-labelledby="dg-t dg-d">
@@ -275,29 +282,29 @@ svg .b{font-weight:700}
 <p class="note">The processes of VM 1 are different ports on the same VM. The canary server <code>srv-canary</code> (in pool-canary) is on VM 2: it answers differently from <code>srv-web</code> (in pool-web, VM 1, port 8080) on the same port, so it needs its own IP address. Whether VM 2 could use a different port instead has not been tested.</p>
 </section>
 
-<section id="prereq"><h2>2. Prerequisites</h2><ul>
+<section id="prereq"><h2>2. Prerequisites <a class="hlink" href="#prereq" aria-label="Link to this heading">#</a></h2><ul>
 <li>An Azure subscription and permission to create a resource group</li>
 <li>Azure CLI (signed in with <code>az login</code>). This guide deploys with Bicep through <code>deploy.sh</code> (Bicep comes with <code>az</code>). The advanced routing commands (<code>az network application-gateway advanced-routing-set</code> / <code>advanced-routing-map</code>) are available in Azure CLI 2.92.0 and later; section 5.1 uses them to check the gateway</li>
 <li>A bash environment (Azure Cloud Shell works). <code>deploy.sh</code> creates an SSH key (<code>~/.ssh/id_ed25519.pub</code>) when there is none</li>
 <li>A WAF_v2 Application Gateway is billed while it runs. Do the <a href="#cleanup">cleanup</a> after the demo</li></ul>
 </section>
 
-<section id="backend"><h2>3. How the backend is built</h2>
-<h3>3.1 Design</h3><ul>
+<section id="backend"><h2>3. How the backend is built <a class="hlink" href="#backend" aria-label="Link to this heading">#</a></h2>
+<h3 id="backend-1">3.1 Design <a class="hlink" href="#backend-1" aria-label="Link to this heading">#</a></h3><ul>
 <li><strong>You can see at a glance which server answered</strong>: the page shows the server name in large type, in a different color per server. The name is also in the <code>x-backend-srv</code> response header, so curl can check it</li>
 <li><strong>It proves the request went through the gateway</strong>: the page lists every request header and highlights the ones Application Gateway adds, such as <code>x-forwarded-for</code>, <code>x-forwarded-proto</code>, <code>x-forwarded-port</code>, and <code>x-original-host</code></li>
 <li><strong>One file, no dependencies</strong>: Node.js standard modules only. Servers differ only in environment variables</li>
 <li><strong>Health probe endpoint</strong>: <code>/healthz</code> returns 200</li>
 <li><strong>Safe output</strong>: every received value is HTML-escaped before it is shown (no injection through headers)</li></ul>
 
-<h3>3.2 Endpoints</h3>
+<h3 id="backend-2">3.2 Endpoints <a class="hlink" href="#backend-2" aria-label="Link to this heading">#</a></h3>
 <table><thead><tr><th scope="col">Path</th><th scope="col">Response</th></tr></thead><tbody>
 <tr><td><code>/healthz</code></td><td>200 <code>ok</code> (for the Application Gateway probe)</td></tr>
 <tr><td>Any path</td><td>HTML: server name, instance, method, path, query, and the request headers</td></tr>
 <tr><td>Any path with <code>?format=json</code> or <code>Accept: application/json</code></td><td>The same content as JSON</td></tr>
 </tbody></table>
 
-<h3>3.3 Server definitions (<code>backend/pools.conf</code>)</h3>
+<h3 id="backend-3">3.3 Server definitions (<code>backend/pools.conf</code>) <a class="hlink" href="#backend-3" aria-label="Link to this heading">#</a></h3>
 <pre><code># name|port|label|color|delay_ms  (one Node.js process per line on the backend VM)
 srv-web|8080|Web (default)|#334155|0
 srv-partner|8081|Partner|#7c2d12|0
@@ -323,7 +330,7 @@ srv-flag-off|8089|Feature flag off|#0369a1|0</code></pre>
 <tr><td><code>pool-lc</code></td><td>The same two servers as <code>pool-rr-slow</code></td><td>Least Connections on :8130 (<code>serverSelectionAlgorithm</code> on the pool)</td></tr>
 </tbody></table>
 
-<h3>3.4 The server (<code>backend/server.js</code>)</h3>
+<h3 id="backend-4">3.4 The server (<code>backend/server.js</code>) <a class="hlink" href="#backend-4" aria-label="Link to this heading">#</a></h3>
 <p>An excerpt of <code>backend/server.js</code>: reading the environment variables, CORS, and handling a request.</p>
 <pre><code>const SERVER_NAME = process.env.SERVER_NAME || "srv-web";
 const SERVER_LABEL = process.env.SERVER_LABEL || SERVER_NAME;
@@ -374,7 +381,7 @@ http
 <pre><code>SERVER_NAME=srv-tenant SERVER_LABEL="Tenant" SERVER_COLOR="#0f766e" PORT=8082 node backend/server.js
 curl -i -H "X-Tenant-Id: customer-1024" http://localhost:8082/app/dashboard</code></pre>
 
-<h3>3.5 Putting it on the VMs (cloud-init + systemd)</h3>
+<h3 id="backend-5">3.5 Putting it on the VMs (cloud-init + systemd) <a class="hlink" href="#backend-5" aria-label="Link to this heading">#</a></h3>
 <p><code>deploy/make-cloud-init.sh</code> generates one bootstrap file per VM (<code>deploy.sh</code> runs it). Its arguments are the input (server definitions) and the output file.</p><ul><li><code>cloud-init.yaml</code>: for VM 1. The nine processes of <code>backend/pools.conf</code> (ports 8080–8083, 8085–8089)</li><li><code>cloud-init-canary.yaml</code>: for VM 2 (canary). <code>srv-canary</code> (port 8080), <code>srv-fast</code> (8086), <code>srv-rr-b</code> (8087), <code>srv-primary</code> (8088), and <code>srv-flag-on</code> (8089) from <code>backend/pools-canary.conf</code></li></ul><p>Both do these three things.</p><ol>
 <li>Install Node.js 26 (the current LTS) from the NodeSource apt repository, and put <code>server.js</code> in <code>/opt/agw-demo/</code> (embedded as base64). The repository's signing key is embedded in the file (<code>deploy/nodesource-repo.gpg.key</code>), not downloaded at boot. Ubuntu's own <code>nodejs</code> package (Node.js 18, end of life) is pinned out, so if NodeSource cannot be reached, the install fails instead of falling back to it</li>
 <li>Create the template unit <code>agw-srv@.service</code> (<code>DynamicUser=yes</code> runs it without a dedicated user)</li>
@@ -387,12 +394,12 @@ DynamicUser=yes</code></pre>
 <p class="note">The backend VMs have no public IP. Outbound traffic (package downloads and so on) goes through a NAT gateway. Inbound traffic is denied by the NSG default rules, so the internet cannot reach the backends directly; only the Application Gateway can.</p>
 </section>
 
-<section id="agw"><h2>4. Building the Application Gateway</h2>
+<section id="agw"><h2>4. Building the Application Gateway <a class="hlink" href="#agw" aria-label="Link to this heading">#</a></h2>
 <p>Everything is in <code>deploy/deploy.sh</code>. You do not create resources one by one with the CLI. <code>deploy.sh</code> deploys the template <code>deploy/main.bicep</code>, which creates the resources below in one go.</p>
 <pre><code>cd agw-advanced-routing-demo/deploy
 ./deploy.sh      # about 15–20 minutes</code></pre>
 
-<h3>4.1 Resources that are created</h3>
+<h3 id="agw-1">4.1 Resources that are created <a class="hlink" href="#agw-1" aria-label="Link to this heading">#</a></h3>
 <table><thead><tr><th scope="col">Resource</th><th scope="col">Details</th></tr></thead><tbody>
 <tr><td>VNet / subnets</td><td><code>appgw</code> 192.168.0.0/24 (Application Gateway only), <code>backend</code> 192.168.1.0/24 (with an NSG)</td></tr>
 <tr><td>Backend VM 1</td><td>Static IP 192.168.1.10. Nine Node.js processes (ports 8080–8083, 8085–8089). cloud-init installs <code>server.js</code></td></tr>
@@ -459,7 +466,7 @@ DynamicUser=yes</code></pre>
 
 <p class="note">An advanced routing rule can be attached to a Basic listener only (multisite listeners are not supported). The four rules (<code>rule1</code>, <code>rule-canary</code>, <code>rule-priority</code>, <code>rule-flag</code>) are created as Advanced from the start, so there is no step that converts them later.</p>
 
-<h3>4.2 Verification</h3>
+<h3 id="agw-2">4.2 Verification <a class="hlink" href="#agw-2" aria-label="Link to this heading">#</a></h3>
 <p>Use <code>deploy/test.sh</code> and <code>deploy/canary-check.sh</code>.</p>
 <pre><code>FRONTEND=&lt;frontend IP&gt; ./test.sh
 FRONTEND=&lt;frontend IP&gt;:8080 ./canary-check.sh /app/home 100</code></pre>
@@ -478,7 +485,7 @@ Round Robin (:8110)    HTTP 200  srv-rr-a      ← or srv-rr-b
 RR slow (:8120)        HTTP 200  srv-fast      ← or srv-slow (3 s)
 Least conn (:8130)     HTTP 200  srv-fast      ← or srv-slow (3 s)</code></pre>
 <p class="note">This is sample output of <code>test.sh</code>. Each line shows the server that answered (<code>x-backend-srv</code>). The Canary line is one request of the 90:10 split on port 8080, so it can be srv-web or srv-canary.</p>
-<h4>Priority-based selection (port 8090)</h4>
+<h4 id="agw-3">Priority-based selection (port 8090) <a class="hlink" href="#agw-3" aria-label="Link to this heading">#</a></h4>
 <p>Port 8090 prefers <code>pool-primary</code> (the server <code>srv-primary</code> on VM 2, port 8088) and switches to <code>pool-standby</code> (<code>srv-standby</code> on VM 1, port 8088) when the primary stops. <code>canary-check.sh</code> counts the <code>x-backend-srv</code> response header, which shows the server names.</p>
 <pre><code>FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # normal
 # stop srv-primary on VM 2, then wait 2–3 minutes
@@ -492,7 +499,7 @@ FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # restored</
 stopped    all 100 requests: srv-standby (VM 1)
 restored   all 100 requests: srv-primary (VM 2)</code></pre>
 <p class="note">The switch takes about 2–3 minutes after the stop. Right after it, srv-primary can still answer. The stopped server serves port 8090 only, so the other ports keep working. Start it again after the check.</p>
-<h4>Feature flag (port 8100)</h4>
+<h4 id="agw-4">Feature flag (port 8100) <a class="hlink" href="#agw-4" aria-label="Link to this heading">#</a></h4>
 <p>On port 8100, the client turns the flag on with a header. <code>flagMap</code> sends requests with the header <code>X-Feature: new</code> to <code>pool-flag-on</code> (<code>srv-flag-on</code>, VM 2 port 8089) and everything else to the default <code>pool-flag-off</code> (<code>srv-flag-off</code>, VM 1 port 8089). <code>x-backend-srv</code> shows the server names.</p>
 <pre><code>curl -s -D - -o /dev/null http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
 curl -s -D - -o /dev/null -H "X-Feature: other" http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
@@ -504,7 +511,7 @@ X-Feature: new    x-backend-srv: srv-flag-on   (flag on)
 X-Feature: NEW    x-backend-srv: srv-flag-off  (flag off)</code></pre>
 <p class="note">Header values are case-sensitive: <code>X-Feature: NEW</code> and <code>New</code> do not match <code>new</code> and go to the default (checked on the real gateway on 2026-11-26). The simulator matches the same way.</p>
 <p class="note">Port 80 has no feature flag rule. Always use port 8100. This is not an A/B test: the client chooses, and there is no random split (a statistical A/B test is tracked in issue #27).</p>
-<h4>Server selection (ports 8110 / 8120 / 8130)</h4>
+<h4 id="agw-5">Server selection (ports 8110 / 8120 / 8130) <a class="hlink" href="#agw-5" aria-label="Link to this heading">#</a></h4>
 <p>These three ports show how the gateway picks a server inside one pool, and what happens when one server is stuck (a hot spot). 8110 is Round Robin over two fast servers. 8120 is Round Robin over <code>srv-slow</code> (waits 3 s) and <code>srv-fast</code>, so about half of the requests wait. 8130 uses Least Connections over the same two servers, so new requests avoid the slow one. <code>x-backend-srv</code> shows the server that answered.</p>
 <pre><code>FRONTEND=&lt;frontend IP&gt;:8110 ./lb-check.sh /app/home 100 6
 FRONTEND=&lt;frontend IP&gt;:8120 ./lb-check.sh /app/home 100 6
@@ -515,7 +522,7 @@ FRONTEND=&lt;frontend IP&gt;:8130 ./lb-check.sh /app/home 100 6</code></pre>
 <tr><td>8130</td><td><code>srv-slow</code> 10 or fewer</td><td>Much shorter than 8120</td></tr>
 </tbody></table>
 <p class="note">Least Connections only differs from Round Robin while the slow server still holds earlier requests, so <code>lb-check.sh</code> and the simulator's test requests keep 6 requests open at a time (<code>canary-check.sh</code> sends one at a time and cannot show it). Test one port at a time: 8120 and 8130 share the same two servers. The 3 s delay is shorter than the probe timeout (20 s), so the slow server stays healthy; a server that stops answering is removed by the probe with either algorithm. Least Connections is not applied while cookie-based affinity is on, so <code>hs-8086</code> keeps it off.</p>
-<h3>4.3 Creating a header-based rule by hand in the portal (the tutorial)</h3>
+<h3 id="agw-6">4.3 Creating a header-based rule by hand in the portal (the tutorial) <a class="hlink" href="#agw-6" aria-label="Link to this heading">#</a></h3>
 <p>These are the steps of the Microsoft Learn <a href="https://learn.microsoft.com/en-us/azure/application-gateway/configure-advanced-routing-rule">Tutorial: Configure header-based routing with Application Gateway Advanced Rules in the Azure portal</a>. This demo does not need them, because <code>deploy.sh</code> creates everything. Use them to try the portal.</p>
 <p class="note">The portal's "Create application gateway" experience cannot configure an Advanced rule. Create the gateway with a Basic rule, then change the Basic rule to Advanced.</p>
 <p><strong>Before you start</strong>: an Application Gateway with a Basic rule, a listener, and a default backend pool and settings. A second backend pool for v2 and its backend settings.</p>
@@ -533,11 +540,11 @@ FRONTEND=&lt;frontend IP&gt;:8130 ./lb-check.sh /app/home 100 6</code></pre>
 <li><strong>Default targets</strong>: check that <code>Target</code> and <code>Backend Settings</code> have the values of the Basic rule (the default destination).</li>
 <li><strong>Review</strong> → <strong>Save</strong>.</li>
 </ol>
-<h4>Test</h4>
+<h4 id="agw-7">Test <a class="hlink" href="#agw-7" aria-label="Link to this heading">#</a></h4>
 <pre><code>curl http://&lt;FRONTEND-IP&gt;/                              # default pool
 curl -H "X-App-Version: v2" http://&lt;FRONTEND-IP&gt;/      # v2 pool
 curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # default pool</code></pre>
-<h4>Mistakes that actually happened</h4>
+<h4 id="agw-8">Mistakes that actually happened <a class="hlink" href="#agw-8" aria-label="Link to this heading">#</a></h4>
 <ul>
   <li><strong>Typing the condition set name into the header name field makes the rule never match</strong>: when the header name is <code>V2-app-condition</code>, <code>X-App-Version: v2</code> does not match and the request goes to the default destination. The header name must be <code>X-App-Version</code>.</li>
   <li><strong>Editing an existing rule changes its behavior</strong>: renaming <code>partner</code> to <code>V2-app-routing</code> and adding the <code>X-App-Version: v2</code> condition (AND) means a request with only <code>X-Partner-Id</code> no longer reaches <code>pool-partner</code>.</li>
@@ -545,8 +552,8 @@ curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # default pool</cod
 </ul>
 </section>
 
-<section id="front"><h2>5. Using the simulator as the front end</h2>
-<h3>5.1 Offline (works right away)</h3><ol>
+<section id="front"><h2>5. Using the simulator as the front end <a class="hlink" href="#front" aria-label="Link to this heading">#</a></h2>
+<h3 id="front-1">5.1 Offline (works right away) <a class="hlink" href="#front-1" aria-label="Link to this heading">#</a></h3><ol>
 <li>Pick a scenario in the simulator and select [Send request] → explain the route diagram, the match / no match per rule, and the simulated response</li>
 <li>Copy "Send the same request with curl", replace <code>&lt;FRONTEND-IP&gt;</code> with the real IP, and run it</li>
 <li>Show that the real <code>x-backend-srv</code> header, or the color and server name of the page opened in a browser, equals the server in the simulator's "Response" (pool › server)</li></ol>
@@ -557,7 +564,7 @@ az network application-gateway advanced-routing-map list -g $RG --gateway-name $
 az network application-gateway advanced-routing-map rule list -g $RG --gateway-name $AGW --map-name advancedRoutingMap1 -o table
 az network application-gateway advanced-routing-set show -g $RG --gateway-name $AGW -n cs-tenant</code></pre>
 
-<h3>5.2 Sending from the simulator to the real gateway (browser limits)</h3>
+<h3 id="front-2">5.2 Sending from the simulator to the real gateway (browser limits) <a class="hlink" href="#front-2" aria-label="Link to this heading">#</a></h3>
 <p>The standalone page <a href="../agw-routing-simulator.html?lang=en"><code>agw-routing-simulator.html</code></a> simulates offline while "Gateway URL" at the top is empty. With a URL, it sends the request to the real gateway and shows the prediction next to the real response (and whether they match). Opened as a local file (file://), it can also send to an http gateway. The browser sets these limits.</p>
 <table><thead><tr><th scope="col">Limit</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead><tbody>
 <tr><td>HTTPS (when the page is served over https)</td><td>A fetch from an https page to an http gateway is blocked as mixed content</td><td>Open the standalone HTML locally (file://). To use it from an https page, add an HTTPS listener</td></tr>
@@ -581,11 +588,11 @@ function cors(res) {
 cors(res);
 if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-method"]) { res.writeHead(204); return res.end(); }</code></pre>
 
-<h3>5.3 Test requests (many requests at once)</h3>
+<h3 id="front-3">5.3 Test requests (many requests at once) <a class="hlink" href="#front-3" aria-label="Link to this heading">#</a></h3>
 <p>"Send test requests" sends the selected request to its port the given number of times (100 by default), keeping 6 open at a time, and shows under "Real response" which pool › server answered each one, the average time per pool › server, and the total time. Use it for the ports where one request says little: the canary (8080), priority-based selection (8090), and server selection (8110 / 8120 / 8130). Each request is the one in the form (method, path, query, and headers), the same as "Send request"; headers a browser does not let a page set, such as <code>User-Agent</code>, are left out. Both buttons recompute the prediction from the form. Ports 8080, 8090, and 8110–8130 do not route by header, method, path, or query, and the prediction says so on those ports. Pressing the button again cancels the requests not yet sent. A request with no answer within 10 seconds counts as failed.</p>
 </section>
 
-<section id="demo"><h2>6. Running the demo (example: 15 minutes)</h2>
+<section id="demo"><h2>6. Running the demo (example: 15 minutes) <a class="hlink" href="#demo" aria-label="Link to this heading">#</a></h2>
 <table><thead><tr><th scope="col">#</th><th scope="col">What to show</th><th scope="col">Simulator</th><th scope="col">Real gateway</th></tr></thead><tbody>
 <tr><td>1</td><td>The structure and the flow (listener → WAF → map → pool)</td><td>Route diagram</td><td>The portal's [Rules] page (<code>rule1</code> is Advanced, map <code>advancedRoutingMap1</code>)</td></tr>
 <tr><td>2</td><td>Multi-tenant: header regular expression AND path</td><td>"Tenant" → remove X-Tenant-Id and send again</td><td><code>test.sh</code> / curl: srv-tenant ⇔ default (srv-web)</td></tr>
@@ -602,7 +609,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
 <p class="note">The canary sends every request on port 8080 to pool-web 90% / pool-canary 10% (advanced rule <code>canary-split</code>). With few requests the counts drift from the expected values, so check with 100 or more.</p>
 </section>
 
-<section id="trouble"><h2>7. Troubleshooting</h2>
+<section id="trouble"><h2>7. Troubleshooting <a class="hlink" href="#trouble" aria-label="Link to this heading">#</a></h2>
 <p>Check with <code>deploy/test.sh</code> and <code>deploy/canary-check.sh</code>. To find a cause, read the output of <code>deploy.sh</code>.</p>
 <table><thead><tr><th scope="col">Symptom</th><th scope="col">What to check</th></tr></thead><tbody>
 <tr><td><code>test.sh</code> returns 502</td><td>The backends are not healthy yet. Right after a deployment, cloud-init (package download and start) takes a few minutes. Wait and run <code>./test.sh</code> again. If it stays, run <code>deploy.sh</code> again (the VMs are not recreated unless their bootstrap data changed)</td></tr>
@@ -617,7 +624,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
 </tbody></table>
 </section>
 
-<section id="notes"><h2>8. Limits and notes</h2><ul>
+<section id="notes"><h2>8. Limits and notes <a class="hlink" href="#notes" aria-label="Link to this heading">#</a></h2><ul>
 <li>Advanced rules are a preview feature. They cannot be used with multisite listeners or the L4 (TCP/TLS) proxy</li>
 <li>Multiple pools (weighted or priority-based) work on the v2 SKUs (Standard_v2 / WAF_v2), in Basic rules, Advanced rules, and the default action of an Advanced routing map. Each place takes up to five pools and one method. This demo sets them on the :8080 and :8090 Advanced routing maps</li>
 <li>Weighted distribution does not look at pool health. If the selected pool has no healthy server, the request fails. To switch pools by health, use priority-based selection</li>
@@ -626,7 +633,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
 <li>The simulator approximates the rules with the browser's regular expression engine, which is not exactly RE2</li></ul>
 </section>
 
-<section id="cleanup"><h2>9. Cleanup</h2>
+<section id="cleanup"><h2>9. Cleanup <a class="hlink" href="#cleanup" aria-label="Link to this heading">#</a></h2>
 <p>After the demo, delete the whole resource group: the gateway (WAF_v2) and the backend VMs are billed while they run. <code>deploy/cleanup.sh</code> lists the resources, asks for the group name, and deletes the group in the background.</p>
 <pre><code>cd deploy
 ./cleanup.sh             # asks for the group name, then deletes
@@ -634,7 +641,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
 ./cleanup.sh --yes       # no prompt
 az group exists -n rg-agw-advrouting-demo   # false when the deletion is done</code></pre>
 </section>
-<section id="refs"><h2>10. References</h2>
+<section id="refs"><h2>10. References <a class="hlink" href="#refs" aria-label="Link to this heading">#</a></h2>
 <p>The official Microsoft Learn pages behind this guide. When this guide and a page disagree, the page is right; preview features change.</p>
 <ul>
 <li><a href="https://learn.microsoft.com/azure/application-gateway/advanced-rules">Advanced routing rules on Azure Application Gateway (Preview)</a>: hierarchy (map, rules, condition sets, conditions), condition types, limits, and RE2 regular expressions (sections 1, 4, and 8)</li>
