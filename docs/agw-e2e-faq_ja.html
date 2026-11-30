@@ -102,7 +102,8 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <pre><code>cd deploy
 FRONTEND=&lt;フロントエンド IP&gt; ./e2e.sh                                # A〜C (数分)
 FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)
-FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 ./e2e.sh                     # A〜C と E (10〜15 分)</code></pre>
+FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 ./e2e.sh                     # A〜C と E (10〜15 分)
+FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E の応答を 15 秒にする</code></pre>
 <p><code>FRONTEND</code> にはポートを付けません。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8130) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">変数</th><th scope="col">既定値</th><th scope="col">意味</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>C と D2 で、比率を数えるために送る件数</td></tr>
@@ -111,6 +112,7 @@ FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 ./e2e.sh                   
 <tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>D で GET と PUT に使う API バージョン</td></tr>
 <tr><td><code>SETTLE</code></td><td>30</td><td>D で、更新が終わってから比率を数え始めるまでの秒数</td></tr>
 <tr><td><code>INFLIGHT</code></td><td>(なし)</td><td><code>1</code> のときだけ E を実行する</td></tr>
+<tr><td><code>SLOW_DELAY_MS</code></td><td>3000</td><td>E で足す遅いサーバーの応答時間 (ミリ秒)。要求タイムアウト (20 秒) より短くする</td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(なし)</td><td>ファイル名を指定すると、D の監視ログ (時刻、ポート、HTTP コード、応答時間、curl のエラー) を残す</td></tr>
 </tbody></table></div>
 </section>
@@ -151,14 +153,18 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 </section>
 
 <section id="inflight"><h2>更新中に、処理中の要求や張っている接続はどうなるか <a class="hlink" href="#inflight" aria-label="この見出しへのリンク">#</a></h2>
-<p>D の監視は要求のたびに新しい接続を張るので、すでに張っている接続のことはわかりません。E (<code>INFLIGHT=1</code>) は、張りっぱなしの接続 (keep-alive) 10 本で 10 件ずつ、合わせて 100 件を送りながら、重みを 70:30 に変えて 90:10 に戻します。応答が終わる前に更新が進むよう、カナリアの 2 つのプールに、応答に 3 秒かかるサーバーを 1 台ずつ一時的に足します。</p>
-<p>プールに登録できるのはアドレスだけで、ポートはプールの HTTP 設定 (<code>hs-pool-web</code>、8080 番) で決まります。そこで E は、VM 1 と VM 2 の既存の NIC に 2 つめのプライベート IP を足し、その IP の 8080 番を遅いサーバーへ転送します (VM 1 は既存の <code>srv-slow</code>、VM 2 は一時的に起動する <code>srv-slow-canary</code>)。終了時には、プール、VM の転送、NIC の IP を順に消します。<code>pool-web</code> は 80 番の既定のプールでもあるので、E の間は 80 番の既定の要求も半分ほどが 3 秒かかります。NIC に IP を足している間、既存の通信 (8080 番と 80 番) は 1 件も失敗しませんでした。</p>
-<p>2026-11-30 に 2 回実行した結果は次のとおりです。1 回目は手作業、2 回目は E として実行しました。</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">更新の時点での接続の状態</th><th scope="col">1 回目</th><th scope="col">2 回目</th><th scope="col">どうなったか</th></tr></thead><tbody>
-<tr><td>待機中 (要求の合間)</td><td>5 本</td><td>6 本</td><td>更新の途中 (PUT の開始から約 12 秒後) に、予告なく一斉に閉じられた。その接続で次に送った要求は、送った直後に失敗した (<code>RemoteDisconnected</code>)</td></tr>
-<tr><td>処理中 (3 秒の応答を待っている途中)</td><td>5 本</td><td>4 本</td><td>応答は最後まで 200 で返り、その応答に <code>Connection: close</code> が付いて、接続が閉じられた</td></tr>
+<p>D の監視は要求のたびに新しい接続を張るので、すでに張っている接続のことはわかりません。E (<code>INFLIGHT=1</code>) は、張りっぱなしの接続 (keep-alive) 10 本で 10 件ずつ、合わせて 100 件を送りながら、重みを 70:30 に変えて 90:10 に戻します。応答が終わる前に更新が進むよう、カナリアの 2 つのプールに、応答が遅いサーバーを 1 台ずつ一時的に足します。応答にかかる時間は <code>SLOW_DELAY_MS</code> で決まります (既定は 3,000 ミリ秒)。</p>
+<p>プールに登録できるのはアドレスだけで、ポートはプールの HTTP 設定 (<code>hs-pool-web</code>、8080 番) で決まります。そこで E は、VM 1 と VM 2 の既存の NIC に 2 つめのプライベート IP を足し、その IP の 8080 番を、一時的に起動する遅いサーバーへ転送します (VM 1 は <code>srv-slow-web</code>、VM 2 は <code>srv-slow-canary</code>。どちらも 8095 番)。8120 番と 8130 番のデモで使う既存の <code>srv-slow</code> には手を入れません。終了時には、プール、VM の転送、NIC の IP を順に消します。<code>pool-web</code> は 80 番の既定のプールでもあるので、E の間は 80 番の既定の要求も半分ほどが 3 秒かかります。NIC に IP を足している間、既存の通信 (8080 番と 80 番) は 1 件も失敗しませんでした。</p>
+<p>2026-11-30 に 3 回実行した結果は次のとおりです。1 回目は手作業、2 回目と 3 回目は E として実行しました。3 回目は、応答に 15 秒かかるようにしました (<code>SLOW_DELAY_MS=15000</code>)。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">更新の時点での接続</th><th scope="col">1 回目 (3 秒)</th><th scope="col">2 回目 (3 秒)</th><th scope="col">3 回目 (15 秒)</th></tr></thead><tbody>
+<tr><td>待機中 (要求の合間)</td><td>5 本</td><td>6 本</td><td>0 本</td></tr>
+<tr><td>処理中 (遅い応答を待っている途中)</td><td>5 本</td><td>4 本</td><td>10 本</td></tr>
 </tbody></table></div>
-<p>どちらの回も、処理中の要求が途中で切られたことはなく、タイムアウトや 4xx/5xx もありませんでした。挙動は、既存のサーバー (<code>srv-web</code>) と、カナリアのサーバー (<code>srv-canary</code>) と、遅いサーバーとで同じでした。何も更新しない状態で同じ 100 件を送ったときは、閉じられた接続は 0 本でした。</p>
+<ul>
+<li>待機中の接続: 更新の途中 (PUT の開始から約 12 秒後) に、予告なく一斉に閉じられた。その接続で次に送った要求は、送った直後に失敗した (<code>RemoteDisconnected</code>)</li>
+<li>処理中の接続: 応答は最後まで 200 で返り、その応答に <code>Connection: close</code> が付いて、接続が閉じられた</li>
+</ul>
+<p>どの回も、処理中の要求が途中で切られたことはなく、タイムアウトや 4xx/5xx もありませんでした。3 回目は、更新の時点で 10 本すべてが 15 秒の応答を待っていて、10 件とも 15.1〜15.2 秒で最後まで返りました。更新の開始から約 18 秒後に返った応答もありました。つまり、処理中の要求が 15 秒かかる場合でも、ゲートウェイは応答が終わるまで待ってから接続を閉じていました。「長い処理だと切られる」という挙動は、要求タイムアウト (このデモの HTTP 設定では 20 秒) より短い範囲では見られませんでした。20 秒以上かかる処理は、重みを変えなくても要求タイムアウトで失敗するので、確認の対象外です。挙動は、既存のサーバー (<code>srv-web</code>) と、カナリアのサーバー (<code>srv-canary</code>) と、遅いサーバーとで同じでした。何も更新しない状態で同じ 100 件を送ったときは、閉じられた接続は 0 本でした。</p>
 <p>このため、重みの変更でサービスが止まる時間はありません。ただし、更新の時点で待機していた接続は閉じられるので、閉じられた接続を使い回して送り直さないクライアントでは、その接続で送った次の要求が 1 件エラーになります。ブラウザーや多くの HTTP ライブラリは、GET のように何度送っても結果が変わらない要求なら自動で送り直すことが多いので、利用者には見えない可能性が高いと考えられます。この点は、E で使った Python の <code>http.client</code> (送り直さない) でしか確かめていません。</p>
 </section>
 

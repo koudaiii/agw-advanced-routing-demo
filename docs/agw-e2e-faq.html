@@ -102,7 +102,8 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <pre><code>cd deploy
 FRONTEND=&lt;frontend IP&gt; ./e2e.sh                                # A–C (a few minutes)
 FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
-FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)</code></pre>
+FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)
+FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses</code></pre>
 <p>Pass <code>FRONTEND</code> without a port; the script adds each listener's port (80, 8080, 8090, 8100, 8110–8130). Other settings are environment variables.</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>Requests sent to count a split in C and D2</td></tr>
@@ -111,6 +112,7 @@ FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and
 <tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>API version for D's GET and PUT</td></tr>
 <tr><td><code>SETTLE</code></td><td>30</td><td>Seconds D waits after an update before it counts the split</td></tr>
 <tr><td><code>INFLIGHT</code></td><td>(none)</td><td>Runs E only when set to <code>1</code></td></tr>
+<tr><td><code>SLOW_DELAY_MS</code></td><td>3000</td><td>Response time (ms) of the slow servers E adds. Keep it below the request timeout (20 s)</td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(none)</td><td>A file name to keep D's monitor log (time, port, HTTP code, response time, curl error)</td></tr>
 </tbody></table></div>
 </section>
@@ -151,14 +153,18 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 </section>
 
 <section id="inflight"><h2>What happens to in-flight requests and open connections during an update? <a class="hlink" href="#inflight" aria-label="Link to this heading">#</a></h2>
-<p>D's monitor opens a new connection per request, so it says nothing about connections that are already open. E (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change to 70:30 and back to 90:10. So that responses are still on their way while the update runs, it adds a server that takes 3 seconds per request to each canary pool for the duration.</p>
-<p>A pool member is an address only; its port comes from the pool's HTTP settings (<code>hs-pool-web</code>, 8080). So E adds a second private IP to the existing NICs of VM 1 and VM 2 and redirects port 8080 of that IP to a slow server (the existing <code>srv-slow</code> on VM 1, a temporary <code>srv-slow-canary</code> on VM 2). At the end it removes the pool members, the redirects, and the extra IPs, in that order. <code>pool-web</code> is also port 80's default pool, so during E half of port 80's default requests take 3 seconds too. While the IPs were added to the NICs, no existing request (ports 8080 and 80) failed.</p>
-<p>Two runs on November 30, 2026, the first by hand and the second as E:</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">Connection state at the update</th><th scope="col">Run 1</th><th scope="col">Run 2</th><th scope="col">What happened</th></tr></thead><tbody>
-<tr><td>Idle (between requests)</td><td>5</td><td>6</td><td>Closed all at once without notice, partway through the update (about 12 s after the PUT started). The next request on such a connection failed as soon as it was sent (<code>RemoteDisconnected</code>)</td></tr>
-<tr><td>In flight (waiting for a 3 s response)</td><td>5</td><td>4</td><td>The response arrived in full with 200 and carried <code>Connection: close</code>; then the connection was closed</td></tr>
+<p>D's monitor opens a new connection per request, so it says nothing about connections that are already open. E (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change to 70:30 and back to 90:10. So that responses are still on their way while the update runs, it adds a slow server to each canary pool for the duration. <code>SLOW_DELAY_MS</code> sets how long it takes (default 3,000 ms).</p>
+<p>A pool member is an address only; its port comes from the pool's HTTP settings (<code>hs-pool-web</code>, 8080). So E adds a second private IP to the existing NICs of VM 1 and VM 2 and redirects port 8080 of that IP to a temporary slow server (<code>srv-slow-web</code> on VM 1, <code>srv-slow-canary</code> on VM 2, both on port 8095). The existing <code>srv-slow</code> used by ports 8120 and 8130 is left alone. At the end it removes the pool members, the redirects, and the extra IPs, in that order. <code>pool-web</code> is also port 80's default pool, so during E half of port 80's default requests take 3 seconds too. While the IPs were added to the NICs, no existing request (ports 8080 and 80) failed.</p>
+<p>Three runs on November 30, 2026: the first by hand, the second and third as E. The third used 15-second responses (<code>SLOW_DELAY_MS=15000</code>).</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Connection at the update</th><th scope="col">Run 1 (3 s)</th><th scope="col">Run 2 (3 s)</th><th scope="col">Run 3 (15 s)</th></tr></thead><tbody>
+<tr><td>Idle (between requests)</td><td>5</td><td>6</td><td>0</td></tr>
+<tr><td>In flight (waiting for a slow response)</td><td>5</td><td>4</td><td>10</td></tr>
 </tbody></table></div>
-<p>In both runs no in-flight request was cut, and there was no timeout or 4xx/5xx. The behavior was the same for the existing server (<code>srv-web</code>), the canary server (<code>srv-canary</code>), and the slow servers. The same 100 requests with no update closed no connection.</p>
+<ul>
+<li>Idle connections were closed all at once without notice, partway through the update (about 12 s after the PUT started). The next request on such a connection failed as soon as it was sent (<code>RemoteDisconnected</code>).</li>
+<li>In-flight responses arrived in full with 200 and carried <code>Connection: close</code>; then the connection was closed.</li>
+</ul>
+<p>In every run no in-flight request was cut, and there was no timeout or 4xx/5xx. In run 3, all 10 connections were waiting for a 15-second response at the update, and all 10 responses arrived in full after 15.1–15.2 s, the last about 18 s after the update started. So even when an in-flight request takes 15 seconds, the gateway waited for the response to finish before closing the connection; no cut of long requests was seen below the request timeout (20 s in this demo's HTTP settings). Requests longer than 20 s fail on the request timeout even without an update, so they are out of scope. The behavior was the same for the existing server (<code>srv-web</code>), the canary server (<code>srv-canary</code>), and the slow servers. The same 100 requests with no update closed no connection.</p>
 <p>So a weight change has no time during which the service is down. But connections that are idle at the update are closed, so a client that reuses such a connection and does not retry gets one error for its next request on it. Browsers and many HTTP libraries retry idempotent requests such as GET on their own, so users probably do not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by E.</p>
 </section>
 

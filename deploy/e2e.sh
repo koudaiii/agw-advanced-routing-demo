@@ -13,6 +13,7 @@
 #   FRONTEND=<gateway IP> N=200 ./e2e.sh
 #   FRONTEND=<gateway IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
 #   FRONTEND=<gateway IP> INFLIGHT=1 ./e2e.sh   # also E: in-flight requests during a weight change
+#   FRONTEND=<gateway IP> INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15 s responses
 # D changes the gateway (and sets 90:10 again at the end) through az rest; it needs az login and python3.
 # E also adds temporary slow servers to both canary pools and removes them at the end (same needs).
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
@@ -271,13 +272,16 @@ canary_steps() {
 }
 
 # ---------- E. In-flight requests and keep-alive connections during a weight change (opt-in: INFLIGHT=1) ----------
-# Adds a slow server (3 s per request) to each canary pool for the duration of the check:
-#   pool-web    += SLOW_WEB_IP    (a second IP on VM 1's NIC; its port 8080 is redirected to srv-slow, 8086)
+# Adds a slow server (SLOW_DELAY_MS per request, default 3000) to each canary pool for the duration:
+#   pool-web    += SLOW_WEB_IP    (a second IP on VM 1's NIC; its port 8080 is redirected to a temporary
+#                                  srv-slow-web, 8095)
 #   pool-canary += SLOW_CANARY_IP (a second IP on VM 2's NIC; its port 8080 is redirected to a temporary
 #                                  srv-slow-canary, 8095)
 # A pool member is an address only; the port comes from the pool's HTTP settings (hs-pool-web, 8080),
-# so a second IP plus an iptables redirect is how srv-slow gets into a pool on port 8080. pool-web is
-# also the default pool of port 80, so port 80 is slow for half of its default requests meanwhile.
+# so a second IP plus an iptables redirect is how a slow server gets into a pool on port 8080. The
+# temporary servers leave srv-slow (ports 8120 / 8130) alone. pool-web is also the default pool of
+# port 80, so port 80 is slow for half of its default requests meanwhile. Keep SLOW_DELAY_MS below the
+# HTTP settings' request timeout (20 s), or the gateway times out regardless of the update.
 # Then e2e-inflight.py sends 100 requests over 10 keep-alive connections (half of them take 3 s) while
 # the weights change to 70:30 and back to 90:10. Everything is removed again at the end (also after a
 # failure). Adding the IP configurations to the NICs did not disturb existing traffic (2026-11-30).
@@ -287,6 +291,8 @@ SLOW_CANARY_IP="${SLOW_CANARY_IP:-192.168.1.21}"
 VM1="${VM1:-agwdemo-backend}"
 VM2="${VM2:-agwdemo-backend-canary}"
 SLOW_IPCONFIG="${SLOW_IPCONFIG:-ipconfig-e2e-slow}"
+SLOW_DELAY_MS="${SLOW_DELAY_MS:-3000}"
+SLOW_PORT=8095   # the temporary slow servers' port on both VMs (unused by pools.conf / pools-canary.conf)
 INFLIGHT_SETUP=""
 
 vm_run() { # vm, script
@@ -333,6 +339,15 @@ do iptables -t nat -D PREROUTING -d $1 -p tcp --dport 8080 -j REDIRECT --to-port
 ip addr del $1/24 dev eth0 2>/dev/null; echo unredirect-ok"
 }
 
+slow_server_script() { # name: start a temporary slow server on SLOW_PORT (restart to pick up the delay)
+  echo "printf 'SERVER_NAME=$1\nPORT=$SLOW_PORT\nSERVER_LABEL=\"Slow (${SLOW_DELAY_MS} ms, e2e.sh E)\"\nSERVER_COLOR=\"#b91c1c\"\nDELAY_MS=$SLOW_DELAY_MS\n' \
+> /etc/agw-demo/$1.env && systemctl restart agw-srv@$1"
+}
+
+stop_slow_server_script() { # name
+  echo "systemctl stop agw-srv@$1 2>/dev/null; rm -f /etc/agw-demo/$1.env"
+}
+
 inflight_setup() {
   INFLIGHT_SETUP=1   # from here on, on_exit tears everything down, also after a half-done setup
   local nic ip
@@ -342,10 +357,9 @@ inflight_setup() {
       || az network nic ip-config create -g "$RG" --nic-name "$nic" -n "$SLOW_IPCONFIG" \
            --private-ip-address "$ip" -o none 2>/dev/null || { echo "   could not add $ip to $nic" >&2; return 1; }
   done
-  vm_ok "$VM1" "$(redirect_script "$SLOW_WEB_IP" 8086)" redirect-ok \
-    || { echo "   VM 1: could not redirect $SLOW_WEB_IP:8080 to srv-slow" >&2; return 1; }
-  vm_ok "$VM2" "printf 'SERVER_NAME=srv-slow-canary\nPORT=8095\nSERVER_LABEL=\"Slow canary (3 s, e2e.sh E)\"\nSERVER_COLOR=\"#b91c1c\"\nDELAY_MS=3000\n' \
-> /etc/agw-demo/srv-slow-canary.env && systemctl start agw-srv@srv-slow-canary && $(redirect_script "$SLOW_CANARY_IP" 8095)" redirect-ok \
+  vm_ok "$VM1" "$(slow_server_script srv-slow-web) && $(redirect_script "$SLOW_WEB_IP" "$SLOW_PORT")" redirect-ok \
+    || { echo "   VM 1: could not start srv-slow-web or redirect $SLOW_WEB_IP:8080" >&2; return 1; }
+  vm_ok "$VM2" "$(slow_server_script srv-slow-canary) && $(redirect_script "$SLOW_CANARY_IP" "$SLOW_PORT")" redirect-ok \
     || { echo "   VM 2: could not start srv-slow-canary or redirect $SLOW_CANARY_IP:8080" >&2; return 1; }
   gw_get || return 1
   slow_pools_json "$GW_JSON" add
@@ -353,11 +367,13 @@ inflight_setup() {
   # Wait until the health probe lets srv-slow take requests (the probe runs every 30 s).
   local _ i seen
   for _ in $(seq 1 18); do
-    seen="$(for i in 1 2 3 4 5 6; do probe 8080 /app/home; done)"
-    [[ "$seen" == *"srv=srv-slow"* ]] && return 0
+    # Not probe(): its 10 s limit is shorter than a slow response.
+    seen="$(for i in 1 2 3 4 5 6; do curl -s -o /dev/null -D - --max-time $((SLOW_DELAY_MS / 1000 + 10)) \
+      -A "$DESKTOP_UA" "http://$FRONTEND:8080/app/home" | tr -d '\r'; done)"
+    [[ "$seen" == *"x-backend-srv: srv-slow-"* ]] && return 0
     sleep 10
   done
-  echo "   srv-slow did not answer on :8080 within 3 minutes" >&2
+  echo "   the slow servers did not answer on :8080 within 3 minutes" >&2
   return 1
 }
 
@@ -368,9 +384,8 @@ inflight_teardown() {
   if gw_get; then
     slow_pools_json "$GW_JSON" remove; case $? in 0) gw_put || ok="" ;; 3) ;; *) ok="" ;; esac
   else ok=""; fi
-  vm_ok "$VM1" "$(unredirect_script "$SLOW_WEB_IP" 8086)" unredirect-ok || ok=""
-  vm_ok "$VM2" "systemctl stop agw-srv@srv-slow-canary 2>/dev/null; rm -f /etc/agw-demo/srv-slow-canary.env; \
-$(unredirect_script "$SLOW_CANARY_IP" 8095)" unredirect-ok || ok=""
+  vm_ok "$VM1" "$(stop_slow_server_script srv-slow-web); $(unredirect_script "$SLOW_WEB_IP" "$SLOW_PORT")" unredirect-ok || ok=""
+  vm_ok "$VM2" "$(stop_slow_server_script srv-slow-canary); $(unredirect_script "$SLOW_CANARY_IP" "$SLOW_PORT")" unredirect-ok || ok=""
   for nic in "$VM1-nic" "$VM2-nic"; do
     if az network nic ip-config show -g "$RG" --nic-name "$nic" -n "$SLOW_IPCONFIG" -o none 2>/dev/null; then
       az network nic ip-config delete -g "$RG" --nic-name "$nic" -n "$SLOW_IPCONFIG" -o none 2>/dev/null || ok=""
@@ -391,14 +406,14 @@ inflight_check() {
     fail=$((fail + 1)); report FAIL E0 "Read canary-split weights" "web:canary" "error (see above)"; GW_URL=""; return
   fi
   trap on_exit EXIT
-  echo "   adding a slow server (3 s) to pool-web and pool-canary; this takes a few minutes"
+  echo "   adding a slow server (${SLOW_DELAY_MS} ms) to pool-web and pool-canary; this takes a few minutes"
   if ! inflight_setup; then
-    fail=$((fail + 1)); report FAIL E0 "Add slow servers to both canary pools" "srv-slow answers on :8080" "setup failed"
+    fail=$((fail + 1)); report FAIL E0 "Add slow servers to both canary pools" "slow servers answer on :8080" "setup failed"
     inflight_teardown; return
   fi
-  pass=$((pass + 1)); report PASS E0 "Add slow servers to both canary pools" "srv-slow answers on :8080" "ready"
+  pass=$((pass + 1)); report PASS E0 "Add slow servers to both canary pools" "slow servers answer on :8080" "ready (${SLOW_DELAY_MS} ms)"
   log="$(mktemp)"
-  python3 "$HERE/e2e-inflight.py" --host "$FRONTEND" --port 8080 > "$log" 2>&1 &
+  python3 "$HERE/e2e-inflight.py" --host "$FRONTEND" --port 8080 --timeout $((SLOW_DELAY_MS / 1000 + 15)) > "$log" 2>&1 &
   local cpid=$!
   sleep 2
   set_weights 70 30 || { fail=$((fail + 1)); report FAIL E0 "Set weights 70:30" "update succeeds" "az error"; }
