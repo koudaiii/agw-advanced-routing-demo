@@ -76,6 +76,23 @@ var serverSelectHttpSettings = [
   }
 ]
 
+// #144 cookie affinity demo: 8084 = srv-aff-a (VM 1) / srv-aff-b (VM 2). The only setting with affinity on;
+// every other setting keeps it off (Least Connections on 8130 is not applied while affinity is on).
+var affinityHttpSettings = [
+  {
+    name: 'hs-8084'
+    properties: {
+      port: 8084
+      protocol: 'Http'
+      cookieBasedAffinity: 'Enabled'
+      requestTimeout: 20
+      probe: {
+        id: '${gwId}/probes/healthz'
+      }
+    }
+  }
+]
+
 var appgwSubnetId = resourceId('Microsoft.Network/virtualNetworks/subnets', vnetName, 'appgw')
 var backendSubnetId = resourceId('Microsoft.Network/virtualNetworks/subnets', vnetName, 'backend')
 var gwId = resourceId('Microsoft.Network/applicationGateways', gwName)
@@ -194,7 +211,7 @@ resource nic 'Microsoft.Network/networkInterfaces@2024-05-01' = {
   ]
 }
 
-// ---------- Backend VM 1 (9 Node.js servers, see backend/pools.conf and cloud-init.yaml) ----------
+// ---------- Backend VM 1 (10 Node.js servers, see backend/pools.conf and cloud-init.yaml) ----------
 
 resource vm 'Microsoft.Compute/virtualMachines@2024-07-01' = {
   name: vmName
@@ -243,7 +260,7 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-07-01' = {
   }
 }
 
-// ---------- VM 2 (5 Node.js servers: srv-canary 8080, srv-fast 8086, srv-rr-b 8087, srv-primary 8088, srv-flag-on 8089; see cloud-init-canary.yaml) ----------
+// ---------- VM 2 (6 Node.js servers: srv-canary 8080, srv-aff-b 8084, srv-fast 8086, srv-rr-b 8087, srv-primary 8088, srv-flag-on 8089; see cloud-init-canary.yaml) ----------
 
 resource canaryNic 'Microsoft.Network/networkInterfaces@2024-05-01' = {
   name: '${canaryVmName}-nic'
@@ -474,6 +491,13 @@ resource agw 'Microsoft.Network/applicationGateways@2026-03-01' = {
           port: 8130
         }
       }
+      {
+        // Port 8140: cookie-based affinity over two servers (#144).
+        name: 'port-8140'
+        properties: {
+          port: 8140
+        }
+      }
     ]
     probes: [
       {
@@ -544,8 +568,22 @@ resource agw 'Microsoft.Network/applicationGateways@2026-03-01' = {
           serverSelectionAlgorithm: 'LeastConnections'
         }
       }
+      {
+        // 8140: srv-aff-a (VM 1, 8084) and srv-aff-b (VM 2, 8084). Round Robin; hs-8084 keeps a client on one server.
+        name: 'pool-affinity'
+        properties: {
+          backendAddresses: [
+            {
+              ipAddress: vm1Ip
+            }
+            {
+              ipAddress: vm2Ip
+            }
+          ]
+        }
+      }
     ])
-    backendHttpSettingsCollection: concat(poolHttpSettings, serverSelectHttpSettings)
+    backendHttpSettingsCollection: concat(poolHttpSettings, serverSelectHttpSettings, affinityHttpSettings)
     httpListeners: [
       {
         name: 'listener-http'
@@ -627,6 +665,18 @@ resource agw 'Microsoft.Network/applicationGateways@2026-03-01' = {
           }
           frontendPort: {
             id: '${gwId}/frontendPorts/port-8130'
+          }
+          protocol: 'Http'
+        }
+      }
+      {
+        name: 'listener-affinity'
+        properties: {
+          frontendIPConfiguration: {
+            id: '${gwId}/frontendIPConfigurations/fe-ip'
+          }
+          frontendPort: {
+            id: '${gwId}/frontendPorts/port-8140'
           }
           protocol: 'Http'
         }
@@ -1058,6 +1108,24 @@ resource agw 'Microsoft.Network/applicationGateways@2026-03-01' = {
           }
           backendHttpSettings: {
             id: '${gwId}/backendHttpSettingsCollection/hs-8086'
+          }
+        }
+      }
+      {
+        // Port 8140: cookie-based affinity (set on hs-8084). The first answer sets the affinity cookie;
+        // requests that send it back stay on the same server.
+        name: 'rule-affinity'
+        properties: {
+          ruleType: 'Basic'
+          priority: 800
+          httpListener: {
+            id: '${gwId}/httpListeners/listener-affinity'
+          }
+          backendAddressPool: {
+            id: '${gwId}/backendAddressPools/pool-affinity'
+          }
+          backendHttpSettings: {
+            id: '${gwId}/backendHttpSettingsCollection/hs-8084'
           }
         }
       }

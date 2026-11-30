@@ -146,7 +146,7 @@ Pools keep the names of the gateway's backend pools, as the portal shows them (`
 ## Tests
 
 ```bash
-node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs
+node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs tests/pools-conf.test.mjs
 ```
 
 - `backend/server.test.js`: the backend's delay, health check, and CORS preflight.

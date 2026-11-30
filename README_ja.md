@@ -146,7 +146,7 @@ FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6   # srv-slow は 10 件以下�
 ## テスト
 
 ```bash
-node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs
+node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs tests/pools-conf.test.mjs
 ```
 
 - `backend/server.test.js`: バックエンドの遅延、正常性の確認、CORS の事前確認。
