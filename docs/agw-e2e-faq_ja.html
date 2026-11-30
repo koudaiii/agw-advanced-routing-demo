@@ -79,6 +79,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <li><a href="#checks">何を確かめているか</a></li>
 <li><a href="#restore">D はゲートウェイを変えるのか、元に戻るのか</a></li>
 <li><a href="#inflight">更新中に、処理中の要求や張っている接続はどうなるか</a></li>
+<li><a href="#affinity">F は、重み付けと Cookie アフィニティの何を確かめるか</a></li>
 <li><a href="#cli">重みを Azure CLI で変えないのはなぜか</a></li>
 <li><a href="#drops">D1 が FAIL になる、件数に ERR が混じるのはなぜか</a></li>
 <li><a href="#azure">D を Azure 内から実行するには</a></li>
@@ -103,8 +104,9 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 FRONTEND=&lt;フロントエンド IP&gt; ./e2e.sh                                # A〜C (数分)
 FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)
 FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 ./e2e.sh                     # A〜C と E (10〜15 分)
-FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E の応答を 15 秒にする</code></pre>
-<p><code>FRONTEND</code> にはポートを付けません。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8130) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
+FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E の応答を 15 秒にする
+FRONTEND=&lt;フロントエンド IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A〜C と F (10〜15 分)</code></pre>
+<p><code>FRONTEND</code> にはポートを付けません。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8140) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">変数</th><th scope="col">既定値</th><th scope="col">意味</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>C と D2 で、比率を数えるために送る件数</td></tr>
 <tr><td><code>CANARY_STEPS</code></td><td>(なし)</td><td>指定したときだけ D を実行する。<code>web:canary</code> の重みを空白区切りで並べる。最後に必ず 90:10 に戻す</td></tr>
@@ -112,6 +114,7 @@ FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.s
 <tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>D で GET と PUT に使う API バージョン</td></tr>
 <tr><td><code>SETTLE</code></td><td>30</td><td>D で、更新が終わってから比率を数え始めるまでの秒数</td></tr>
 <tr><td><code>INFLIGHT</code></td><td>(なし)</td><td><code>1</code> のときだけ E を実行する</td></tr>
+<tr><td><code>POOL_AFFINITY</code></td><td>(なし)</td><td><code>1</code> のときだけ F を実行する</td></tr>
 <tr><td><code>SLOW_DELAY_MS</code></td><td>3000</td><td>E で足す遅いサーバーの応答時間 (ミリ秒)。要求タイムアウト (20 秒) より短くする</td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(なし)</td><td>ファイル名を指定すると、D の監視ログ (時刻、ポート、HTTP コード、応答時間、curl のエラー) を残す</td></tr>
 </tbody></table></div>
@@ -133,10 +136,11 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <section id="checks"><h2>何を確かめているか <a class="hlink" href="#checks" aria-label="この見出しへのリンク">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">区分</th><th scope="col">内容</th><th scope="col">構成の変更</th></tr></thead><tbody>
 <tr><td>A</td><td>高度なルールの照合 (ポート 80 と 8100)。ルールの重なり、ヘッダー名と値の大文字と小文字、正規表現の条件の大文字と小文字、同じヘッダーが複数あるとき、値の前後の空白、パスの境目と正規化、クエリ文字列、リダイレクトの Location、POST と HEAD</td><td>なし</td></tr>
-<tr><td>B</td><td>WAF の User-Agent のルール (<code>BlockDemoUA</code>) が、7 つのリスナーすべてで 403 を返すか</td><td>なし</td></tr>
-<tr><td>C</td><td>件数による確認。優先度ベース (8090) ではすべて <code>srv-primary</code> に届くか、カナリア (8080) では srv-web が 80〜97% か</td><td>なし</td></tr>
+<tr><td>B</td><td>WAF の User-Agent のルール (<code>BlockDemoUA</code>) が、8 つのリスナーすべてで 403 を返すか</td><td>なし</td></tr>
+<tr><td>C</td><td>件数による確認。優先度ベース (8090) ではすべて <code>srv-primary</code> に届くか、カナリア (8080) では srv-web が 80〜97% か (C1、C2)。8140 の Cookie アフィニティでは、Cookie なしで <code>srv-aff-a</code> と <code>srv-aff-b</code> の両方が応答するか (C3)、Cookie 用のファイルを使うと 1 台に固定されるか (C4)、ゲートウェイが発行する Cookie (C5、OBSERVE)</td><td>なし</td></tr>
 <tr><td>D</td><td>カナリアの重みを段階的に変えても要求が落ちないか (D1)、変えた後の比率が設定どおりか (D2、±10 ポイント)、最後に 90:10 に戻ったか (D3)</td><td>重みを一時的に変える</td></tr>
 <tr><td>E</td><td>張りっぱなしの接続で 100 件を送りながら重みを変え、処理中の要求が切られないか (E1)、タイムアウトや 4xx/5xx がないか (E2)、待機中の接続がいくつ閉じられたか (E3、OBSERVE)、一時的なサーバーを消せたか (E4)。<a href="#inflight">次の次の項目</a>を参照</td><td>重みと、両方のカナリアのプールを一時的に変える</td></tr>
+<tr><td>F</td><td>カナリアで Cookie アフィニティを有効にし、重みを 0:100 に変えた後、Cookie を持つクライアントは <code>srv-web</code> のままか (F2)、持たないクライアントは <code>srv-canary</code> に届くか (F3)、重みとアフィニティが元に戻ったか (F4)。<a href="#affinity">F の項目</a>を参照</td><td><code>hs-pool-web</code> のアフィニティと重みを一時的に変える</td></tr>
 </tbody></table></div>
 </section>
 
@@ -166,6 +170,18 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 </ul>
 <p>どの回も、処理中の要求が途中で切られたことはなく、タイムアウトや 4xx/5xx もありませんでした。3 回目は、更新の時点で 10 本すべてが 15 秒の応答を待っていて、10 件とも 15.1〜15.2 秒で最後まで返りました。更新の開始から約 18 秒後に返った応答もありました。つまり、処理中の要求が 15 秒かかる場合でも、ゲートウェイは応答が終わるまで待ってから接続を閉じていました。「長い処理だと切られる」という挙動は、要求タイムアウト (このデモの HTTP 設定では 20 秒) より短い範囲では見られませんでした。20 秒以上かかる処理は、重みを変えなくても要求タイムアウトで失敗するので、確認の対象外です。挙動は、既存のサーバー (<code>srv-web</code>) と、カナリアのサーバー (<code>srv-canary</code>) と、遅いサーバーとで同じでした。何も更新しない状態で同じ 100 件を送ったときは、閉じられた接続は 0 本でした。</p>
 <p>このため、重みの変更でサービスが止まる時間はありません。ただし、更新の時点で待機していた接続は閉じられるので、閉じられた接続を使い回して送り直さないクライアントでは、その接続で送った次の要求が 1 件エラーになります。ブラウザーや多くの HTTP ライブラリは、GET のように何度送っても結果が変わらない要求なら自動で送り直すことが多いので、利用者には見えない可能性が高いと考えられます。この点は、E で使った Python の <code>http.client</code> (送り直さない) でしか確かめていません。</p>
+</section>
+
+<section id="affinity"><h2>F は、重み付けと Cookie アフィニティの何を確かめるか <a class="hlink" href="#affinity" aria-label="この見出しへのリンク">#</a></h2>
+<p>Learn の高度な負荷分散のページには、Cookie アフィニティを有効にすると、重み付けのプール選択では既存のセッションがプール用の Cookie で固定され、重みの変更は新しいセッションにだけ効く、と書かれています。F (<code>POOL_AFFINITY=1</code>) は、これをカナリアで確かめます。</p>
+<ol>
+<li>重みを読み、90:10 でなければ、何も変えずに F0 を FAIL として止まる</li>
+<li><code>canary-split</code> の 2 つのプールが使うバックエンド設定 <code>hs-pool-web</code> で、<code>cookieBasedAffinity</code> を有効にする (D、E と同じく <code>az rest</code> と If-Match)</li>
+<li>Cookie 用のファイルを持つクライアント X が、<code>srv-web</code> に届くまで 8080 番に送る (最大 20 回。外れたら Cookie 用のファイルを作り直す)。F1 (OBSERVE) に、X が受け取った Cookie を出す</li>
+<li>重みを 0:100 にする。F2: Cookie を持つ X の要求は、すべて <code>srv-web</code> のまま届く。F3: Cookie を持たない要求は、すべて <code>srv-canary</code> に届く</li>
+<li>重みを 90:10 に、アフィニティを無効に戻す。途中で失敗しても、終了時の処理で同じように戻す。F4 で両方を確かめる</li>
+</ol>
+<p>F の間は、80 番の既定のプール (<code>pool-web</code>。これも <code>hs-pool-web</code> を使う) にもアフィニティが効きます。ポート 8140 は、アフィニティを常に有効にした別の環境で、構成を変えずに C3〜C5 で確かめます。</p>
 </section>
 
 <section id="cli"><h2>重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h2>

@@ -46,7 +46,7 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 | `backend/pools.conf` | Server name, port, label, color, and delay for VM 1. Nine servers (`srv-web`, `srv-partner`, `srv-tenant`, `srv-api-v2`, `srv-mobile` on ports 8080–8083, 8085; for server selection `srv-slow` 8086 with a 3 s delay and `srv-rr-a` 8087; `srv-standby` 8088 for priority and `srv-flag-off` 8089 for the feature flag) |
 | `backend/pools-canary.conf` | Servers for VM 2 (`srv-canary` 8080; for server selection `srv-fast` 8086 and `srv-rr-b` 8087; `srv-primary` 8088 for priority and `srv-flag-on` 8089 for the feature flag) |
 | `deploy/deploy.sh` | Creates the resource group and deploys `deploy/main.bicep`. Generates an SSH key if there is none |
-| `deploy/main.bicep` | VNet, backend VM 1 (nine processes: ports 8080–8083, 8085–8089), VM 2 (five processes: `srv-canary` 8080, `srv-fast` 8086, `srv-rr-b` 8087, `srv-primary` 8088, `srv-flag-on` 8089), NAT gateway, WAF policy, Application Gateway, and seven listeners. Four have an advanced rule and its own routing map: `rule1` / `advancedRoutingMap1` (port 80), `rule-canary` / `canaryMap` (port 8080), `rule-priority` / `priorityMap` (port 8090), `rule-flag` / `flagMap` (port 8100). Three have a Basic rule for server selection: `rule-rr` (port 8110), `rule-rr-slow` (port 8120), `rule-lc` (port 8130) |
+| `deploy/main.bicep` | VNet, backend VM 1 (ten processes: ports 8080–8089), VM 2 (six processes: `srv-canary` 8080, `srv-aff-b` 8084, `srv-fast` 8086, `srv-rr-b` 8087, `srv-primary` 8088, `srv-flag-on` 8089), NAT gateway, WAF policy, Application Gateway, and eight listeners. Four have an advanced rule and its own routing map: `rule1` / `advancedRoutingMap1` (port 80), `rule-canary` / `canaryMap` (port 8080), `rule-priority` / `priorityMap` (port 8090), `rule-flag` / `flagMap` (port 8100). Three have a Basic rule for server selection: `rule-rr` (port 8110), `rule-rr-slow` (port 8120), `rule-lc` (port 8130). One has a Basic rule with cookie-based affinity: `rule-affinity` (port 8140) |
 | `deploy/make-cloud-init.sh` / `cloud-init.yaml` | Bootstrap data for backend VM 1 (embeds `backend/server.js`). Installs Node.js 26 (current LTS) from NodeSource |
 | `deploy/nodesource-repo.gpg.key` | Signing key of the NodeSource apt repository, embedded in both bootstrap files. Fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4` |
 | `deploy/cloud-init-canary.yaml` | Bootstrap data for canary VM 2 (generated from `backend/pools-canary.conf`) |
@@ -81,6 +81,7 @@ Deployment uses Bicep (`main.bicep`, ARM API `Microsoft.Network/applicationGatew
 | 8110 | `rule-rr` / `pool-rr` | Server selection: Round Robin over two fast servers |
 | 8120 | `rule-rr-slow` / `pool-rr-slow` | Server selection: Round Robin with one slow server |
 | 8130 | `rule-lc` / `pool-lc` | Server selection: Least Connections over the same slow and fast servers |
+| 8140 | `rule-affinity` / `pool-affinity` | Cookie-based affinity: a client that sends the affinity cookie back stays on one of two servers |
 
 ### Canary (port 8080)
 
@@ -143,6 +144,20 @@ FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6   # srv-slow 10 or fewer, total
 
 Pools keep the names of the gateway's backend pools, as the portal shows them (`pool-web`). Servers, the Node.js processes, are named separately and start with `srv-` (`srv-web`); the `x-backend-srv` header shows the server name. `pool-primary` / `pool-standby` (port 8088) and `pool-flag-on` / `pool-flag-off` (port 8089) each have a server of their own (`srv-primary`, `srv-standby`, `srv-flag-on`, `srv-flag-off`). Stopping one of them does not affect the other ports.
 
+### Cookie affinity (port 8140)
+
+Port 8140 shows cookie-based affinity. `rule-affinity` (Basic) sends requests to `pool-affinity`, two servers on backend port 8084: `srv-aff-a` (VM 1) and `srv-aff-b` (VM 2). Its backend settings `hs-8084` have `cookieBasedAffinity: 'Enabled'`; every other backend setting keeps affinity off.
+
+- Without a cookie, Round Robin spreads the requests over both servers.
+- The first answer sets the affinity cookie (`ApplicationGatewayAffinity`). A client that sends it back reaches the same server every time.
+
+```bash
+curl -s -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv                    # srv-aff-a or srv-aff-b, alternating
+curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv      # repeat: the same server each time
+```
+
+The simulator's preset "Cookie affinity (port 8140)" explains this, but its test requests come from the browser, which cannot send the cookie, so they spread over both servers. Use curl or `deploy/e2e.sh` (C3–C5) to see the stickiness.
+
 ## Tests
 
 ```bash
@@ -150,7 +165,8 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
 ```
 
 - `backend/server.test.js`: the backend's delay, health check, and CORS preflight.
-- `tests/simulator.test.mjs`: the simulator in headless Chrome. It checks that the prediction follows the request form (headers, method, path, query, client IP) when "Send request" or "Send test requests" is pressed, that test requests send the form's request (against a local stand-in gateway), that ports 8080, 8090, and 8110–8130 say they do not route by the request, that the rule editor counts the 100-rule limit per map and accepts RE2 flags such as `(?i)` (but not lookahead), that the diagram's listener follows the request's port (also when WAF blocks it), and that saved settings load as saved. It is skipped when Chrome is not found; set `CHROME_PATH` to point at it.
+- `tests/simulator.test.mjs`: the simulator in headless Chrome. It checks that the prediction follows the request form (headers, method, path, query, client IP) when "Send request" or "Send test requests" is pressed, that test requests send the form's request (against a local stand-in gateway), that ports 8080, 8090, and 8110–8140 say they do not route by the request, that port 8140 explains cookie affinity, that the rule editor counts the 100-rule limit per map and accepts RE2 flags such as `(?i)` (but not lookahead), that the diagram's listener follows the request's port (also when WAF blocks it), and that saved settings load as saved. It is skipped when Chrome is not found; set `CHROME_PATH` to point at it.
+- `tests/pools-conf.test.mjs`: the backend server lists (`backend/pools.conf`, `backend/pools-canary.conf`) have five fields per line and unique ports, `srv-aff-a` / `srv-aff-b` are on 8084, and cookie-based affinity is on only for `hs-8084` in `deploy/main.bicep`.
 - `tests/docs.test.mjs`: every h1–h4 in the docs pages links to itself, ids are unique, and the English and Japanese pages use the same anchors.
 - GitHub Actions (`.github/workflows/test.yml`) runs the same command on every pull request and on pushes to `main`.
 
@@ -168,7 +184,7 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
   - Headers: a duplicate header matches if any copy matches (in either order); a comma-joined value (`other, fabrikam`) does not; spaces around a value are trimmed.
   - Paths: `/app/../api/orders` is blocked by WAF (403); `/api/./orders` is normalized and matches.
   - Query strings: with a duplicate name, any value matches; an encoded value (`sum%6Der`) is decoded before matching. The redirect keeps the query string as sent.
-  - The WAF User-Agent rule returns 403 on all seven listeners.
+  - The WAF User-Agent rule returns 403 on all seven listeners (port 8140, added later, is checked by `e2e.sh` too).
   - Changing the canary weights (70:30 → 50:50 → 0:100 → 90:10, `CANARY_STEPS`) dropped no request: a monitor on VM 1 saw 0 failures in 2,240 requests each to ports 8080 and 80. Each update took 24–56 s, and the split changed before the update finished. Run section D from Azure, or from a network you trust: on a home network, about 1 in 10 connections timed out on every port even without any change, while the same Mac over phone tethering and VM 1 in Azure saw none (0 of 400 per port). The drops were on that network path (router or ISP), not in the gateway. Over tethering, the same Mac ran all of D with no failure (44 checks pass).
   - During a weight change, in-flight requests are not cut: responses still on their way finish and carry `Connection: close`. Idle keep-alive connections are closed without notice, so a client that does not retry gets one error on its next request (section E, `INFLIGHT=1`; 2026-11-30, three runs). Responses that took 15 s (`SLOW_DELAY_MS=15000`) also finished in full. Details: [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html#inflight).
   - Azure CLI 2.93.0 cannot be used to change this gateway: a no-op `advanced-routing-map rule update` (same priority) removed every multi-pool setting (canary weights, priority pools, Least Connections), and port 8080 went 100% to `srv-canary` until `deploy.sh` ran again (#148). `e2e.sh` uses `az rest` with API 2026-03-01 instead.

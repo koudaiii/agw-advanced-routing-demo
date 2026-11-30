@@ -93,9 +93,9 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="arch"><h2>1. Architecture <a class="hlink" href="#arch" aria-label="Link to this heading">#</a></h2>
 
 <figure class="diagram">
-<svg viewBox="0 0 960 662" role="img" aria-labelledby="dg-t dg-d">
+<svg viewBox="0 0 960 740" role="img" aria-labelledby="dg-t dg-d">
 <title id="dg-t">Overall architecture of the demo environment</title>
-<desc id="dg-d">Simulator and demo client; public IP with seven Basic listeners (listener-http :80, listener-canary :8080, listener-priority :8090, listener-flag :8100, listener-rr :8110, listener-rr-slow :8120, listener-lc :8130); WAF; then three columns. Rules: rule1 (advancedRoutingMap1), rule-canary (canaryMap), rule-priority (priorityMap), rule-flag (flagMap), and the Basic rules rule-rr, rule-rr-slow, rule-lc. Pools (Portal names): pool-primary, pool-canary, pool-flag-on, pool-rr, pool-rr-slow, pool-lc, pool-flag-off, pool-standby, pool-web, pool-partner, pool-tenant, pool-api-v2, pool-mobile. Servers: VM 2 (srv-primary, srv-canary, srv-flag-on, srv-rr-b, srv-fast) and VM 1 (srv-slow, srv-rr-a, srv-flag-off, srv-standby, srv-web, srv-partner, srv-tenant, srv-api-v2, srv-mobile). pool-rr holds srv-rr-a and srv-rr-b; pool-rr-slow and pool-lc both hold srv-slow and srv-fast. A dashed line goes from rule1 to the redirect.</desc>
+<desc id="dg-d">Simulator and demo client; public IP with eight Basic listeners (listener-http :80, listener-canary :8080, listener-priority :8090, listener-flag :8100, listener-rr :8110, listener-rr-slow :8120, listener-lc :8130, listener-affinity :8140); WAF; then three columns. Rules: rule1 (advancedRoutingMap1), rule-canary (canaryMap), rule-priority (priorityMap), rule-flag (flagMap), and the Basic rules rule-rr, rule-rr-slow, rule-lc. Pools (Portal names): pool-primary, pool-canary, pool-flag-on, pool-rr, pool-rr-slow, pool-lc, pool-flag-off, pool-standby, pool-web, pool-partner, pool-tenant, pool-api-v2, pool-mobile. Servers: VM 2 (srv-primary, srv-canary, srv-flag-on, srv-rr-b, srv-fast) and VM 1 (srv-slow, srv-rr-a, srv-flag-off, srv-standby, srv-web, srv-partner, srv-tenant, srv-api-v2, srv-mobile). pool-rr holds srv-rr-a and srv-rr-b; pool-rr-slow and pool-lc both hold srv-slow and srv-fast. A dashed line goes from rule1 to the redirect.</desc>
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ink"/></marker></defs>
 <rect x="10" y="10" width="186" height="90" rx="8" class="box"/>
 <text x="103" y="32" class="h">Simulator</text>
@@ -109,7 +109,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <text x="103" y="185">curl / browser</text>
 <text x="103" y="204">(source IP)</text>
 <path d="M103 212 C103 212,103 238,103 238" class="ln" marker-end="url(#ar)"/>
-<rect x="10" y="240" width="186" height="180" rx="8" class="box"/>
+<rect x="10" y="240" width="186" height="198" rx="8" class="box"/>
 <text x="103" y="262" class="h">Public IP</text>
 <text x="103" y="281">Application Gateway</text>
 <text x="103" y="302">listener-http :80</text>
@@ -119,63 +119,70 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <text x="103" y="374">listener-rr :8110</text>
 <text x="103" y="392">listener-rr-slow :8120</text>
 <text x="103" y="410">listener-lc :8130</text>
-<path d="M103 420 C103 420,103 446,103 446" class="ln" marker-end="url(#ar)"/>
-<rect x="10" y="448" width="186" height="100" rx="8" class="box"/>
-<text x="103" y="470" class="h">WAF</text>
-<text x="103" y="488">Policy enabled</text>
-<text x="103" y="506">BlockDemoIp</text>
-<text x="103" y="524">BlockDemoUA</text>
-<text x="103" y="542">(before routing)</text>
-<path d="M196 498 C216 498,216 51,236 51" class="ln" marker-end="url(#ar)"/>
+<text x="103" y="428">listener-affinity :8140</text>
+<path d="M103 438 C103 438,103 464,103 464" class="ln" marker-end="url(#ar)"/>
+<rect x="10" y="466" width="186" height="100" rx="8" class="box"/>
+<text x="103" y="488" class="h">WAF</text>
+<text x="103" y="506">Policy enabled</text>
+<text x="103" y="524">BlockDemoIp</text>
+<text x="103" y="542">BlockDemoUA</text>
+<text x="103" y="560">(before routing)</text>
+<path d="M196 516 C216 516,216 51,236 51" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="22" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="40" class="h">rule-priority :8090</text>
 <text x="326" y="58" class="m">priorityMap</text>
 <text x="326" y="74">priority 1 / 2</text>
 <path d="M416 51 H450" class="ln" marker-end="url(#ar)"/>
-<path d="M416 51 C433 51,433 303,450 303" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 123,236 123" class="ln" marker-end="url(#ar)"/>
+<path d="M416 51 C433 51,433 339,450 339" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 123,236 123" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="94" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="112" class="h">rule-canary :8080</text>
 <text x="326" y="130" class="m">canaryMap</text>
 <text x="326" y="146">weighted 90 : 10</text>
-<path d="M416 123 C433 123,433 339,450 339" class="ln" marker-end="url(#ar)"/>
+<path d="M416 123 C433 123,433 375,450 375" class="ln" marker-end="url(#ar)"/>
 <path d="M416 123 C433 123,433 87,450 87" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 195,236 195" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 195,236 195" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="166" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="184" class="h">rule-flag :8100</text>
 <text x="326" y="202" class="m">flagMap</text>
 <text x="326" y="218">X-Feature: new</text>
 <path d="M416 195 C433 195,433 123,450 123" class="ln" marker-end="url(#ar)"/>
-<path d="M416 195 C433 195,433 267,450 267" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 267,236 267" class="ln" marker-end="url(#ar)"/>
+<path d="M416 195 C433 195,433 303,450 303" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 267,236 267" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="238" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="256" class="h">rule-rr :8110</text>
 <text x="326" y="274">Basic</text>
 <text x="326" y="290">Round Robin</text>
 <path d="M416 267 C433 267,433 159,450 159" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 339,236 339" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 339,236 339" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="310" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="328" class="h">rule-rr-slow :8120</text>
 <text x="326" y="346">Basic</text>
 <text x="326" y="362">Round Robin</text>
 <path d="M416 339 C433 339,433 195,450 195" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 411,236 411" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 411,236 411" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="382" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="400" class="h">rule-lc :8130</text>
 <text x="326" y="418">Basic</text>
 <text x="326" y="434">Least Connections</text>
 <path d="M416 411 C433 411,433 231,450 231" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 483,236 483" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 483,236 483" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="454" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="472" class="h">rule1 :80</text>
-<text x="326" y="490" class="m">advancedRoutingMap1</text>
-<text x="326" y="506">default: pool-web</text>
-<path d="M416 483 C433 483,433 339,450 339" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 375,450 375" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 411,450 411" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 447,450 447" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 H450" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 526,450 526 H630" class="ln dash" marker-end="url(#ar)" stroke-dasharray="6 5"/>
+<text x="326" y="472" class="h">rule-affinity :8140</text>
+<text x="326" y="490">Basic</text>
+<text x="326" y="506">Cookie affinity</text>
+<path d="M416 483 C433 483,433 267,450 267" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 555,236 555" class="ln" marker-end="url(#ar)"/>
+<rect x="236" y="526" width="180" height="58" rx="8" class="box"/>
+<text x="326" y="544" class="h">rule1 :80</text>
+<text x="326" y="562" class="m">advancedRoutingMap1</text>
+<text x="326" y="578">default: pool-web</text>
+<path d="M416 555 C433 555,433 375,450 375" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 411,450 411" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 447,450 447" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 483,450 483" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 519,450 519" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 586,450 586 H630" class="ln dash" marker-end="url(#ar)" stroke-dasharray="6 5"/>
 <rect x="450" y="39" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="55" class="m">pool-primary</text>
 <path d="M596 51 H630" class="ln" marker-end="url(#ar)"/>
@@ -187,41 +194,45 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <path d="M596 123 C613 123,613 111,630 111" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="147" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="163" class="m">pool-rr</text>
-<path d="M596 159 C613 159,613 273,630 273" class="ln" marker-end="url(#ar)"/>
+<path d="M596 159 C613 159,613 303,630 303" class="ln" marker-end="url(#ar)"/>
 <path d="M596 159 C613 159,613 141,630 141" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="183" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="199" class="m">pool-rr-slow</text>
-<path d="M596 195 C613 195,613 243,630 243" class="ln" marker-end="url(#ar)"/>
+<path d="M596 195 C613 195,613 273,630 273" class="ln" marker-end="url(#ar)"/>
 <path d="M596 195 C613 195,613 171,630 171" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="219" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="235" class="m">pool-lc</text>
-<path d="M596 231 C613 231,613 243,630 243" class="ln" marker-end="url(#ar)"/>
+<path d="M596 231 C613 231,613 273,630 273" class="ln" marker-end="url(#ar)"/>
 <path d="M596 231 C613 231,613 171,630 171" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="255" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="271" class="m">pool-flag-off</text>
-<path d="M596 267 C613 267,613 303,630 303" class="ln" marker-end="url(#ar)"/>
+<text x="523" y="271" class="m">pool-affinity</text>
+<path d="M596 267 C613 267,613 201,630 201" class="ln" marker-end="url(#ar)"/>
+<path d="M596 267 C613 267,613 543,630 543" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="291" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="307" class="m">pool-standby</text>
+<text x="523" y="307" class="m">pool-flag-off</text>
 <path d="M596 303 C613 303,613 333,630 333" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="327" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="343" class="m">pool-web (default)</text>
+<text x="523" y="343" class="m">pool-standby</text>
 <path d="M596 339 C613 339,613 363,630 363" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="363" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="379" class="m">pool-partner</text>
+<text x="523" y="379" class="m">pool-web (default)</text>
 <path d="M596 375 C613 375,613 393,630 393" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="399" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="415" class="m">pool-tenant</text>
+<text x="523" y="415" class="m">pool-partner</text>
 <path d="M596 411 C613 411,613 423,630 423" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="435" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="451" class="m">pool-api-v2</text>
+<text x="523" y="451" class="m">pool-tenant</text>
 <path d="M596 447 C613 447,613 453,630 453" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="471" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="487" class="m">pool-mobile</text>
+<text x="523" y="487" class="m">pool-api-v2</text>
 <path d="M596 483 H630" class="ln" marker-end="url(#ar)"/>
-<rect x="622" y="10" width="328" height="180" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
+<rect x="450" y="507" width="146" height="24" rx="8" class="box"/>
+<text x="523" y="523" class="m">pool-mobile</text>
+<path d="M596 519 C613 519,613 513,630 513" class="ln" marker-end="url(#ar)"/>
+<rect x="622" y="10" width="328" height="210" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
 <text x="632" y="29" class="h l">VM 2 (192.168.1.11)</text>
-<rect x="622" y="202" width="328" height="300" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
-<text x="632" y="221" class="h l">VM 1 (192.168.1.10)</text>
+<rect x="622" y="232" width="328" height="330" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
+<text x="632" y="251" class="h l">VM 1 (192.168.1.10)</text>
 <rect x="630" y="39" width="312" height="24" rx="8" class="box"/>
 <text x="638" y="55" class="m l b">srv-primary</text>
 <text x="934" y="55" class="r">:8088 Primary</text>
@@ -237,46 +248,53 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <rect x="630" y="159" width="312" height="24" rx="8" class="box"/>
 <text x="638" y="175" class="m l b">srv-fast</text>
 <text x="934" y="175" class="r">:8086 Fast server</text>
-<rect x="630" y="231" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="247" class="m l b">srv-slow</text>
-<text x="934" y="247" class="r">:8086 Slow server (3 s)</text>
+<rect x="630" y="189" width="312" height="24" rx="8" class="box"/>
+<text x="638" y="205" class="m l b">srv-aff-b</text>
+<text x="934" y="205" class="r">:8084 Affinity B</text>
 <rect x="630" y="261" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="277" class="m l b">srv-rr-a</text>
-<text x="934" y="277" class="r">:8087 Round Robin A</text>
+<text x="638" y="277" class="m l b">srv-slow</text>
+<text x="934" y="277" class="r">:8086 Slow server (3 s)</text>
 <rect x="630" y="291" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="307" class="m l b">srv-flag-off</text>
-<text x="934" y="307" class="r">:8089 Feature flag off</text>
+<text x="638" y="307" class="m l b">srv-rr-a</text>
+<text x="934" y="307" class="r">:8087 Round Robin A</text>
 <rect x="630" y="321" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="337" class="m l b">srv-standby</text>
-<text x="934" y="337" class="r">:8088 Standby</text>
+<text x="638" y="337" class="m l b">srv-flag-off</text>
+<text x="934" y="337" class="r">:8089 Feature flag off</text>
 <rect x="630" y="351" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="367" class="m l b">srv-web</text>
-<text x="934" y="367" class="r">:8080 Web (default)</text>
+<text x="638" y="367" class="m l b">srv-standby</text>
+<text x="934" y="367" class="r">:8088 Standby</text>
 <rect x="630" y="381" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="397" class="m l b">srv-partner</text>
-<text x="934" y="397" class="r">:8081 Partner</text>
+<text x="638" y="397" class="m l b">srv-web</text>
+<text x="934" y="397" class="r">:8080 Web (default)</text>
 <rect x="630" y="411" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="427" class="m l b">srv-tenant</text>
-<text x="934" y="427" class="r">:8082 Tenant</text>
+<text x="638" y="427" class="m l b">srv-partner</text>
+<text x="934" y="427" class="r">:8081 Partner</text>
 <rect x="630" y="441" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="457" class="m l b">srv-api-v2</text>
-<text x="934" y="457" class="r">:8083 Orders API v2</text>
+<text x="638" y="457" class="m l b">srv-tenant</text>
+<text x="934" y="457" class="r">:8082 Tenant</text>
 <rect x="630" y="471" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="487" class="m l b">srv-mobile</text>
-<text x="934" y="487" class="r">:8085 Mobile</text>
-<rect x="630" y="514" width="312" height="24" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
-<text x="638" y="530" class="l">Redirect (302 response)</text>
-<text x="10" y="576" class="l">Solid line: traffic. Dashed line: the redirect, and what the operator does.</text>
-<text x="10" y="594" class="l">A pool is a backend pool of the gateway (its Portal name). A server (srv-) is one Node.js process; x-backend-srv names it.</text>
-<text x="10" y="612" class="l">Port 8080: pool-web 90%, pool-canary 10%. Port 8090: stop srv-primary (VM 2 :8088) and pool-standby (srv-standby, VM 1) answers.</text>
-<text x="10" y="630" class="l">Port 8100: X-Feature: new → pool-flag-on (srv-flag-on, VM 2), otherwise pool-flag-off (srv-flag-off, VM 1).</text>
-<text x="10" y="648" class="l">Ports 8110–8130: one pool of two servers, one per VM. pool-rr-slow and pool-lc share srv-slow (waits 3 s) and srv-fast.</text>
+<text x="638" y="487" class="m l b">srv-api-v2</text>
+<text x="934" y="487" class="r">:8083 Orders API v2</text>
+<rect x="630" y="501" width="312" height="24" rx="8" class="box"/>
+<text x="638" y="517" class="m l b">srv-mobile</text>
+<text x="934" y="517" class="r">:8085 Mobile</text>
+<rect x="630" y="531" width="312" height="24" rx="8" class="box"/>
+<text x="638" y="547" class="m l b">srv-aff-a</text>
+<text x="934" y="547" class="r">:8084 Affinity A</text>
+<rect x="630" y="574" width="312" height="24" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
+<text x="638" y="590" class="l">Redirect (302 response)</text>
+<text x="10" y="636" class="l">Solid line: traffic. Dashed line: the redirect, and what the operator does.</text>
+<text x="10" y="654" class="l">A pool is a backend pool of the gateway (its Portal name). A server (srv-) is one Node.js process; x-backend-srv names it.</text>
+<text x="10" y="672" class="l">Port 8080: pool-web 90%, pool-canary 10%. Port 8090: stop srv-primary (VM 2 :8088) and pool-standby (srv-standby, VM 1) answers.</text>
+<text x="10" y="690" class="l">Port 8100: X-Feature: new → pool-flag-on (srv-flag-on, VM 2), otherwise pool-flag-off (srv-flag-off, VM 1).</text>
+<text x="10" y="708" class="l">Ports 8110–8130: one pool of two servers, one per VM. pool-rr-slow and pool-lc share srv-slow (waits 3 s) and srv-fast.</text>
+<text x="10" y="726" class="l">Port 8140: pool-affinity (srv-aff-a, srv-aff-b) with cookie affinity: a client that sends the cookie back stays on one server.</text>
 </svg>
 <figcaption>Figure 1. Architecture. After WAF come three columns, as in the simulator's route diagram: rule → pool → server. Servers are drawn inside a frame per VM. Solid lines are real traffic; dashed lines show the redirect and what the operator does.</figcaption>
 </figure>
 <table><thead><tr><th scope="col">Part</th><th scope="col">Role</th><th scope="col">What it is</th></tr></thead><tbody>
 <tr><td>Simulator</td><td>Shows the evaluation order of the rules, AND/OR, and where WAF sits. Generates the curl command that sends the same request to the real gateway, or sends it directly. Test requests send many at once and count where they land</td><td>Standalone HTML (evaluates in the browser)</td></tr>
-<tr><td>Application Gateway</td><td>Port 80: listener → WAF → advanced routing map (<code>advancedRoutingMap1</code>) → backend pool or redirect. Port 8080: <code>rule-canary</code> → <code>canaryMap</code> (weighted, pool-web 90% / pool-canary 10%). Port 8090: <code>rule-priority</code> → <code>priorityMap</code> (priority-based). Port 8100: <code>rule-flag</code> → <code>flagMap</code> (feature flag). Ports 8110 / 8120 / 8130: Basic rules, each with one pool of two servers (server selection)</td><td>WAF_v2, capacity 1</td></tr>
+<tr><td>Application Gateway</td><td>Port 80: listener → WAF → advanced routing map (<code>advancedRoutingMap1</code>) → backend pool or redirect. Port 8080: <code>rule-canary</code> → <code>canaryMap</code> (weighted, pool-web 90% / pool-canary 10%). Port 8090: <code>rule-priority</code> → <code>priorityMap</code> (priority-based). Port 8100: <code>rule-flag</code> → <code>flagMap</code> (feature flag). Ports 8110 / 8120 / 8130: Basic rules, each with one pool of two servers (server selection). Port 8140: <code>rule-affinity</code> (Basic) → <code>pool-affinity</code> with cookie-based affinity</td><td>WAF_v2, capacity 1</td></tr>
 <tr><td>Backend</td><td>Shows which server answered and the request headers it received</td><td>VM 1: nine Node.js processes (ports 8080–8083, 8085, 8086 / 8087 for server selection, and 8088 / 8089 for priority and the feature flag). VM 2: five (the canary on 8080, 8086 / 8087, and 8088 / 8089)</td></tr>
 </tbody></table>
 <p class="note">The processes of VM 1 are different ports on the same VM. The canary server <code>srv-canary</code> (in pool-canary) is on VM 2: it answers differently from <code>srv-web</code> (in pool-web, VM 1, port 8080) on the same port, so it needs its own IP address. Whether VM 2 could use a different port instead has not been tested.</p>
@@ -328,6 +346,7 @@ srv-flag-off|8089|Feature flag off|#0369a1|0</code></pre>
 <tr><td><code>pool-rr</code></td><td>The <code>srv-rr-a</code> server on VM 1 and the <code>srv-rr-b</code> server on VM 2, port 8087</td><td>Round Robin on :8110 (two fast servers)</td></tr>
 <tr><td><code>pool-rr-slow</code></td><td>The <code>srv-slow</code> server on VM 1 (waits 3 s) and the <code>srv-fast</code> server on VM 2, port 8086</td><td>Round Robin with a slow server on :8120</td></tr>
 <tr><td><code>pool-lc</code></td><td>The same two servers as <code>pool-rr-slow</code></td><td>Least Connections on :8130 (<code>serverSelectionAlgorithm</code> on the pool)</td></tr>
+<tr><td><code>pool-affinity</code></td><td>The <code>srv-aff-a</code> server on VM 1 and the <code>srv-aff-b</code> server on VM 2 (port 8084)</td><td>Cookie-based affinity on :8140 (<code>hs-8084</code>)</td></tr>
 </tbody></table>
 
 <h3 id="backend-4">3.4 The server (<code>backend/server.js</code>) <a class="hlink" href="#backend-4" aria-label="Link to this heading">#</a></h3>
@@ -415,6 +434,7 @@ DynamicUser=yes</code></pre>
 <tr><td>Priority-based selection (port 8090)</td><td>Map <code>priorityMap</code>, rule <code>priority-split</code> (every path): <code>pool-primary</code> (VM 2, priority 1) → <code>pool-standby</code> (VM 1, priority 2), <code>PriorityAware</code>, minimum healthy percentage 60%. The default is <code>pool-standby</code></td></tr>
 <tr><td>Feature flag (port 8100)</td><td>Map <code>flagMap</code>, rule <code>flag-on</code> (priority 10, header <code>X-Feature</code> = <code>new</code>) → <code>pool-flag-on</code>. The default is <code>pool-flag-off</code></td></tr>
 <tr><td>Server selection (ports 8110 / 8120 / 8130)</td><td>Listeners <code>listener-rr</code> / <code>listener-rr-slow</code> / <code>listener-lc</code>, Basic rules <code>rule-rr</code> (500) / <code>rule-rr-slow</code> (600) / <code>rule-lc</code> (700) → pools <code>pool-rr</code> / <code>pool-rr-slow</code> / <code>pool-lc</code>, backend settings <code>hs-8087</code> / <code>hs-8086</code> (affinity off). Only <code>pool-lc</code> sets <code>serverSelectionAlgorithm: 'LeastConnections'</code></td></tr>
+<tr><td>Cookie affinity (port 8140)</td><td>Listener <code>listener-affinity</code>, Basic rule <code>rule-affinity</code> (800) → pool <code>pool-affinity</code> (<code>srv-aff-a</code> on VM 1, <code>srv-aff-b</code> on VM 2, port 8084), backend settings <code>hs-8084</code> with <code>cookieBasedAffinity: 'Enabled'</code> (the only setting with affinity on)</td></tr>
 </tbody></table>
 <figure class="diagram">
 <img src="https://learn.microsoft.com/azure/application-gateway/media/advanced-load-distribution/pool-selection.png" alt="Diagram showing that the pools of the matched rule are chosen by weighted distribution or by priority-based selection" style="inline-size:100%;block-size:auto;border:1px solid var(--line-soft);border-radius:16px;background:var(--card)">
@@ -483,7 +503,8 @@ Mobile                 HTTP 200  srv-mobile
 WAF block (UA)         HTTP 403
 Round Robin (:8110)    HTTP 200  srv-rr-a      ← or srv-rr-b
 RR slow (:8120)        HTTP 200  srv-fast      ← or srv-slow (3 s)
-Least conn (:8130)     HTTP 200  srv-fast      ← or srv-slow (3 s)</code></pre>
+Least conn (:8130)     HTTP 200  srv-fast      ← or srv-slow (3 s)
+Affinity (:8140)       HTTP 200  srv-aff-a     ← or srv-aff-b</code></pre>
 <p class="note">This is sample output of <code>test.sh</code>. Each line shows the server that answered (<code>x-backend-srv</code>). The Canary line is one request of the 90:10 split on port 8080, so it can be srv-web or srv-canary.</p>
 <h4 id="agw-3">Priority-based selection (port 8090) <a class="hlink" href="#agw-3" aria-label="Link to this heading">#</a></h4>
 <p>Port 8090 prefers <code>pool-primary</code> (the server <code>srv-primary</code> on VM 2, port 8088) and switches to <code>pool-standby</code> (<code>srv-standby</code> on VM 1, port 8088) when the primary stops. <code>canary-check.sh</code> counts the <code>x-backend-srv</code> response header, which shows the server names.</p>
@@ -522,6 +543,11 @@ FRONTEND=&lt;frontend IP&gt;:8130 ./lb-check.sh /app/home 100 6</code></pre>
 <tr><td>8130</td><td><code>srv-slow</code> 10 or fewer</td><td>Much shorter than 8120</td></tr>
 </tbody></table>
 <p class="note">Least Connections only differs from Round Robin while the slow server still holds earlier requests, so <code>lb-check.sh</code> and the simulator's test requests keep 6 requests open at a time (<code>canary-check.sh</code> sends one at a time and cannot show it). Test one port at a time: 8120 and 8130 share the same two servers. The 3 s delay is shorter than the probe timeout (20 s), so the slow server stays healthy; a server that stops answering is removed by the probe with either algorithm. Least Connections is not applied while cookie-based affinity is on, so <code>hs-8086</code> keeps it off.</p>
+<h4 id="agw-affinity">Cookie affinity (port 8140) <a class="hlink" href="#agw-affinity" aria-label="Link to this heading">#</a></h4>
+<p>Port 8140 has a Basic rule <code>rule-affinity</code> (priority 800) on listener <code>listener-affinity</code>, sending requests to <code>pool-affinity</code>: <code>srv-aff-a</code> (VM 1) and <code>srv-aff-b</code> (VM 2), both on port 8084. Its backend settings <code>hs-8084</code> are the only ones with <code>cookieBasedAffinity: 'Enabled'</code>. Without a cookie, Round Robin alternates between the two servers. The first answer sets the affinity cookie (<code>ApplicationGatewayAffinity</code>), and a client that sends it back reaches the same server every time.</p>
+<pre><code>curl -s -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home | grep -i x-backend-srv                 # alternates
+curl -s -c jar -b jar -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home | grep -i x-backend-srv   # repeat: the same server</code></pre>
+<p class="note">The simulator's test requests come from the browser, which cannot send the cookie, so on 8140 they spread over both servers. Show the stickiness with curl, or run <code>deploy/e2e.sh</code> (checks C3–C5).</p>
 <h3 id="agw-6">4.3 Creating a header-based rule by hand in the portal (the tutorial) <a class="hlink" href="#agw-6" aria-label="Link to this heading">#</a></h3>
 <p>These are the steps of the Microsoft Learn <a href="https://learn.microsoft.com/en-us/azure/application-gateway/configure-advanced-routing-rule">Tutorial: Configure header-based routing with Application Gateway Advanced Rules in the Azure portal</a>. This demo does not need them, because <code>deploy.sh</code> creates everything. Use them to try the portal.</p>
 <p class="note">The portal's "Create application gateway" experience cannot configure an Advanced rule. Create the gateway with a Basic rule, then change the Basic rule to Advanced.</p>
@@ -605,6 +631,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
 <tr><td>9</td><td>Priority-based selection (port 8090)</td><td>"Priority (port 8090)" → Primary (VM 2) while healthy, Standby (VM 1) when stopped</td><td><code>FRONTEND=&lt;IP&gt;:8090 ./canary-check.sh /app/home 100</code> → srv-primary (VM 2) normally. Stop <code>agw-srv@srv-primary</code> on VM 2 and after 2–3 minutes it is srv-standby (VM 1). Only port 8090 is affected. Start it again afterwards</td></tr>
 <tr><td>10</td><td>Feature flag (off / on)</td><td>"Feature flag (off)" and "Feature flag (on)" → off is pool-flag-off (VM 1), on is pool-flag-on (VM 2)</td><td><code>curl -H "X-Feature: new" http://&lt;IP&gt;:8100/</code> → srv-flag-on. No header or another value → srv-flag-off</td></tr>
 <tr><td>11</td><td>Server selection (ports 8110 / 8120 / 8130)</td><td>"Round Robin (port 8110)", "Round Robin with a slow server (port 8120)", "Least Connections (port 8130)" → test requests show the count and average time per server, and the total time</td><td><code>FRONTEND=&lt;IP&gt;:8130 ./lb-check.sh /app/home 100 6</code> → srv-slow 10 or fewer. On 8120 about half, and a much longer total time</td></tr>
+<tr><td>12</td><td>Cookie affinity (port 8140)</td><td>"Cookie affinity (port 8140)" → the prediction explains the affinity cookie. Test requests from the browser cannot send it, so they spread over both servers</td><td><code>curl -s -c jar -b jar -o /dev/null -D - http://&lt;IP&gt;:8140/app/home</code> repeated → the same <code>x-backend-srv</code> every time; without <code>-b jar</code> it alternates</td></tr>
 </tbody></table>
 <p class="note">The canary sends every request on port 8080 to pool-web 90% / pool-canary 10% (advanced rule <code>canary-split</code>). With few requests the counts drift from the expected values, so check with 100 or more.</p>
 </section>
