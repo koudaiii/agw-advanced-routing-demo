@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ja" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+// Language: ?lang=ja|en wins; otherwise Japanese only when the browser language is ja*. This file is the "ja" version.
+(function(){var me="ja",other="agw-e2e-faq.html";
+var q=new URLSearchParams(location.search).get("lang"),chosen=q==="ja"||q==="en";
+var want=chosen?q:((navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en");
+if(want!==me)location.replace(other+(chosen?"?lang="+q:"")+location.hash)})();
+</script>
+<title>実機確認 (e2e.sh) の FAQ</title>
+<style>
+/* Blog theme (colors and typefaces of the Jekyll blog-theme) */
+:root{
+  --bg:#faf8f3;--fg:#191919;--muted:rgba(25,25,25,.66);
+  --line:rgba(25,25,25,.30);--line-soft:rgba(25,25,25,.16);
+  --soft:#f1ece2;--card:#fffdf8;--code:#f1ece2;
+  --accent:#7d5a4c;--accent-hi:#a4614f;--logo:#5c4f43;
+  --note:#f5ead6;--note-line:#d6bb8d;
+  --sans:"Segoe Sans","Segoe UI Variable Text","Segoe UI",Arial,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+  --serif:"Segoe Serif",Georgia,"Yu Mincho","YuMincho","Hiragino Mincho ProN",serif;
+  --g1:linear-gradient(118deg,#85939f 0%,#5e8aa3 30%,#658da5 45%,#919597 68%,#d6bb8d 100%);
+}
+html{background:var(--bg);color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.75;font-size:15px;-webkit-font-smoothing:antialiased}
+main{max-inline-size:980px;margin-inline:auto;padding-block:48px 96px;padding-inline:clamp(28px,7vw,96px)}
+header{position:relative;padding-block-start:28px}
+header::before{content:"";position:absolute;inset-block-start:0;inset-inline:0;block-size:6px;border-radius:999px;background:var(--g1)}
+.eyebrow{color:var(--logo);font-size:13px;letter-spacing:.04em;margin:0}
+h1{font:400 clamp(28px,4vw,38px)/1.25 var(--serif);letter-spacing:-.02em;margin-block:8px 14px}
+h2{font:400 24px/1.35 var(--serif);letter-spacing:.01em;margin-block:56px 14px;padding-block-end:8px;border-block-end:1px solid var(--line)}
+h3{font:400 18px/1.45 var(--serif);margin-block:30px 8px}
+.lead{font-size:16px;margin-block:0 10px}
+.meta{color:var(--muted);font-size:13px}
+nav{background:var(--soft);border:0;border-radius:16px;padding:6px 24px 16px;margin-block-start:28px}
+nav h2{border:0;margin-block:14px 0 4px;font-size:17px}
+nav ol{columns:2;margin-block:6px}
+a{color:var(--accent);text-underline-offset:3px}
+a:hover{color:var(--accent-hi)}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,"BIZ UDGothic",monospace;font-size:.9em;background:var(--soft);padding-inline:5px;border-radius:4px}
+pre{background:var(--code);border:0;border-radius:12px;padding:16px 20px;overflow-x:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+pre code{background:none;padding:0;font-size:inherit}
+table{border-collapse:collapse;inline-size:100%;margin-block:14px;font-size:14px}
+th,td{border-block-end:1px solid var(--line-soft);padding:8px 10px;text-align:start;vertical-align:top}
+td code{word-break:break-all}
+p code,li code{overflow-wrap:anywhere}
+thead th{border-block-end:1px solid var(--line);font-weight:600;color:var(--logo)}
+.note{background:var(--note);border-inline-start:3px solid var(--note-line);padding:10px 16px;border-radius:0 12px 12px 0;font-size:14px}
+.table-wrap{overflow-x:auto}
+@media (max-width:600px){
+  main{padding-inline:16px}
+  nav ol{columns:1}
+  h2{margin-block:44px 12px}
+}
+@media print{body{font-size:11pt}main{padding:0}nav{break-after:page}pre,table{break-inside:avoid}a{color:inherit}header::before{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* Heading self-links: copy a URL to the heading */
+.hlink{margin-inline-start:.35em;color:var(--muted);text-decoration:none;font-family:var(--sans);font-weight:400;opacity:0;transition:opacity .15s}
+h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-visible{opacity:1}
+.hlink:hover{color:var(--accent-hi)}
+@media (hover:none){.hlink{opacity:.55}}
+@media print{.hlink{display:none}}
+</style></head>
+<body><main>
+<header>
+<p class="meta"><a href="https://github.com/koudaiii/agw-advanced-routing-demo">GitHub: koudaiii/agw-advanced-routing-demo</a> · <a href="agw-e2e-faq.html?lang=en" lang="en" hreflang="en">English</a> | 日本語</p>
+<p class="eyebrow">Application Gateway Advanced Routing デモ</p>
+<h1 id="top">実機確認 (e2e.sh) の FAQ <a class="hlink" href="#top" aria-label="この見出しへのリンク">#</a></h1>
+<p class="lead"><code>deploy/e2e.sh</code> は、シミュレーターが前提にしている挙動が実際のゲートウェイでも成り立つかを確かめるスクリプトです。このページでは、実行のしかた、結果の読み方、2026-11-30 に実機で実行したときにつまずいた点をまとめます。</p>
+<p class="meta">関連: <a href="agw-advanced-routing-demo-guide_ja.html?lang=ja">デモ環境の構築ガイド</a> (環境の作り方と <code>test.sh</code>)</p>
+</header>
+
+<nav aria-label="目次"><h2 id="contents">目次 <a class="hlink" href="#contents" aria-label="この見出しへのリンク">#</a></h2><ol>
+<li><a href="#what">e2e.sh は test.sh と何が違うのか</a></li>
+<li><a href="#need">実行に何が必要か</a></li>
+<li><a href="#run">どう実行するか</a></li>
+<li><a href="#read">結果はどう読むか</a></li>
+<li><a href="#checks">何を確かめているか</a></li>
+<li><a href="#restore">D はゲートウェイを変えるのか、元に戻るのか</a></li>
+<li><a href="#cli">重みを Azure CLI で変えないのはなぜか</a></li>
+<li><a href="#drops">D1 が FAIL になる、件数に ERR が混じるのはなぜか</a></li>
+<li><a href="#azure">D を Azure 内から実行するには</a></li>
+<li><a href="#results">確かめた結果はどこにあるか</a></li>
+</ol></nav>
+
+<section id="what"><h2>e2e.sh は test.sh と何が違うのか <a class="hlink" href="#what" aria-label="この見出しへのリンク">#</a></h2>
+<p><code>deploy/test.sh</code> は、シミュレーターのシナリオ (テナント、パートナー、カナリアなど) を 1 件ずつ実機に送り、応答したサーバーを一覧にします。要求ごとに期待値を判定することはしません。</p>
+<p><code>deploy/e2e.sh</code> は、シミュレーターが「ゲートウェイはこう判定するはず」と仮定している点を、その境目で突きます。ルールが重なったときの優先度、ヘッダー名や値の大文字と小文字、同じヘッダーが 2 つあるとき、パスの正規化、クエリ文字列の扱いなどです。要求ごとに期待値と照らして PASS か FAIL を表示し、FAIL が 1 件でもあれば終了コード 1 で終わります。</p>
+</section>
+
+<section id="need"><h2>実行に何が必要か <a class="hlink" href="#need" aria-label="この見出しへのリンク">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">対象</th><th scope="col">必要なもの</th></tr></thead><tbody>
+<tr><td>A〜C (構成を変えない確認)</td><td><code>deploy.sh</code> でデプロイ済みの環境と、そのフロントエンド IP。手元には bash と curl があればよい</td></tr>
+<tr><td>D (カナリアの重みの変更)</td><td>上に加えて <code>az login</code> と python3。対象のサブスクリプションを既定にしておく。Azure CLI のバージョンは問わない (<code>az rest</code> と <code>az account show</code> しか使わない)</td></tr>
+</tbody></table></div>
+<p>デプロイの直後は、VM の初期化 (cloud-init) が終わるまで 502 が返ることがあります。先に <code>test.sh</code> を実行し、すべて 200 (WAF の行は 403) になってから <code>e2e.sh</code> を実行してください。</p>
+</section>
+
+<section id="run"><h2>どう実行するか <a class="hlink" href="#run" aria-label="この見出しへのリンク">#</a></h2>
+<pre><code>cd deploy
+FRONTEND=&lt;フロントエンド IP&gt; ./e2e.sh                                # A〜C (数分)
+FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)</code></pre>
+<p><code>FRONTEND</code> にはポートを付けません。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8130) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">変数</th><th scope="col">既定値</th><th scope="col">意味</th></tr></thead><tbody>
+<tr><td><code>N</code></td><td>100</td><td>C と D2 で、比率を数えるために送る件数</td></tr>
+<tr><td><code>CANARY_STEPS</code></td><td>(なし)</td><td>指定したときだけ D を実行する。<code>web:canary</code> の重みを空白区切りで並べる。最後に必ず 90:10 に戻す</td></tr>
+<tr><td><code>RG</code> / <code>AGW</code></td><td><code>rg-agw-advrouting-demo</code> / <code>agwdemo-agw</code></td><td>D で変更するリソース グループとゲートウェイ (<code>deploy.sh</code> の既定値と同じ)</td></tr>
+<tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>D で GET と PUT に使う API バージョン</td></tr>
+<tr><td><code>SETTLE</code></td><td>30</td><td>D で、更新が終わってから比率を数え始めるまでの秒数</td></tr>
+<tr><td><code>WATCH_KEEP</code></td><td>(なし)</td><td>ファイル名を指定すると、D の監視ログ (時刻、ポート、HTTP コード、応答時間、curl のエラー) を残す</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="read"><h2>結果はどう読むか <a class="hlink" href="#read" aria-label="この見出しへのリンク">#</a></h2>
+<p>1 行が 1 つの確認です。左から、判定、確認の ID、内容、期待値、実際の値が並びます。</p>
+<pre><code>PASS    A6d  Path regex ignores case: /APP/home            expected srv=srv-tenant               got srv=srv-tenant
+PASS    C2   Canary (:8080): about 90% srv-web              expected srv-web 80-97/100            got srv=srv-web:93 srv=srv-canary:7
+PASS 36  FAIL 0  OBSERVE 0</code></pre>
+<div class="table-wrap"><table><thead><tr><th scope="col">判定</th><th scope="col">意味</th></tr></thead><tbody>
+<tr><td>PASS</td><td>期待値と一致した</td></tr>
+<tr><td>FAIL</td><td>期待値と違った。1 件でもあれば終了コードは 1</td></tr>
+<tr><td>OBSERVE</td><td>期待値がまだわかっていない挙動。結果を表示するだけで、FAIL として数えない。実機で結果を確かめたら、日付とともに README に書き、期待値のある確認に変える。2026-11-30 の時点では 0 件</td></tr>
+</tbody></table></div>
+<p>実際の値は、応答の <code>x-backend-srv</code> ヘッダーがあれば <code>srv=サーバー名</code>、リダイレクトなら <code>loc=Location</code>、どちらもなければ <code>code=HTTP コード</code> の形です。件数を数える確認 (C、D2) では、応答がなかった要求を <code>code=ERR</code> として数えます。</p>
+</section>
+
+<section id="checks"><h2>何を確かめているか <a class="hlink" href="#checks" aria-label="この見出しへのリンク">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">区分</th><th scope="col">内容</th><th scope="col">構成の変更</th></tr></thead><tbody>
+<tr><td>A</td><td>高度なルールの照合 (ポート 80 と 8100)。ルールの重なり、ヘッダー名と値の大文字と小文字、正規表現の条件の大文字と小文字、同じヘッダーが複数あるとき、値の前後の空白、パスの境目と正規化、クエリ文字列、リダイレクトの Location、POST と HEAD</td><td>なし</td></tr>
+<tr><td>B</td><td>WAF の User-Agent のルール (<code>BlockDemoUA</code>) が、7 つのリスナーすべてで 403 を返すか</td><td>なし</td></tr>
+<tr><td>C</td><td>件数による確認。優先度ベース (8090) ではすべて <code>srv-primary</code> に届くか、カナリア (8080) では srv-web が 80〜97% か</td><td>なし</td></tr>
+<tr><td>D</td><td>カナリアの重みを段階的に変えても要求が落ちないか (D1)、変えた後の比率が設定どおりか (D2、±10 ポイント)、最後に 90:10 に戻ったか (D3)</td><td>重みを一時的に変える</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="restore"><h2>D はゲートウェイを変えるのか、元に戻るのか <a class="hlink" href="#restore" aria-label="この見出しへのリンク">#</a></h2>
+<p>D は、実機のゲートウェイの <code>canaryMap</code> / <code>canary-split</code> の重みだけを書き換えます。<code>main.bicep</code> は 90:10 のままで、スクリプトの終了時 (途中で失敗した場合も) に 90:10 へ戻します。戻せなかった場合はそう表示するので、<code>deploy.sh</code> を再実行して構成を Bicep の状態に戻してください。</p>
+<p>ゲートウェイの API には、ルールだけを更新する入り口がありません。マップとルールはゲートウェイ リソースの一部なので、D は次の手順で更新します。</p>
+<ol>
+<li><code>az rest</code> で、API 2026-03-01 を指定してゲートウェイ全体を GET する</li>
+<li><code>canary-split</code> の 2 つの重みだけを書き換える。GET の結果には、複数プールの形 (<code>backendAddressPoolsAndSettings</code>) と並んで単一プールの形 (<code>backendAddressPool</code> と <code>backendHttpSettings</code>) も入っていて、両方を含んだまま PUT すると <code>ApplicationGatewayRuleCannotReferenceMultiplePoolForms</code> で拒否される。そのため、複数プールのルールからは単一プールの形を外す</li>
+<li>GET で受け取った ETag を <code>If-Match</code> に付けて、ゲートウェイ全体を PUT する。GET と PUT の間に別の更新が入っていれば、PUT は 412 (<code>PreconditionFailedEtagMismatch</code>) で拒否され、相手の変更を上書きしない</li>
+<li>更新の状態が <code>Succeeded</code> になるまで待つ</li>
+</ol>
+<p>D の前に重みを読み、<code>canary-split</code> に <code>pool-web</code> と <code>pool-canary</code> が見つからなければ、何も変えずに D0 を FAIL として止まります。</p>
+</section>
+
+<section id="cli"><h2>重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h2>
+<p>Azure CLI 2.93.0 の <code>az network application-gateway</code> 系のコマンドは、どれも API バージョン 2026-01-01 以前を使います。高度な負荷分散に必要な 2026-03-01 より古く、CLI のスキーマには重み、優先度のプール、<code>serverSelectionAlgorithm</code> がありません。CLI の更新コマンドも、内部ではゲートウェイ全体を GET して PUT し直すので、スキーマにない設定は PUT の内容から落ちます。</p>
+<p>2026-11-30 に実機で、同じ値を書き戻すだけの更新 (<code>advanced-routing-map rule update ... --priority 10</code>) を試しました。更新したのはカナリアのルール 1 つでしたが、ゲートウェイ全体の複数プールの設定 (カナリアの重み、優先度ベースのプールと最低正常率、<code>pool-lc</code> の Least Connections) がすべて消えました。その後、8080 番の要求はすべて <code>srv-canary</code> に送られ、<code>deploy.sh</code> を再実行するまで戻りませんでした。</p>
+<p class="note">このデモのゲートウェイを CLI で変更するわけにはいきません。CLI の <code>show</code> や <code>list</code> でも、重みや優先度のプールは表示されません。構成全体を読むときは、<code>az rest --method get --url ".../applicationGateways/&lt;名前&gt;?api-version=2026-03-01"</code> を使います。</p>
+</section>
+
+<section id="drops"><h2>D1 が FAIL になる、件数に ERR が混じるのはなぜか <a class="hlink" href="#drops" aria-label="この見出しへのリンク">#</a></h2>
+<p>D1 は、<code>e2e.sh</code> を実行している端末から要求を送り続けて失敗を数えます。そのため、端末からゲートウェイまでの経路で接続が落ちると、重みの変更とは関係なく FAIL になります。C2 と D2 の件数に <code>code=ERR</code> が混じるのも、同じ理由です。</p>
+<p>2026-11-30 に家庭のネットワークにつないだ Mac から実行したときは、構成を何も変えなくても、どのポート (80、8080、8110) でも接続の約 11% がタイムアウトしました。1 回ずつ、2 本同時に 200 件ずつ送った結果は次のとおりです。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">送信元</th><th scope="col">:80</th><th scope="col">:8080</th><th scope="col">:8110</th></tr></thead><tbody>
+<tr><td>家庭のネットワークの Mac (2 回)</td><td>44 / 400、44 / 400</td><td>44 / 400、44 / 400</td><td>45 / 400、44 / 400</td></tr>
+<tr><td>同じ Mac をスマートフォンのテザリングにつないだ場合</td><td>0 / 400</td><td>0 / 400</td><td>0 / 400</td></tr>
+<tr><td>Azure 内の VM 1</td><td>0 / 400</td><td>0 / 400</td><td>0 / 400</td></tr>
+</tbody></table></div>
+<p>テザリングでは同じ Mac (Defender のネットワーク保護と Global Secure Access は動いたまま) でも失敗せず、Azure 内からも失敗しませんでした。したがって、接続はその家庭のネットワークの経路で落ちていて、ゲートウェイや Mac は原因ではありません。</p>
+<p>原因の候補は、その回線の IPv4 の共有方式です。回線は IPv6 の上で IPv4 を共有する MAP-E 方式で、ゲートウェイから見た送信元ポート番号は 240 個 (16 進数で真ん中の 2 桁が固定) に限られていました。送信元ポート番号を 1 つずつ変えて 600 件を順に送ると、このテストが 219 個のポート番号を使った時点で失敗がまとまって起き、その後もほぼ 250 件ごとに繰り返しました (失敗は合わせて 24 件)。失敗は、手元のポート番号の値とは関係がありませんでした。240 個より手前で落ち始めたのは、同じ回線のほかの端末やアプリも、同じ 240 個を使っているためと考えられます。<code>e2e.sh</code> は要求のたびに新しい TCP 接続を張るので、閉じた接続がルーターの変換表に残っている間に 240 個を使い切り、新しい接続が落ちていると考えられます。ルーターの変換表を直接は確かめていないので、この説明は観察と矛盾しない推定です。</p>
+<p>D の結果を正しく読むには、D を Azure 内 (次の項目) か、こうした制限のないネットワークから実行してください。同じ日に Azure 内の VM 1 から監視したときは、4 段階の変更の間に 8080 番と 80 番へそれぞれ 2,240 件を送り、失敗は 0 件でした。</p>
+</section>
+
+<section id="azure"><h2>D を Azure 内から実行するには <a class="hlink" href="#azure" aria-label="この見出しへのリンク">#</a></h2>
+<p>いちばん簡単なのは Azure Cloud Shell (Bash) です。<code>az login</code> 済みで python3 と curl もあるので、リポジトリを取得してそのまま実行できます。</p>
+<pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
+cd agw-advanced-routing-demo/deploy
+FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
+<p>Cloud Shell のセッションは、操作がないまましばらくたつと切れます。D は 20〜40 分かかるので、実行中はときどきターミナルを操作してください。途中で切れた場合は、重みが 90:10 に戻っていない可能性があります。もう一度 <code>CANARY_STEPS="90:10"</code> で実行するか、<code>deploy.sh</code> を再実行してください。</p>
+</section>
+
+<section id="results"><h2>確かめた結果はどこにあるか <a class="hlink" href="#results" aria-label="この見出しへのリンク">#</a></h2>
+<p>実機で確かめた挙動は、README の「補足」に日付とともに書いています (<a href="https://github.com/koudaiii/agw-advanced-routing-demo/blob/main/README_ja.md#補足">README_ja.md</a>)。正規表現の条件が大文字と小文字を区別しないこと、カナリアの重みを変えても要求が落ちなかったこと、などです。期待値は <code>e2e.sh</code> の各行に書いてあり、実機の挙動が変われば、その行が FAIL になります。</p>
+</section>
+
+<p class="meta">2026-11-30 時点の実機での確認にもとづきます。プレビューの機能は変わることがあります。</p>
+</main></body></html>
