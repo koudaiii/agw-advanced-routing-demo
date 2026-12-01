@@ -338,9 +338,12 @@ test("a live 8140 answer explains that the browser cannot show Set-Cookie", { sk
     await open("en");
     const live = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.send();
       for (let i = 0; i < 30 && !/x-backend-srv/.test(t.$("liveOut").textContent); i++) await t.wait(100);
-      return t.$("liveOut").textContent;`);
-    assert.match(live, /Set-Cookie/);
-    assert.match(live, /curl -i/);
+      const n = t.$("liveNote");
+      // The note sits at the top of the real-response column, above the test results and the server box.
+      return { text: n ? n.textContent : "", first: !!n && n.compareDocumentPosition(t.$("testResult")) === Node.DOCUMENT_POSITION_FOLLOWING && !t.$("liveOut").textContent.includes("cannot send the cookie") };`);
+    assert.match(live.text, /Set-Cookie/);
+    assert.match(live.text, /curl -i/);
+    assert.equal(live.first, true);
   } finally { g.close(); }
 });
 
@@ -478,13 +481,37 @@ test("a live srv-aff-a on 8140 shows pool-affinity › srv-aff-a", { skip }, asy
   } finally { g.close(); }
 });
 
+// When the real response draws the pool box (the backend's JSON names the server), the note sits inside that box.
+test("a live 8140 answer with a backend body puts the cookie note inside the pool-affinity box", { skip }, async (t) => {
+  const srv = http.createServer((req, res) => {
+    res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-headers", "*");
+    res.setHeader("access-control-expose-headers", "x-backend-srv");
+    if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
+    res.setHeader("x-backend-srv", "srv-aff-a");
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ server: "srv-aff-a", method: "GET", path: "/app/home", query: {}, instance: "vm1:8084", headers: { "x-forwarded-for": "192.0.2.41:50000" } }));
+  });
+  const g = await new Promise((r) => { srv.once("error", () => r(null)); srv.listen(8140, "127.0.0.1", () => r(srv)); });
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const r = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.send();
+      for (let i = 0; i < 30 && !/srv-aff-a/.test(t.$("liveOut").textContent); i++) await t.wait(100);
+      const box = [...t.$("liveOut").querySelectorAll(".card")].find((c) => /Backend pool: pool-affinity/.test(c.textContent));
+      return { box: box ? box.textContent : "", top: t.$("liveNote").textContent };`);
+    assert.match(r.box, /cannot send the cookie/);
+    assert.equal(r.top, "");
+  } finally { g.close(); }
+});
+
 // After test requests on 8140, the real-response side says why they spread over both servers.
 test("8140 test requests explain on the real-response side that the browser sends no cookie", { skip }, async (t) => {
   const g = await standIn(8140, "srv-aff-a");
   if (!g) { t.skip("port 8140 is in use"); return; }
   try {
     await open("en");
-    const live = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.testRequests(3); return t.$("liveOut").textContent;`);
+    const live = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.testRequests(3); const n = t.$("liveNote"); return n ? n.textContent : "";`);
     assert.match(live, /spread over both servers/);
     assert.match(live, /ApplicationGatewayAffinity/);
   } finally { g.close(); }

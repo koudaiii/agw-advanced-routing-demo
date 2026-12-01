@@ -191,7 +191,7 @@ ol.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       <div class="row"><h2 id="respH" class="grow" style="margin:0" data-ja="応答">Response</h2><span id="matchBadge"></span></div>
       <div class="two">
         <div class="stack"><h3 id="simH" data-ja="予測 (シミュレーション)">Prediction (simulation)</h3><div id="simOut"></div></div>
-        <div class="stack"><h3 id="liveH" data-ja="実機の応答">Real response</h3><div id="testResult" class="stack"></div><div id="liveOut"></div></div>
+        <div class="stack"><h3 id="liveH" data-ja="実機の応答">Real response</h3><div id="liveNote"></div><div id="testResult" class="stack"></div><div id="liveOut"></div></div>
       </div>
       <div class="card">
         <div class="row"><p class="grow" style="margin:0;font-weight:600" data-ja="同じ要求を curl で送る">Send the same request with curl</p><button type="button" id="copyCurl" class="small" data-ja="コピー">Copy</button></div>
@@ -886,17 +886,18 @@ function candidateRow(attr, id, hit, color, text, shown) {
     el("span", { text }),
     hit ? el("span", { text: L("← この応答", "← this response") }) : null);
 }
-function candidateBlock(label, name, note, rows) {
+function candidateBlock(label, name, note, rows, caution) {
   return el("div", { class: "card stack", style: "gap:6px" },
     el("p", { style: "margin:0" }, el("span", { text: label }), el("b", { class: "mono", text: name }), el("span", { text: ` (${note})` })),
-    el("ul", { style: "list-style:none;margin:0;padding:0;display:grid;gap:4px" }, rows));
+    el("ul", { style: "list-style:none;margin:0;padding:0;display:grid;gap:4px" }, rows), caution || "");
 }
-function serverSelectBlock(port, answered) {
+// `caution` (optional) is a note shown inside the box, under the servers.
+function serverSelectBlock(port, answered, caution) {
   const sp = SERVER_SELECT_PORTS[port];
   return candidateBlock(L("バックエンド プール: ", "Backend pool: "), sp.pool, algoName(sp.algo), sp.servers.map((id) => {
     const si = SERVERS[id];
     return candidateRow("server", id, id === answered, si.color, `VM ${si.vm} :${si.port} ${si.label}`, routeName(sp.pool, id));
-  }));
+  }), caution);
 }
 // Pool selection ports (#93): lists the candidate pools with their weight or priority. `answered` is the gateway pool
 // name derived from x-backend-srv; with no `answered` (the prediction), no pool is marked.
@@ -970,6 +971,7 @@ function renderSim() {
 }
 function renderLive() {
   const out = $("liveOut"); out.replaceChildren();
+  $("liveNote").replaceChildren();
   const l = state.live;
   $("liveH").parentElement.hidden = !isLive();
   if (!isLive()) return;
@@ -978,7 +980,11 @@ function renderLive() {
   const affinityNote = state.sent && SERVER_SELECT_PORTS[Number(state.sent.port)]?.affinity ? el("p", { class: "note", text: L(
     "ブラウザーからの要求は Cookie を送れず、ゲートウェイが発行した ApplicationGatewayAffinity の Cookie (Set-Cookie) も読めません。そのため、送信もテスト要求も毎回 Cookie なしとして扱われ、2 台に分かれます。同じサーバーに固定されることは、下の curl -i と Cookie 付きのコマンドで確かめます。",
     "Requests from the browser cannot send the cookie, and the page cannot read the ApplicationGatewayAffinity cookie the gateway sets (Set-Cookie). So every request, sent or a test request, counts as one without the cookie and they spread over both servers. Check that the cookie keeps you on one server with the curl -i command and the Cookie command below.") }) : null;
-  if (!l) { if (affinityNote) out.append(affinityNote); return; }
+  // Inside the pool box when the real response draws one (a backend body naming the server); otherwise, as after
+  // test requests, at the top of the column so it is seen first.
+  const boxed = affinityNote && l && l.kind === "response" && l.body && l.body.server;
+  if (affinityNote && !boxed) $("liveNote").append(affinityNote);
+  if (!l) return;
   if (l.kind === "pending") { out.append(el("p", { class: "note", text: L("ゲートウェイへ送信中…", "Sending to the gateway…") })); return; }
   const meta = el("p", { class: "note", text: `${l.url}${l.ms !== undefined ? L(` ・ ${l.ms} ms`, ` · ${l.ms} ms`) : ""}` });
   const uaSkipped = (l.skipped || []).some((n) => n.trim().toLowerCase() === "user-agent");
@@ -1006,7 +1012,7 @@ function renderLive() {
     const hs = Object.entries(b.headers || {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : v]);
     const bodyPool = poolOfServer(b.server, Number(l.port));
     const serverPort = SERVER_SELECT_PORTS[Number(l.port)] ? Number(l.port) : null;
-    if (serverPort) out.append(serverSelectBlock(serverPort, b.server));
+    if (serverPort) out.append(serverSelectBlock(serverPort, b.server, boxed ? affinityNote : null));
     if (POOL_SELECT_PORTS[Number(l.port)]) out.append(poolSelectBlock(Number(l.port), bodyPool));
     const info = SERVERS[b.server] || (bodyPool ? pool(bodyPool) : { label: b.server, color: "#334155" });
     out.append(backendPage({ id: b.server, name: routeName(bodyPool, b.server), label: info.label, color: info.color }, b.method || "", b.path || "", new URLSearchParams(b.query || {}).toString(), hs, b.instance || "",
@@ -1014,7 +1020,6 @@ function renderLive() {
   } else {
     out.append(statusBlock(l.status, l.statusText || "", l.server ? `${routeName(l.pool, l.server)} (x-backend-srv: ${l.server})` : L("x-backend-srv ヘッダーなし (デモ用バックエンドではないか、旧環境か、CORS の Expose-Headers 未設定)", "No x-backend-srv header (not the demo backend, an old deployment, or CORS Expose-Headers is missing)")));
   }
-  if (affinityNote) out.append(affinityNote);
   out.append(meta, skipped);
 }
 function shq(v) { return `'${String(v).replace(/'/g, `'\\''`)}'`; }
