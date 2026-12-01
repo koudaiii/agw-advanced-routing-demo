@@ -306,6 +306,29 @@ for (const lang of ["en", "ja"]) {
   });
 }
 
+// Under the curl box, 8140 shows how to send the issued cookie back; other ports do not.
+for (const lang of ["en", "ja"]) {
+  test(`8140 shows a curl command that sends the affinity cookie back (${lang})`, { skip }, async () => {
+    await open(lang);
+    const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); const a = { hidden: t.$("curlCookie").hidden, text: t.$("curlCookie").textContent };
+      t.preset("port 8110|ポート 8110"); await t.send(); return { ...a, hidden8110: t.$("curlCookie").hidden };`);
+    assert.equal(r.hidden, false);
+    assert.match(r.text, /curl -vi -H 'Cookie: ApplicationGatewayAffinity=<[^>]+>' 'http:\/\/<FRONTEND-IP>:8140\/app\/home'/);
+    assert.match(r.text, /Set-Cookie/);
+    assert.equal(r.hidden8110, true);
+  });
+}
+
+// With the cookie in the request, the gateway answers from the issuing server and sends no Set-Cookie (real gateway, 2026-12-01).
+test("8140 with the affinity cookie predicts the same server and no Set-Cookie", { skip }, async () => {
+  await open("en");
+  const r = await page(`t.preset("port 8140"); t.addHeader("Cookie", "ApplicationGatewayAffinity=a417de8397dc204ef39a6acf16db4e11"); await t.send(); return { p: t.prediction(), c: t.$("curl").textContent };`);
+  assert.doesNotMatch(r.p, /Set-Cookie: ApplicationGatewayAffinity=/);
+  assert.match(r.p, /no Set-Cookie/);
+  assert.match(r.p, /the server that issued/);
+  assert.match(r.c, /-H 'Cookie: ApplicationGatewayAffinity=a417de8397dc204ef39a6acf16db4e11'/);
+});
+
 // A browser never exposes Set-Cookie to page scripts, so the live view says so and points to curl -i.
 test("a live 8140 answer explains that the browser cannot show Set-Cookie", { skip }, async (t) => {
   const g = await standIn(8140, "srv-aff-a");
