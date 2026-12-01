@@ -254,7 +254,7 @@ ol.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 <dialog id="jsonDlg" aria-labelledby="jsonH">
   <form method="dialog" id="jsonForm" class="stack">
     <h2 id="jsonH" data-ja="ルール構成 (JSON)">Rule configuration (JSON)</h2>
-    <p class="note" data-ja="rules[]: name, priority, conditions[{type, name?, values? | pattern?}], target: {pool} または {redirect}。条件はすべて一致 (AND)、values はいずれか一致 (OR)。">rules[]: name, priority, conditions[{type, name?, values? | pattern?}], target: {pool} or {redirect}. All conditions must match (AND); any one of values matches (OR).</p>
+    <p class="note" data-ja="rules[]: name, priority, conditions[{type, name?, values? | pattern?, ignoreCase?, negate?}], target: {pool} または {redirect}。条件はすべて一致 (AND)、values はいずれか一致 (OR)。pattern は既定で大文字と小文字を区別しません (ignoreCase: false で区別)。negate: true は一致しないときに成り立ち、ヘッダーやクエリが無い要求も一致します。">rules[]: name, priority, conditions[{type, name?, values? | pattern?, ignoreCase?, negate?}], target: {pool} or {redirect}. All conditions must match (AND); any one of values matches (OR). A pattern ignores case unless ignoreCase is false. negate: true matches when the pattern does not, including requests without the header or query name.</p>
     <label for="jsonText" class="sr-only" data-ja="ルール構成 JSON">Rule configuration JSON</label>
     <textarea id="jsonText" rows="22" aria-describedby="jsonErr"></textarea>
     <ul id="jsonErr" class="err" hidden></ul>
@@ -399,6 +399,11 @@ function validateConfig(c) {
       if ((c2.type === "Header" || c2.type === "QueryString") && !(typeof c2.name === "string" && c2.name.trim())) e.push(L(`${ct}: name が必要です`, `${ct}: name is required`));
       const hasV = Array.isArray(c2.values), hasP = typeof c2.pattern === "string";
       if (hasV === hasP) { e.push(L(`${ct}: values か pattern のどちらか一方を指定します`, `${ct}: give either values or pattern, not both`)); return; }
+      for (const k of ["ignoreCase", "negate"]) {
+        if (c2[k] === undefined) continue;
+        if (!hasP) e.push(L(`${ct}: ${k} は pattern の条件にだけ指定できます`, `${ct}: ${k} is allowed on pattern conditions only`));
+        else if (typeof c2[k] !== "boolean") e.push(L(`${ct}: ${k} は true か false です`, `${ct}: ${k} must be true or false`));
+      }
       if (hasP) {
         if (c2.type === "ClientIP" || c2.type === "Method") e.push(L(`${ct}: ${c2.type} は完全一致 (values) のみです`, `${ct}: ${c2.type} supports exact match (values) only`));
         if (c2.pattern.length > LIMITS.len) e.push(L(`${ct}: pattern は ${LIMITS.len} 文字以内です`, `${ct}: pattern must be at most ${LIMITS.len} characters`));
@@ -438,15 +443,23 @@ function actual(c, r, path) {
   return null;
 }
 // RE2 takes leading flags such as (?i) in the pattern; JavaScript RegExp takes them as flags instead.
-// Regex conditions ignore case: the gateway fills in ignoreCase: true when the template omits it (real gateway,
-// 2026-11-30, #149). Exact values (values) stay case-sensitive. ignoreCase: false and negate are not modeled (#152).
-function re2(pattern) {
+// Regex conditions ignore case unless ignoreCase is false: the gateway fills in ignoreCase: true when the template
+// omits it (real gateway, 2026-11-30, #149). Exact values (values) stay case-sensitive.
+function re2(pattern, ignoreCase = true) {
   const m = /^\(\?([ims]+)\)/.exec(pattern);
-  return new RegExp(m ? pattern.slice(m[0].length) : pattern, [...new Set(["i", ...(m ? m[1] : "")])].join(""));
+  const flags = new Set(m ? m[1] : "");
+  if (ignoreCase) flags.add("i");
+  return new RegExp(m ? pattern.slice(m[0].length) : pattern, [...flags].join(""));
 }
+// negate: true turns the result of the pattern (after ignoreCase) around, and a missing header or query name
+// matches it (real gateway, 2026-12-01, e2e.sh G, #152).
 function matches(c, v) {
+  if (typeof c.pattern === "string") {
+    if (v === null) return c.negate === true;
+    let hit; try { hit = re2(c.pattern, c.ignoreCase !== false).test(v); } catch (e) { return false; }
+    return c.negate === true ? !hit : hit;
+  }
   if (v === null) return false;
-  if (typeof c.pattern === "string") { try { return re2(c.pattern).test(v); } catch (e) { return false; } }
   if (c.type === "ClientIP") return c.values.some((x) => inCidr(v, x));
   return c.values.includes(v);
 }
@@ -1061,7 +1074,7 @@ function renderResponse() {
 }
 function condText(c) {
   const subj = c.type === "Header" || c.type === "QueryString" ? `${c.type}[${c.name}]` : c.type;
-  return typeof c.pattern === "string" ? `${subj} ~ /${c.pattern}/` : `${subj} = ${c.values.map((v) => (v === "" ? '""' : v)).join(" | ")}`;
+  return typeof c.pattern === "string" ? `${subj} ${c.negate === true ? "!~" : "~"} /${c.pattern}/${c.ignoreCase === false ? L(" (大文字と小文字を区別)", " (case-sensitive)") : ""}` : `${subj} = ${c.values.map((v) => (v === "" ? '""' : v)).join(" | ")}`;
 }
 function renderRules() {
   const cfg = state.config, list = $("rules"); list.replaceChildren();

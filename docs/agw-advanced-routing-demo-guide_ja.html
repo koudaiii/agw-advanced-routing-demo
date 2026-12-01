@@ -529,7 +529,7 @@ curl -s -D - -o /dev/null -H "X-Feature: NEW" http://&lt;フロントエンド I
 X-Feature: other  x-backend-srv: srv-flag-off  (オフ)
 X-Feature: new    x-backend-srv: srv-flag-on   (オン)
 X-Feature: NEW    x-backend-srv: srv-flag-off  (オフ)</code></pre>
-<p class="note">完全一致で書いたヘッダーの値は、大文字と小文字を区別します。<code>X-Feature: NEW</code> や <code>New</code> は <code>new</code> に一致せず、既定に送られます (2026-11-26 に実機で確認)。正規表現の条件は違い、大文字と小文字を区別しません。テンプレートで省略すると、ゲートウェイが <code>ignoreCase: true</code> を補うためです。テナントのルールは <code>/APP/home</code> や <code>X-Tenant-Id: CUSTOMER-1</code> にも一致し、モバイルのルールは <code>IPHONE</code> を含む User-Agent にも一致します (2026-11-30 に確認)。シミュレーターも同じように照合します。</p>
+<p class="note">完全一致で書いたヘッダーの値は、大文字と小文字を区別します。<code>X-Feature: NEW</code> や <code>New</code> は <code>new</code> に一致せず、既定に送られます (2026-11-26 に実機で確認)。正規表現の条件は違い、大文字と小文字を区別しません。テンプレートで省略すると、ゲートウェイが <code>ignoreCase: true</code> を補うためです。テナントのルールは <code>/APP/home</code> や <code>X-Tenant-Id: CUSTOMER-1</code> にも一致し、モバイルのルールは <code>IPHONE</code> を含む User-Agent にも一致します (2026-11-30 に確認)。<code>ignoreCase: false</code> を指定すると区別するようになり、<code>negate: true</code> を指定するとパターンに一致しないときに成り立ちます。ヘッダーが無い要求も一致します (2026-12-01 に確認)。シミュレーターも同じように照合します。</p>
 <p class="note">ポート 80 には機能フラグのルールがありません。必ず 8100 番を使います。クライアントが選ぶ方式で、ランダムには分けないため、A/B テストではありません (統計的な A/B テストは #27 で扱います)。</p>
 <h4 id="agw-5">サーバー選択 (ポート 8110 / 8120 / 8130) <a class="hlink" href="#agw-5" aria-label="この見出しへのリンク">#</a></h4>
 <p>この 3 つのポートで、1 つのプールの中でゲートウェイがサーバーをどう選ぶか、1 台が詰まったとき (hot spot) に何が起きるかを見せます。8110 は速い 2 台の Round Robin です。8120 は <code>srv-slow</code> (3 秒待つ) と <code>srv-fast</code> の Round Robin で、約半分の要求が待たされます。8130 は同じ 2 台の Least Connections で、新しい要求は遅いサーバーを避けます。<code>x-backend-srv</code> には応答したサーバーが出ます。</p>

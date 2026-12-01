@@ -17,7 +17,9 @@
 #   FRONTEND=<gateway IP> POOL_AFFINITY=1 ./e2e.sh   # also F: weighted pool selection with cookie affinity
 # D changes the gateway (and sets 90:10 again at the end) through az rest; it needs az login and python3.
 # E also adds temporary slow servers to both canary pools and removes them at the end (same needs).
+#   FRONTEND=<gateway IP> MATCHER=1 ./e2e.sh   # also G: regex options ignoreCase / negate (temporary rules)
 # F turns affinity on for hs-pool-web for the duration and off again at the end (same needs).
+# G adds four temporary rules to advancedRoutingMap1 and removes them at the end (same needs).
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
 # Exit code: 0 when no check failed, 1 otherwise.
 set -uo pipefail
@@ -548,11 +550,132 @@ pool_affinity_check() {
   fi
 }
 
-# One EXIT handler for D, E and F: remove E's temporary servers, turn F's affinity off, stop D's monitor,
-# set 90:10 again.
+# ---------- G. Regex condition options ignoreCase / negate (opt-in: MATCHER=1) ----------
+# The demo's regex conditions leave out ignoreCase and negate, and the gateway fills in ignoreCase: true and
+# negate: false (#149). G adds four temporary rules to advancedRoutingMap1 (port 80), each limited to its own
+# path, and removes them at the end, also after a failure. A match goes to pool-api-v2 (srv-api-v2); no match
+# falls to the default pool (srv-web). The SDK does not say whether a missing header or query name matches a
+# negated condition; G2d and G4c send requests without them (both matched on 2026-12-01, #152).
+# Needs az login and python3.
+MATCHER_SETUP=""
+
+# Adds or removes G's condition sets and rules in a gateway JSON.
+# Exits 3 when there is nothing to remove, 4 when adding and some G items are already there.
+matcher_json() { # file, add|remove
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+path, mode = sys.argv[1:3]
+gw = json.load(open(path)); p = gw["properties"]
+gw_id = gw["id"]
+amap = next(m for m in p["advancedRoutingMaps"] if m["name"] == "advancedRoutingMap1")
+rules = amap["properties"]["advancedRoutingRules"]
+sets = p["advancedRoutingConditionSets"]
+# name, priority, path, condition type, property name, matcher options
+items = [
+    ("g-case",  1, "^/g-case$",  "Header",      "X-G", {"ignoreCase": False}),
+    ("g-neg",   2, "^/g-neg$",   "Header",      "X-G", {"negate": True}),
+    ("g-negcs", 3, "^/g-negcs$", "Header",      "X-G", {"negate": True, "ignoreCase": False}),
+    ("g-negq",  4, "^/g-negq$",  "QueryString", "g",   {"negate": True}),
+]
+names = {n for n, *_ in items}
+found = [r["name"] for r in rules if r["name"] in names] + [s["name"] for s in sets if s["name"][3:] in names and s["name"].startswith("cs-")]
+if mode == "remove":
+    if not found:
+        sys.exit(3)
+    amap["properties"]["advancedRoutingRules"] = [r for r in rules if r["name"] not in names]
+    p["advancedRoutingConditionSets"] = [s for s in sets if not (s["name"].startswith("cs-") and s["name"][3:] in names)]
+else:
+    if found:
+        print("already on the gateway: " + ", ".join(found), file=sys.stderr)
+        sys.exit(4)
+    for name, prio, path_re, ctype, pname, opts in items:
+        sets.append({"name": f"cs-{name}", "properties": {"routingConditions": [
+            {"conditionType": "Path", "propertyValueMatcher": {"pattern": path_re}},
+            {"conditionType": ctype, "propertyName": pname, "propertyValueMatcher": {"pattern": "^abc$", **opts}},
+        ]}})
+        rules.append({"name": name, "properties": {
+            "priority": prio,
+            "advancedRoutingConditionSet": {"id": f"{gw_id}/advancedRoutingConditionSets/cs-{name}"},
+            "backendAddressPool": {"id": f"{gw_id}/backendAddressPools/pool-api-v2"},
+            "backendHttpSettings": {"id": f"{gw_id}/backendHttpSettingsCollection/hs-pool-api-v2"},
+        }})
+json.dump(gw, open(path, "w"))
+PY
+}
+
+# Prints the G items left on the gateway (empty when none).
+matcher_left() {
+  az rest --method get --url "$GW_URL" > "$GW_JSON" || { echo "error"; return 1; }
+  python3 -c 'import json, sys
+p = json.load(open(sys.argv[1]))["properties"]
+names = {"g-case", "g-neg", "g-negcs", "g-negq"}
+amap = next(m for m in p["advancedRoutingMaps"] if m["name"] == "advancedRoutingMap1")
+left = [r["name"] for r in amap["properties"]["advancedRoutingRules"] if r["name"] in names]
+left += [s["name"] for s in p["advancedRoutingConditionSets"] if s["name"].startswith("cs-") and s["name"][3:] in names]
+print(" ".join(left))' "$GW_JSON"
+}
+
+matcher_restore() {
+  [ -n "$MATCHER_SETUP" ] || return 0
+  echo "   removing G's temporary rules and condition sets"
+  gw_get || { echo "Could not read the gateway to remove G's rules; run deploy.sh again." >&2; return 1; }
+  matcher_json "$GW_JSON" remove
+  case $? in
+    0) gw_put || { echo "Could not remove G's rules; run deploy.sh again." >&2; return 1; } ;;
+    3) ;;
+    *) echo "Could not remove G's rules; run deploy.sh again." >&2; return 1 ;;
+  esac
+  MATCHER_SETUP=""
+}
+
+matcher_check() {
+  echo
+  echo "== G. Regex condition options ignoreCase / negate (MATCHER=1)"
+  if [ -z "$GW_URL" ] && ! gw_url_init; then
+    fail=$((fail + 1)); report FAIL G0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
+  fi
+  if ! gw_get; then
+    fail=$((fail + 1)); report FAIL G0 "Read the gateway (API $API_VERSION)" "GET succeeds" "error (see above)"; return
+  fi
+  if ! matcher_json "$GW_JSON" add; then
+    fail=$((fail + 1)); report FAIL G0 "Add G's temporary rules" "none there before" "left from an earlier run? run deploy.sh"; return
+  fi
+  trap on_exit EXIT
+  MATCHER_SETUP=1
+  echo "   adding four temporary rules to advancedRoutingMap1; this takes a few minutes"
+  if ! gw_put; then
+    fail=$((fail + 1)); report FAIL G0 "Add G's temporary rules" "update succeeds" "az error"; matcher_restore; return
+  fi
+  pass=$((pass + 1)); report PASS G0 "Add G's temporary rules" "update succeeds" "added"
+  # srv=srv-api-v2: the condition matched; srv=srv-web: it did not. Seen on the real gateway on 2026-12-01:
+  # ignoreCase: false compares case-sensitively; negate: true matches when the pattern does not, and also when
+  # the header or query name is missing; negate applies after ignoreCase (ABC is negated only with ignoreCase).
+  expect  G1a "ignoreCase false: X-G abc"            srv=srv-api-v2 80 /g-case         -H "X-G: abc"
+  expect  G1b "ignoreCase false: X-G ABC"            srv=srv-web    80 /g-case         -H "X-G: ABC"
+  expect  G2a "negate: X-G xyz"                      srv=srv-api-v2 80 /g-neg          -H "X-G: xyz"
+  expect  G2b "negate: X-G abc"                      srv=srv-web    80 /g-neg          -H "X-G: abc"
+  expect  G2c "negate: X-G ABC (ignoreCase default)" srv=srv-web    80 /g-neg          -H "X-G: ABC"
+  expect  G2d "negate: no X-G header"                srv=srv-api-v2 80 /g-neg
+  expect  G3a "negate + ignoreCase false: X-G ABC"   srv=srv-api-v2 80 /g-negcs        -H "X-G: ABC"
+  expect  G3b "negate + ignoreCase false: X-G abc"   srv=srv-web    80 /g-negcs        -H "X-G: abc"
+  expect  G4a "negate query: g=xyz"                  srv=srv-api-v2 80 "/g-negq?g=xyz"
+  expect  G4b "negate query: g=abc"                  srv=srv-web    80 "/g-negq?g=abc"
+  expect  G4c "negate query: no g"                   srv=srv-api-v2 80 /g-negq
+  matcher_restore
+  local left; left="$(matcher_left)"
+  if [ -z "$left" ]; then
+    pass=$((pass + 1)); report PASS G9 "G's temporary rules removed" "none left" "none left"
+  else
+    fail=$((fail + 1)); report FAIL G9 "G's temporary rules removed" "none left" "$left"
+  fi
+}
+
+# One EXIT handler for D, E, F and G: remove E's temporary servers, turn F's affinity off, remove G's rules,
+# stop D's monitor, set 90:10 again.
 on_exit() {
   inflight_teardown
   pool_affinity_restore
+  matcher_restore
   canary_cleanup
 }
 
@@ -633,6 +756,9 @@ if [ "${INFLIGHT:-}" = 1 ]; then
 fi
 if [ "${POOL_AFFINITY:-}" = 1 ]; then
   pool_affinity_check
+fi
+if [ "${MATCHER:-}" = 1 ]; then
+  matcher_check
 fi
 
 echo

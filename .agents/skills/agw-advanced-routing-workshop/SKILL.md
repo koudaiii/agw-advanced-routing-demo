@@ -103,10 +103,11 @@ FRONTEND=<IP> ./deploy/e2e.sh                                   # A-C: changes n
 FRONTEND=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # also D: canary weights changed live
 FRONTEND=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # also E: in-flight requests during a weight change
 FRONTEND=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # also F: weighted pools with cookie affinity
+FRONTEND=<IP> MATCHER=1 ./deploy/e2e.sh                         # also G: regex options ignoreCase / negate
 ```
 
-- D, E, and F change the gateway for a while through `az rest` (needs `az login` and python3) and put it back at the end, also after a failure.
-- Run D, E, and F over phone tethering or from Azure. On some home networks about 1 in 10 new connections times out, which fails these checks for reasons unrelated to the gateway. Check the client IP the gateway sees (`x-forwarded-for` in the backend's JSON) to confirm the network in use.
+- D, E, F, and G change the gateway for a while through `az rest` (needs `az login` and python3) and put it back at the end, also after a failure.
+- Run D-G over phone tethering or from Azure. On some home networks about 1 in 10 new connections times out, which fails these checks for reasons unrelated to the gateway. Check the client IP the gateway sees (`x-forwarded-for` in the backend's JSON) to confirm the network in use.
 
 ## 4. Live demo
 
@@ -306,7 +307,7 @@ cd deploy && ./cleanup.sh --yes       # deletes without the prompt (needed when 
 - `deploy/deploy.sh`: deployment
 - `deploy/make-cloud-init.sh`, `deploy/cloud-init.yaml`, `deploy/cloud-init-canary.yaml`: VM bootstrap (VM 1 / canary VM 2)
 - `deploy/test.sh`: scenario verification
-- `deploy/e2e.sh`, `deploy/e2e-inflight.py`: end-to-end checks on the real gateway (sections A-F; E uses the Python helper)
+- `deploy/e2e.sh`, `deploy/e2e-inflight.py`: end-to-end checks on the real gateway (sections A-G; E uses the Python helper)
 - `deploy/canary-check.sh`: sends 100 consecutive requests to one URI and prints the count per server (from `x-backend-srv`)
 - `deploy/lb-check.sh`: sends N requests 6 at a time and prints the count and average time per server, and the total time (server selection on 8110–8130)
 - `deploy/cleanup.sh`: deletes the resource group (`--dry-run` lists only, `--yes` skips the prompt)

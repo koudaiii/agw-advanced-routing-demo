@@ -98,10 +98,11 @@ FRONTEND=<IP> ./deploy/e2e.sh                                   # A〜C: ゲー�
 FRONTEND=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # D も: カナリアの重みを順に変える
 FRONTEND=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # E も: 重みの変更中の処理中の要求
 FRONTEND=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # F も: 重み付けのプール選択と Cookie アフィニティ
+FRONTEND=<IP> MATCHER=1 ./deploy/e2e.sh                         # G も: 正規表現の ignoreCase / negate
 ```
 
-- D、E、F は `az rest` でゲートウェイを一時的に変え (`az login` と python3 が必要)、最後に元に戻します。途中で失敗しても戻します。
-- D、E、F は、テザリングか Azure 内から実行してください。家庭の回線によっては新しい接続の 1 割ほどがタイムアウトし、ゲートウェイと関係なく FAIL になります。どの回線を使っているかは、ゲートウェイから見た送信元 IP (バックエンドの JSON の `x-forwarded-for`) で確かめます。
+- D〜G は `az rest` でゲートウェイを一時的に変え (`az login` と python3 が必要)、最後に元に戻します。途中で失敗しても戻します。
+- D〜G は、テザリングか Azure 内から実行してください。家庭の回線によっては新しい接続の 1 割ほどがタイムアウトし、ゲートウェイと関係なく FAIL になります。どの回線を使っているかは、ゲートウェイから見た送信元 IP (バックエンドの JSON の `x-forwarded-for`) で確かめます。
 
 ## 4. ライブデモ
 
@@ -301,7 +302,7 @@ cd deploy && ./cleanup.sh --yes       # 確認なしで削除 (端末がない�
 - `deploy/deploy.sh`: デプロイ
 - `deploy/make-cloud-init.sh`、`deploy/cloud-init.yaml`、`deploy/cloud-init-canary.yaml`: VM の初期化 (VM 1 / カナリア VM 2)
 - `deploy/test.sh`: シナリオの確認
-- `deploy/e2e.sh`、`deploy/e2e-inflight.py`: 実機での e2e の確認 (セクション A〜F。E は Python の補助スクリプトを使う)
+- `deploy/e2e.sh`、`deploy/e2e-inflight.py`: 実機での e2e の確認 (セクション A〜G。E は Python の補助スクリプトを使う)
 - `deploy/canary-check.sh`: 指定した URI に 100 回連続で送り、サーバー別の件数 (`x-backend-srv`) を表示
 - `deploy/lb-check.sh`: 件数分を同時 6 件で送り、サーバーごとの件数と平均の時間、全体の所要時間を表示 (8110〜8130 のサーバー選択)
 - `deploy/cleanup.sh`: リソース グループを削除 (`--dry-run` は一覧表示だけ、`--yes` は確認を省く)

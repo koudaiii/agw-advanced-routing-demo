@@ -180,7 +180,7 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
   送信元 IP による遮断 (`BlockDemoIp`) もあります。送信元 IP は環境で変わるため、デモでは User-Agent のルールを使います。
 - 既知の問題: 本文のない POST は、WAF (マネージド ルール DRS 2.1) に遮断されて 403 になります。本文 (JSON) を付けた POST、GET、PUT は通ります。テストとシミュレーターのパートナーのシナリオは GET で送ります。遮断しているルール ID は未特定です。
 - `deploy/e2e.sh` での確認 (2026-11-30、36 件すべて PASS):
-  - 正規表現の条件 (`propertyValueMatcher`) は、大文字と小文字を区別しません。テンプレートで省略すると、ゲートウェイが `ignoreCase: true` と `negate: false` を補います。`/APP/home`、`X-Tenant-Id: CUSTOMER-1`、`IPHONE` を含む User-Agent も一致します。値のリスト (`propertyValues`) は区別します (`Fabrikam`、`X-Feature: NEW`、`campaign=SUMMER`、`Campaign=summer` は一致しません)。シミュレーターも同じように照合します (#149)。`ignoreCase: false` や `negate: true` を指定したときの動きは、まだ確かめていません (#152)。
+  - 正規表現の条件 (`propertyValueMatcher`) は、大文字と小文字を区別しません。テンプレートで省略すると、ゲートウェイが `ignoreCase: true` と `negate: false` を補います。`/APP/home`、`X-Tenant-Id: CUSTOMER-1`、`IPHONE` を含む User-Agent も一致します。値のリスト (`propertyValues`) は区別します (`Fabrikam`、`X-Feature: NEW`、`campaign=SUMMER`、`Campaign=summer` は一致しません)。シミュレーターも同じように照合します (#149)。`ignoreCase: false` を指定すると、正規表現の条件も大文字と小文字を区別します。`negate: true` を指定すると、パターンに一致しないときに条件が成り立ち、ヘッダーやクエリの名前が無い要求も一致します。`negate` は `ignoreCase` を適用した結果を反転します (2026-12-01 に `e2e.sh` の G で確認、#152。シミュレーターも同じように照合します)。
   - ヘッダー: 同じヘッダーが複数あるときは、どれか 1 つが一致すれば一致します (順番は関係ありません)。カンマでまとめた値 (`other, fabrikam`) は一致しません。値の前後の空白は取り除かれます。
   - パス: `/app/../api/orders` は WAF に遮断されます (403)。`/api/./orders` は正規化されてから照合され、一致します。
   - クエリ文字列: 同じ名前が複数あるときは、どれかの値が一致すれば一致します。エンコードされた値 (`sum%6Der`) は、デコードしてから照合されます。リダイレクトは、送られたクエリ文字列をそのまま引き継ぎます。
