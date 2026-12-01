@@ -120,6 +120,13 @@ write_files:
       SERVER_LABEL="Feature flag off"
       SERVER_COLOR="#0369a1"
       DELAY_MS=0
+  - path: /etc/agw-demo/srv-aff-a.env
+    content: |
+      SERVER_NAME=srv-aff-a
+      PORT=8084
+      SERVER_LABEL="Affinity A"
+      SERVER_COLOR="#047857"
+      DELAY_MS=0
 runcmd:
   - systemctl daemon-reload
   - systemctl enable --now agw-srv@srv-web
@@ -131,3 +138,4 @@ runcmd:
   - systemctl enable --now agw-srv@srv-rr-a
   - systemctl enable --now agw-srv@srv-standby
   - systemctl enable --now agw-srv@srv-flag-off
+  - systemctl enable --now agw-srv@srv-aff-a

@@ -208,7 +208,7 @@ for (const lang of ["en", "ja"]) {
   test(`ports that ignore the request say so, and a header change does not change their prediction (${lang})`, { skip }, async () => {
     await open(lang);
     const note = lang === "ja" ? /ヘッダー、メソッド、パス、クエリでは振り分けません/ : /does not route by header, method, path, or query/;
-    for (const port of [8080, 8090, 8110, 8120, 8130]) {
+    for (const port of [8080, 8090, 8110, 8120, 8130, 8140]) {
       const r = await page(`t.preset("ポート ${port}|port ${port}"); await t.send(); const before = t.prediction();
         t.addHeader("X-Partner-Id", "fabrikam"); t.set("method", "POST"); await t.send(); return { before, after: t.prediction() };`);
       assert.match(r.before, note, `note on ${port}`);
@@ -253,13 +253,13 @@ for (const lang of ["en", "ja"]) {
     }
   });
 
-  test(`the diagram has 7 rules, 13 pools, 14 servers in three columns (${lang})`, { skip }, async () => {
+  test(`the diagram has 8 rules, 14 pools, 16 servers in three columns (${lang})`, { skip }, async () => {
     await open(lang);
     const boxes = await diagramBoxes();
     const of = (k) => boxes.filter((b) => b.box === k);
-    assert.equal(of("rule").length, 7);
-    assert.equal(of("pool").length, 13);
-    assert.equal(of("server").length, 14);
+    assert.equal(of("rule").length, 8);
+    assert.equal(of("pool").length, 14);
+    assert.equal(of("server").length, 16);
     assert.equal(of("redirect").length, 1);
     const right = (k) => Math.max(...of(k).map((b) => b.x + b.w)), left = (k) => Math.min(...of(k).map((b) => b.x));
     assert.ok(right("rule") < left("pool"), "rules left of pools");
@@ -287,6 +287,71 @@ for (const lang of ["en", "ja"]) {
     }
   });
 }
+
+// Port 8140: cookie-based affinity over two servers (#144).
+for (const lang of ["en", "ja"]) {
+  test(`8140 explains cookie affinity (${lang})`, { skip }, async () => {
+    await open(lang);
+    const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); return t.prediction();`);
+    assert.match(r, /pool-affinity/);
+    assert.match(r, /ApplicationGatewayAffinity/);
+    // How the browser's requests behave belongs to the real-response side, not the prediction.
+    assert.doesNotMatch(r, /2 台に分かれ|spread over both servers/);
+  });
+
+  // The gateway's first answer carries the affinity cookie (confirmed on the real gateway 2026-12-01: no Secure).
+  test(`8140 predicts the Set-Cookie response header (${lang})`, { skip }, async () => {
+    await open(lang);
+    const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); return t.prediction();`);
+    assert.match(r, /Set-Cookie: ApplicationGatewayAffinity=[^;]+; Path=\//);
+  });
+}
+
+// Under the curl box, 8140 shows how to send the issued cookie back; other ports do not.
+for (const lang of ["en", "ja"]) {
+  test(`8140 shows a curl command that sends the affinity cookie back (${lang})`, { skip }, async () => {
+    await open(lang);
+    const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); const a = { hidden: t.$("curlCookie").hidden, text: t.$("curlCookie").textContent };
+      t.preset("port 8110|ポート 8110"); await t.send(); return { ...a, hidden8110: t.$("curlCookie").hidden };`);
+    assert.equal(r.hidden, false);
+    assert.match(r.text, /curl -vi -H 'Cookie: ApplicationGatewayAffinity=<[^>]+>' 'http:\/\/<FRONTEND-IP>:8140\/app\/home'/);
+    assert.match(r.text, /Set-Cookie/);
+    assert.equal(r.hidden8110, true);
+  });
+}
+
+// With the cookie in the request, the gateway answers from the issuing server and sends no Set-Cookie (real gateway, 2026-12-01).
+test("8140 with the affinity cookie predicts the same server and no Set-Cookie", { skip }, async () => {
+  await open("en");
+  const r = await page(`t.preset("port 8140"); t.addHeader("Cookie", "ApplicationGatewayAffinity=a417de8397dc204ef39a6acf16db4e11"); await t.send(); return { p: t.prediction(), c: t.$("curl").textContent };`);
+  assert.doesNotMatch(r.p, /Set-Cookie: ApplicationGatewayAffinity=/);
+  assert.match(r.p, /no Set-Cookie/);
+  assert.match(r.p, /the server that issued/);
+  assert.match(r.c, /-H 'Cookie: ApplicationGatewayAffinity=a417de8397dc204ef39a6acf16db4e11'/);
+});
+
+// A browser never exposes Set-Cookie to page scripts, so the live view says so and points to curl -i.
+test("a live 8140 answer explains that the browser cannot show Set-Cookie", { skip }, async (t) => {
+  const g = await standIn(8140, "srv-aff-a");
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const live = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.send();
+      for (let i = 0; i < 30 && !/x-backend-srv/.test(t.$("liveOut").textContent); i++) await t.wait(100);
+      const n = t.$("liveNote");
+      // The note sits at the top of the real-response column, above the test results and the server box.
+      return { text: n ? n.textContent : "", first: !!n && n.compareDocumentPosition(t.$("testResult")) === Node.DOCUMENT_POSITION_FOLLOWING && !t.$("liveOut").textContent.includes("cannot send the cookie") };`);
+    assert.match(live.text, /Set-Cookie/);
+    assert.match(live.text, /curl -i/);
+    assert.equal(live.first, true);
+  } finally { g.close(); }
+});
+
+test("on 8140 the route lights rule-affinity, pool-affinity, srv-aff-a and srv-aff-b", { skip }, async () => {
+  await open("en");
+  await page(`t.preset("port 8140"); await t.send();`);
+  assert.deepEqual([...await hitIds()].sort(), ["pool-affinity", "rule-affinity", "srv-aff-a", "srv-aff-b"]);
+});
 
 test("on 8120 the route lights rule-rr-slow, pool-rr-slow, srv-slow and srv-fast, not pool-lc", { skip }, async () => {
   await open("en");
@@ -406,6 +471,52 @@ test("srv-slow is pool-rr-slow on 8120 and pool-lc on 8130", { skip }, async (t)
   } finally { g8120.close(); g8130.close(); }
 });
 
+test("a live srv-aff-a on 8140 shows pool-affinity › srv-aff-a", { skip }, async (t) => {
+  const g = await standIn(8140, "srv-aff-a");
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const r = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.testRequests(3); return t.$("testResult").textContent;`);
+    assert.match(r, /pool-affinity › srv-aff-a: 3/);
+  } finally { g.close(); }
+});
+
+// When the real response draws the pool box (the backend's JSON names the server), the note sits inside that box.
+test("a live 8140 answer with a backend body puts the cookie note inside the pool-affinity box", { skip }, async (t) => {
+  const srv = http.createServer((req, res) => {
+    res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-headers", "*");
+    res.setHeader("access-control-expose-headers", "x-backend-srv");
+    if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
+    res.setHeader("x-backend-srv", "srv-aff-a");
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ server: "srv-aff-a", method: "GET", path: "/app/home", query: {}, instance: "vm1:8084", headers: { "x-forwarded-for": "192.0.2.41:50000" } }));
+  });
+  const g = await new Promise((r) => { srv.once("error", () => r(null)); srv.listen(8140, "127.0.0.1", () => r(srv)); });
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const r = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.send();
+      for (let i = 0; i < 30 && !/srv-aff-a/.test(t.$("liveOut").textContent); i++) await t.wait(100);
+      const box = [...t.$("liveOut").querySelectorAll(".card")].find((c) => /Backend pool: pool-affinity/.test(c.textContent));
+      return { box: box ? box.textContent : "", top: t.$("liveNote").textContent };`);
+    assert.match(r.box, /cannot send the cookie/);
+    assert.equal(r.top, "");
+  } finally { g.close(); }
+});
+
+// After test requests on 8140, the real-response side says why they spread over both servers.
+test("8140 test requests explain on the real-response side that the browser sends no cookie", { skip }, async (t) => {
+  const g = await standIn(8140, "srv-aff-a");
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const live = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.testRequests(3); const n = t.$("liveNote"); return n ? n.textContent : "";`);
+    assert.match(live, /spread over both servers/);
+    assert.match(live, /ApplicationGatewayAffinity/);
+  } finally { g.close(); }
+});
+
 test("an old gateway that only sends x-backend-pool shows that x-backend-srv is missing", { skip }, async (t) => {
   const g8080 = await standIn(8080, "pool-web", "x-backend-pool");
   if (!g8080) { t.skip("port 8080 is in use"); return; }
@@ -492,6 +603,10 @@ for (const [lang, flag, canary] of [["en", "listener-flag :8100", "listener-cana
     const prediction = await page(`t.preset("^(Canary|カナリア)"); ${setUserAgent("agw-block-demo")} await t.send(); return t.prediction();`);
     assert.match(prediction, /403/);
     assert.equal(await listenerLabel(), canary);
+    await open(lang);
+    const p8140 = await page(`t.preset("port 8140|ポート 8140"); ${setUserAgent("agw-block-demo")} await t.send(); return t.prediction();`);
+    assert.match(p8140, /403/);
+    assert.equal(await listenerLabel(), "listener-affinity :8140");
   });
 }
 

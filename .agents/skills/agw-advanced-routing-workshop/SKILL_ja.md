@@ -8,7 +8,7 @@
 2. デプロイ (Bicep、約 15〜20 分)
 3. 疎通確認 (`test.sh`)
 4. ライブデモ (ルール、WAF、リダイレクト)
-5. カナリア、優先度ベース、機能フラグ、サーバー選択 (ポート 8080、8090、8100、8110〜8130)
+5. カナリア、優先度ベース、機能フラグ、サーバー選択、Cookie アフィニティ (ポート 8080、8090、8100、8110〜8140)
 6. 負荷分散シミュレーション (シミュレーターのみ)
 7. 片付け
 
@@ -40,10 +40,10 @@ cd deploy
 - リソース グループ `rg-agw-advrouting-demo` を作ります
 - `main.bicep` をデプロイします:
   - VNet (`appgw` 192.168.0.0/24、`backend` 192.168.1.0/24)、バックエンドの NSG、NAT Gateway (StandardV2、backend サブネットに関連付け)
-  - バックエンド VM 1 (Ubuntu 24.04、固定 IP 192.168.1.10、Node.js プロセス 9 つ: ポート 8080–8083、8085、8086 (`srv-slow`、3 秒)、8087 (`srv-rr-a`)、8088 (`srv-standby`)、8089 (`srv-flag-off`))
-  - カナリア VM 2 (固定 IP 192.168.1.11、`srv-canary` をポート 8080、`srv-fast` を 8086、`srv-rr-b` を 8087、`srv-primary` を 8088、`srv-flag-on` を 8089)
+  - バックエンド VM 1 (Ubuntu 24.04、固定 IP 192.168.1.10、Node.js プロセス 10 個: ポート 8080–8083、8084 (`srv-aff-a`)、8085、8086 (`srv-slow`、3 秒)、8087 (`srv-rr-a`)、8088 (`srv-standby`)、8089 (`srv-flag-off`))
+  - カナリア VM 2 (固定 IP 192.168.1.11、`srv-canary` をポート 8080、`srv-aff-b` を 8084、`srv-fast` を 8086、`srv-rr-b` を 8087、`srv-primary` を 8088、`srv-flag-on` を 8089)
   - WAF ポリシー (Prevention、DRS 2.1、カスタム ルール `BlockDemoIp` と `BlockDemoUA`)
-  - Application Gateway (WAF_v2) とリスナー 7 つ。4 つは高度なルールと専用のマップを持ち、3 つ (8110〜8130) はサーバー選択用の Basic のルールです:
+  - Application Gateway (WAF_v2) とリスナー 8 つ。4 つは高度なルールと専用のマップを持ち、3 つ (8110〜8130) はサーバー選択用の Basic のルール、1 つ (8140) は Cookie アフィニティを有効にした Basic のルールです:
 
 | ポート | リスナー | ルール | マップ | 内容 |
 |---|---|---|---|---|
@@ -54,6 +54,7 @@ cd deploy
 | 8110 | `listener-rr` | `rule-rr` (Basic) | — | `pool-rr`: `srv-rr-a` / `srv-rr-b` (8087)、Round Robin |
 | 8120 | `listener-rr-slow` | `rule-rr-slow` (Basic) | — | `pool-rr-slow`: `srv-slow` (3 秒) / `srv-fast` (8086)、Round Robin |
 | 8130 | `listener-lc` | `rule-lc` (Basic) | — | `pool-lc`: 8120 と同じサーバー、`serverSelectionAlgorithm: 'LeastConnections'` |
+| 8140 | `listener-affinity` | `rule-affinity` (Basic) | — | `pool-affinity`: `srv-aff-a` / `srv-aff-b` (8084)、Round Robin。`hs-8084` は `cookieBasedAffinity: 'Enabled'` |
 
 バックエンドが正常になるまで数分かかることがあります。確認:
 
@@ -204,6 +205,18 @@ cd deploy && FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6
 - アルゴリズムは、プールの `serverSelectionAlgorithm: 'LeastConnections'` (`pool-lc`) です。公開 API 仕様にも Bicep の型定義にもないプレビューの項目で、ポータルでプールを変更し、前後のゲートウェイを比べて見つけました。
 - 新しいプロセスは、最初の起動時に cloud-init で入ります。この変更より前にデプロイした環境は、`./cleanup.sh` の後に `./deploy.sh` で作り直してください。
 - シミュレーターのプリセット: 「Round Robin (ポート 8110)」「Round Robin 遅いサーバーあり (ポート 8120)」「Least Connections (ポート 8130)」。
+
+### Cookie アフィニティ (ポート 8140)
+
+Cookie を持たない要求は、`srv-aff-a` (VM 1) と `srv-aff-b` (VM 2) に交互に届きます。最初の応答でゲートウェイがアフィニティの Cookie (`ApplicationGatewayAffinity`) を発行し、それを送り返すクライアントは毎回同じサーバーに届きます。
+
+```bash
+curl -s -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv                 # 交互に届く
+curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv   # 繰り返すと毎回同じサーバー
+```
+
+- シミュレーターのプリセット「Cookie アフィニティ (ポート 8140)」で説明を表示します。テスト要求はブラウザーから送るため Cookie を送れず、2 台に分かれて届きます。固定されることは curl で見せます。
+- `deploy/e2e.sh` で確かめられます (C3: Cookie なしで 2 台とも応答する、C4: Cookie 用ファイルを使うと 1 台に固定される、C5: 発行された Cookie)。`POOL_AFFINITY=1` を付けると、セクション F で、カナリアの重み付けとアフィニティの組み合わせも確かめます (e2e の FAQ を参照)。
 
 ## 6. 負荷分散シミュレーション (シミュレーター)
 

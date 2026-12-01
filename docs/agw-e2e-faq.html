@@ -79,6 +79,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <li><a href="#checks">What does it check?</a></li>
 <li><a href="#restore">Does D change the gateway, and does it restore it?</a></li>
 <li><a href="#inflight">What happens to in-flight requests and open connections during an update?</a></li>
+<li><a href="#affinity">What does F check about weighted selection and cookie affinity?</a></li>
 <li><a href="#cli">Why not change the weights with the Azure CLI?</a></li>
 <li><a href="#drops">Why does D1 fail, or ERR show up in the counts?</a></li>
 <li><a href="#azure">How do I run D from inside Azure?</a></li>
@@ -103,8 +104,9 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 FRONTEND=&lt;frontend IP&gt; ./e2e.sh                                # A–C (a few minutes)
 FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
 FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)
-FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses</code></pre>
-<p>Pass <code>FRONTEND</code> without a port; the script adds each listener's port (80, 8080, 8090, 8100, 8110–8130). Other settings are environment variables.</p>
+FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses
+FRONTEND=&lt;frontend IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A–C and F (10–15 minutes)</code></pre>
+<p>Pass <code>FRONTEND</code> without a port; the script adds each listener's port (80, 8080, 8090, 8100, 8110–8140). Other settings are environment variables.</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>Requests sent to count a split in C and D2</td></tr>
 <tr><td><code>CANARY_STEPS</code></td><td>(none)</td><td>Runs D only when set. Space-separated <code>web:canary</code> weights. The script always sets 90:10 again at the end</td></tr>
@@ -112,6 +114,7 @@ FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 
 <tr><td><code>API_VERSION</code></td><td>2026-03-01</td><td>API version for D's GET and PUT</td></tr>
 <tr><td><code>SETTLE</code></td><td>30</td><td>Seconds D waits after an update before it counts the split</td></tr>
 <tr><td><code>INFLIGHT</code></td><td>(none)</td><td>Runs E only when set to <code>1</code></td></tr>
+<tr><td><code>POOL_AFFINITY</code></td><td>(none)</td><td>Runs F only when set to <code>1</code></td></tr>
 <tr><td><code>SLOW_DELAY_MS</code></td><td>3000</td><td>Response time (ms) of the slow servers E adds. Keep it below the request timeout (20 s)</td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(none)</td><td>A file name to keep D's monitor log (time, port, HTTP code, response time, curl error)</td></tr>
 </tbody></table></div>
@@ -133,10 +136,11 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <section id="checks"><h2>What does it check? <a class="hlink" href="#checks" aria-label="Link to this heading">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">Part</th><th scope="col">Checks</th><th scope="col">Changes the configuration</th></tr></thead><tbody>
 <tr><td>A</td><td>Advanced rule matching (ports 80 and 8100): overlapping rules, case in header names and values, case in regex conditions, duplicate headers, spaces around values, path boundaries and normalization, query strings, the redirect's Location, POST and HEAD</td><td>No</td></tr>
-<tr><td>B</td><td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all seven listeners</td><td>No</td></tr>
-<tr><td>C</td><td>Counts: priority-based selection (8090) sends everything to <code>srv-primary</code>; the canary (8080) sends 80–97% to srv-web</td><td>No</td></tr>
+<tr><td>B</td><td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all eight listeners</td><td>No</td></tr>
+<tr><td>C</td><td>Counts: priority-based selection (8090) sends everything to <code>srv-primary</code>; the canary (8080) sends 80–97% to srv-web (C1, C2). Cookie affinity on 8140: without a cookie both <code>srv-aff-a</code> and <code>srv-aff-b</code> answer (C3), with a cookie jar every request reaches one server (C4), and the cookies the gateway sets (C5, OBSERVE)</td><td>No</td></tr>
 <tr><td>D</td><td>No request is dropped while the canary weights change step by step (D1), the split after each change matches the weights within 10 points (D2), and the weights end at 90:10 (D3)</td><td>Changes the weights for a while</td></tr>
 <tr><td>E</td><td>Changes the weights while 100 requests go over keep-alive connections: no in-flight request is cut (E1), no timeout or 4xx/5xx (E2), how many idle connections were closed (E3, OBSERVE), and the temporary servers are removed (E4). See <a href="#inflight">the in-flight question</a></td><td>Changes the weights and both canary pools for a while</td></tr>
+<tr><td>F</td><td>With cookie affinity on for the canary: after the weights change to 10:90, a client with the cookie stays on <code>srv-web</code> (F2) and clients without one go about 90% to <code>srv-canary</code> (F3); after 0:100, the client with the cookie moves to <code>srv-canary</code> (F5); weights and affinity are restored (F4). See <a href="#affinity">the F question</a></td><td>Turns affinity on for <code>hs-pool-web</code> and changes the weights for a while</td></tr>
 </tbody></table></div>
 </section>
 
@@ -166,6 +170,26 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 </ul>
 <p>In every run no in-flight request was cut, and there was no timeout or 4xx/5xx. In run 3, all 10 connections were waiting for a 15-second response at the update, and all 10 responses arrived in full after 15.1–15.2 s, the last about 18 s after the update started. So even when an in-flight request takes 15 seconds, the gateway waited for the response to finish before closing the connection; no cut of long requests was seen below the request timeout (20 s in this demo's HTTP settings). Requests longer than 20 s fail on the request timeout even without an update, so they are out of scope. The behavior was the same for the existing server (<code>srv-web</code>), the canary server (<code>srv-canary</code>), and the slow servers. The same 100 requests with no update closed no connection.</p>
 <p>So a weight change has no time during which the service is down. But connections that are idle at the update are closed, so a client that reuses such a connection and does not retry gets one error for its next request on it. Browsers and many HTTP libraries retry idempotent requests such as GET on their own, so users probably do not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by E.</p>
+</section>
+
+<section id="affinity"><h2>What does F check about weighted selection and cookie affinity? <a class="hlink" href="#affinity" aria-label="Link to this heading">#</a></h2>
+<p>Learn's advanced load balancing page says that with cookie-based affinity on, weighted pool selection issues a pool cookie (<code>ApplicationGatewayPoolAffinity</code>) that keeps an existing session on its pool, so a weight change affects new sessions only. A weight of 0 is the exception: it invalidates that pool's cookie, and its clients are reassigned by the remaining weights. F (<code>POOL_AFFINITY=1</code>) checks both on the canary:</p>
+<ol>
+<li>It reads the weights; if they are not 90:10, it stops with F0 FAIL and changes nothing.</li>
+<li>It turns <code>cookieBasedAffinity</code> on for <code>hs-pool-web</code>, the backend settings both <code>canary-split</code> pools use (<code>az rest</code>, If-Match, as in D and E).</li>
+<li>Client X keeps a cookie jar and sends requests to port 8080 until one reaches <code>srv-web</code> (up to 20 tries, a new jar after each miss). F1 (OBSERVE) lists the cookies X got.</li>
+<li>It sets the weights to 10:90. F2: X's requests, with the cookie, all still reach <code>srv-web</code>. F3: requests without a cookie reach <code>srv-canary</code> 80–97% of the time, as in C2.</li>
+<li>It sets the weights to 0:100. F5: X's requests, with the cookie, all reach <code>srv-canary</code>.</li>
+<li>It sets 90:10 and turns affinity off again; the exit handler does the same after a failure. F4 checks both.</li>
+</ol>
+<p>While F runs, port 80's default pool (<code>pool-web</code>, which also uses <code>hs-pool-web</code>) has affinity on too. Port 8140 is a separate, permanent environment with affinity on (checked by C3–C5 without changing anything).</p>
+<p>Results on 2026-12-01 (over phone tethering): X received two cookies, <code>ApplicationGatewayPoolAffinity</code> (the pool) and <code>ApplicationGatewayAffinity</code> (the server). At 10:90, X stayed on <code>srv-web</code> for 100 of 100 requests while requests without a cookie went 90 to <code>srv-canary</code> and 10 to <code>srv-web</code>; at 0:100, X went to <code>srv-canary</code> for 100 of 100. The first version of F checked F2 at 0:100, expected X to stay on <code>srv-web</code>, and failed (100 of 100 went to <code>srv-canary</code>), which is the weight-0 rule above; F was then changed to the steps listed here.</p>
+<p>On port 8140, sending the cookie by hand (<code>curl -H 'Cookie: ApplicationGatewayAffinity=…'</code>) showed how the gateway treats its value:</p>
+<div class="table-wrap"><table><thead><tr><th>Cookie in the request</th><th>Server</th><th><code>Set-Cookie</code> in the response</th></tr></thead><tbody>
+<tr><td>None</td><td>Either one</td><td>Yes (<code>ApplicationGatewayAffinity=&lt;32 hex digits&gt;; Path=/</code>)</td></tr>
+<tr><td>A value the gateway did not issue</td><td>Either one</td><td>Yes, a new value</td></tr>
+<tr><td>The value the gateway issued</td><td>The same server every time, also through another gateway instance</td><td>No</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="cli"><h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h2>
@@ -199,5 +223,5 @@ FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></p
 <p>The behavior confirmed on the real gateway is in the README's Notes, with the date (<a href="https://github.com/koudaiii/agw-advanced-routing-demo/blob/main/README.md#notes">README.md</a>): for example, that regex conditions ignore case and that changing the canary weights dropped no request. The expected results are in the lines of <code>e2e.sh</code>, so if the gateway's behavior changes, those lines fail.</p>
 </section>
 
-<p class="meta">Based on checks on a real gateway as of November 30, 2026. Preview features can change.</p>
+<p class="meta">Based on checks on a real gateway as of November 30 and December 1, 2026. Preview features can change.</p>
 </main></body></html>

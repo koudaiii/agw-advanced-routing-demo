@@ -46,7 +46,7 @@
 | `backend/pools.conf` | VM 1 のサーバー名・ポート・表示名・色・遅延。9 台 (`srv-web`、`srv-partner`、`srv-tenant`、`srv-api-v2`、`srv-mobile` がポート 8080–8083、8085。サーバー選択用に、3 秒遅れる `srv-slow` 8086 と `srv-rr-a` 8087。優先度用の `srv-standby` 8088 と機能フラグ用の `srv-flag-off` 8089) |
 | `backend/pools-canary.conf` | VM 2 のサーバー (`srv-canary` 8080。サーバー選択用に `srv-fast` 8086 と `srv-rr-b` 8087。優先度用の `srv-primary` 8088 と機能フラグ用の `srv-flag-on` 8089) |
 | `deploy/deploy.sh` | リソース グループを作り、`deploy/main.bicep` をデプロイします。SSH 鍵がなければ生成します |
-| `deploy/main.bicep` | VNet、バックエンド VM 1 (9 プロセス: ポート 8080–8083、8085–8089)、VM 2 (5 プロセス: `srv-canary` 8080、`srv-fast` 8086、`srv-rr-b` 8087、`srv-primary` 8088、`srv-flag-on` 8089)、NAT Gateway、WAF ポリシー、Application Gateway、7 つのリスナー。4 つは高度なルールと専用のマップを持ちます: `rule1` / `advancedRoutingMap1` (ポート 80)、`rule-canary` / `canaryMap` (ポート 8080)、`rule-priority` / `priorityMap` (ポート 8090)、`rule-flag` / `flagMap` (ポート 8100)。3 つはサーバー選択用の Basic のルールです: `rule-rr` (ポート 8110)、`rule-rr-slow` (ポート 8120)、`rule-lc` (ポート 8130) |
+| `deploy/main.bicep` | VNet、バックエンド VM 1 (10 プロセス: ポート 8080–8089)、VM 2 (6 プロセス: `srv-canary` 8080、`srv-aff-b` 8084、`srv-fast` 8086、`srv-rr-b` 8087、`srv-primary` 8088、`srv-flag-on` 8089)、NAT Gateway、WAF ポリシー、Application Gateway、8 つのリスナー。4 つは高度なルールと専用のマップを持ちます: `rule1` / `advancedRoutingMap1` (ポート 80)、`rule-canary` / `canaryMap` (ポート 8080)、`rule-priority` / `priorityMap` (ポート 8090)、`rule-flag` / `flagMap` (ポート 8100)。3 つはサーバー選択用の Basic のルールです: `rule-rr` (ポート 8110)、`rule-rr-slow` (ポート 8120)、`rule-lc` (ポート 8130)。1 つは Cookie アフィニティを有効にした Basic のルールです: `rule-affinity` (ポート 8140) |
 | `deploy/make-cloud-init.sh` / `cloud-init.yaml` | バックエンド VM 1 の初期化データ (`backend/server.js` を埋め込み)。NodeSource から Node.js 26 (現行の LTS) を入れる |
 | `deploy/nodesource-repo.gpg.key` | NodeSource の apt リポジトリの署名鍵。両方の初期化データに埋め込む。指紋 `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4` |
 | `deploy/cloud-init-canary.yaml` | カナリア VM 2 の初期化データ (`backend/pools-canary.conf` から生成) |
@@ -81,6 +81,7 @@ FRONTEND=<フロントエンド IP>:8080 ./canary-check.sh /app/home 100   # ポ
 | 8110 | `rule-rr` / `pool-rr` | サーバー選択: 速い 2 台の Round Robin |
 | 8120 | `rule-rr-slow` / `pool-rr-slow` | サーバー選択: 遅いサーバーが 1 台ある Round Robin |
 | 8130 | `rule-lc` / `pool-lc` | サーバー選択: 8120 と同じ遅いサーバーと速いサーバーの Least Connections |
+| 8140 | `rule-affinity` / `pool-affinity` | Cookie アフィニティ: アフィニティの Cookie を送り返すクライアントは、2 台のうち同じサーバーに届く |
 
 ### カナリア (ポート 8080)
 
@@ -143,14 +144,29 @@ FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6   # srv-slow は 10 件以下�
 
 プールの名前は、ポータルに表示されるゲートウェイのバックエンド プールの名前です (`pool-web`)。サーバー (Node.js のプロセス) には別の名前を付け、`srv-` で始めます (`srv-web`)。`x-backend-srv` ヘッダーにはサーバー名が出ます。`pool-primary` / `pool-standby` (8088 番) と `pool-flag-on` / `pool-flag-off` (8089 番) には、それぞれ専用のサーバー (`srv-primary`、`srv-standby`、`srv-flag-on`、`srv-flag-off`) があります。どれかを止めても、ほかのポートには影響しません。
 
+### Cookie アフィニティ (ポート 8140)
+
+ポート 8140 では、Cookie によるアフィニティを見せます。Basic のルール `rule-affinity` は、バックエンドのポート 8084 で動く 2 台 (VM 1 の `srv-aff-a` と VM 2 の `srv-aff-b`) が入った `pool-affinity` に送ります。バックエンド設定 `hs-8084` は `cookieBasedAffinity: 'Enabled'` で、ほかのバックエンド設定はすべてアフィニティを無効にしています。
+
+- Cookie を持たない要求は、Round Robin で 2 台に分かれて届きます。
+- 最初の応答で、ゲートウェイがアフィニティの Cookie (`ApplicationGatewayAffinity`) を発行します。それを送り返すクライアントは、毎回同じサーバーに届きます。
+
+```bash
+curl -s -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv                    # srv-aff-a か srv-aff-b (交互)
+curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv      # 繰り返すと毎回同じサーバー
+```
+
+シミュレーターのプリセット「Cookie アフィニティ (ポート 8140)」でも説明を表示します。ただし、テスト要求はブラウザーから送るため Cookie を送れず、2 台に分かれて届きます。固定されることは、curl か `deploy/e2e.sh` (C3〜C5) で確かめてください。
+
 ## テスト
 
 ```bash
-node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs
+node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs tests/pools-conf.test.mjs
 ```
 
 - `backend/server.test.js`: バックエンドの遅延、正常性の確認、CORS の事前確認。
-- `tests/simulator.test.mjs`: headless Chrome でシミュレーターを動かします。「要求を送信」や「テスト要求を送る」を押したときに、予測が入力欄 (ヘッダー、メソッド、パス、クエリ、クライアント IP) に従うこと、テスト要求が入力欄の要求を送ること (ローカルの代役ゲートウェイで確認)、ポート 8080、8090、8110〜8130 では要求で振り分けないと表示すること、ルールの編集で 100 件の上限をマップごとに数え、`(?i)` などの RE2 のフラグを受け付けること (先読みは受け付けない)、経路図のリスナーが要求のポートに従うこと (WAF に遮断された場合も)、保存した設定がそのまま読み込まれることを確かめます。Chrome が見つからないときはスキップします。場所は `CHROME_PATH` で指定できます。
+- `tests/simulator.test.mjs`: headless Chrome でシミュレーターを動かします。「要求を送信」や「テスト要求を送る」を押したときに、予測が入力欄 (ヘッダー、メソッド、パス、クエリ、クライアント IP) に従うこと、テスト要求が入力欄の要求を送ること (ローカルの代役ゲートウェイで確認)、ポート 8080、8090、8110〜8140 では要求で振り分けないと表示すること、ポート 8140 で Cookie アフィニティを説明すること、ルールの編集で 100 件の上限をマップごとに数え、`(?i)` などの RE2 のフラグを受け付けること (先読みは受け付けない)、経路図のリスナーが要求のポートに従うこと (WAF に遮断された場合も)、保存した設定がそのまま読み込まれることを確かめます。Chrome が見つからないときはスキップします。場所は `CHROME_PATH` で指定できます。
+- `tests/pools-conf.test.mjs`: バックエンドのサーバーの一覧 (`backend/pools.conf`、`backend/pools-canary.conf`) が 1 行 5 項目でポートが重複しないこと、`srv-aff-a` と `srv-aff-b` が 8084 番であること、`deploy/main.bicep` で Cookie アフィニティが有効なのは `hs-8084` だけであることを確かめます。
 - `tests/docs.test.mjs`: ドキュメントの各ページで、h1〜h4 の見出しが自分へのリンクを持つこと、id が重複しないこと、英語版と日本語版が同じアンカーを使うことを確かめます。
 - GitHub Actions (`.github/workflows/test.yml`) が、pull request ごとと `main` への push ごとに同じコマンドを実行します。
 
@@ -168,10 +184,14 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs
   - ヘッダー: 同じヘッダーが複数あるときは、どれか 1 つが一致すれば一致します (順番は関係ありません)。カンマでまとめた値 (`other, fabrikam`) は一致しません。値の前後の空白は取り除かれます。
   - パス: `/app/../api/orders` は WAF に遮断されます (403)。`/api/./orders` は正規化されてから照合され、一致します。
   - クエリ文字列: 同じ名前が複数あるときは、どれかの値が一致すれば一致します。エンコードされた値 (`sum%6Der`) は、デコードしてから照合されます。リダイレクトは、送られたクエリ文字列をそのまま引き継ぎます。
-  - WAF の User-Agent のルールは、7 つのリスナーすべてで 403 を返します。
+  - WAF の User-Agent のルールは、7 つのリスナーすべてで 403 を返します (後から足した 8140 番も `e2e.sh` で確かめます)。
   - カナリアの割合の変更 (70:30 → 50:50 → 0:100 → 90:10、`CANARY_STEPS`) では、要求は 1 件も落ちませんでした。VM 1 から監視し、8080 番と 80 番にそれぞれ 2,240 件を送って失敗は 0 件でした。更新は 1 回 24〜56 秒で、比率は更新が終わる前に切り替わりました。セクション D は、Azure 内か、信頼できるネットワークから実行してください。ある家庭のネットワークからは、構成を何も変えなくても、どのポートでも接続の約 1 割がタイムアウトしました。同じ Mac をスマートフォンのテザリングにつないだ場合と、Azure 内の VM 1 から送った場合は、どちらもポートごとに 400 件中 0 件でした。接続はその家庭のネットワークの経路 (ルーターか ISP) で落ちていて、ゲートウェイが原因ではありません。テザリングにつないだ同じ Mac からは、D を含めて 44 件すべてが PASS しました。
   - 重みの変更では、処理中の要求は切られません。返している途中の応答は最後まで返り、`Connection: close` が付きます。待機中の keep-alive の接続は予告なく閉じられるので、送り直さないクライアントでは、次の要求が 1 件エラーになります (セクション E、`INFLIGHT=1`、2026-11-30 に 3 回確認)。15 秒かかる応答 (`SLOW_DELAY_MS=15000`) も、最後まで返りました。詳しくは [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html#inflight) を参照してください。
   - Azure CLI 2.93.0 では、このゲートウェイの構成を変更できません。同じ値を書き戻すだけの `advanced-routing-map rule update` (優先度を同じ値で更新) で、複数プールの設定 (カナリアの重み、優先度のプール、Least Connections) がすべて消えました。`deploy.sh` を再実行するまで、8080 番の要求はすべて `srv-canary` に送られました (#148)。`e2e.sh` は、代わりに `az rest` で API 2026-03-01 を使います。
+- Cookie アフィニティの確認 (2026-12-01、テザリング経由。`e2e.sh` A〜C: 39 件 PASS、`POOL_AFFINITY=1` 付き: 44 件 PASS):
+  - ポート 8140: Cookie なしの 100 件は `srv-aff-a` に 51 件、`srv-aff-b` に 49 件届き、Cookie 用ファイルを使った 100 件はすべて 1 台に届きました。ゲートウェイが発行する Cookie は `ApplicationGatewayAffinity=<32 桁の 16 進数>; Path=/` だけです (HTTP では `Secure` なし)。発行された値を送り返すと、別のゲートウェイ インスタンスを通っても同じサーバーに届き、`Set-Cookie` は付きません。ゲートウェイが発行していない値は Cookie なしと同じに扱われ、新しい Cookie が発行されます。Cookie は、そのままバックエンドにも渡されます。
+  - 重み付けのプール選択 (セクション F): `hs-pool-web` でアフィニティを有効にすると、クライアントは `ApplicationGatewayPoolAffinity` も受け取ります。10:90 に変えた後も、そのクライアントは `srv-web` のまま (100 件中 100 件) で、Cookie なしの要求は 90% が `srv-canary` に届きました。0:100 に変えると、`srv-canary` に移りました (100 件中 100 件)。Learn の高度な負荷分散のページのとおり、重み 0 でプール用の Cookie は無効になります。最初の版の F は 0:100 で固定されたままだと期待して FAIL になり、その後に手順を改めました。
+  - ブラウザーのページからは、この Cookie を送ることも読むこともできません (スクリプトから `Cookie` は設定できず、`Set-Cookie` は渡されず、ローカル ファイルからの要求はクロスサイトになる)。そのため、シミュレーターから 8140 番に送った要求は、常に 2 台に分かれます。シミュレーターは、確かめるための curl のコマンドを表示します。
 - ARM API の確認 (2026-11-20): テンプレートは API バージョン 2026-03-01、2026-05-01、2026-07-01 のどれでも検証に成功します。高度なルールは、単一プール (`backendAddressPool`) と複数プール (`backendAddressPoolsAndSettings` + `poolSelectionAlgorithm`) のどちらも指定できます。`loadDistributionPolicy` だけを指定すると、ARM は `ApplicationGatewayAdvancedRoutingRuleMustReference` で拒否します。Bicep 0.49.2 は `loadDistributionPolicy` を BCP037 で指摘します。
 - Microsoft Learn には「パブリック プレビュー中は Header 条件のみサポート」とも書かれています。Path、QueryString、ClientIP、Method の条件の作成に失敗した場合は、そのルールを Header 条件だけにしてください。
 - 後片付け: `deploy/cleanup.sh` でリソース グループを削除します (先にグループ名の入力を求めます)。`deploy/cleanup.sh --dry-run` は一覧表示だけ行い、`--yes` は確認を省きます。

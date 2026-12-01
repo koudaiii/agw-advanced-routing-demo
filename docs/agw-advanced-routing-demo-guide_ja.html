@@ -93,9 +93,9 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="arch"><h2>1. 全体構成 <a class="hlink" href="#arch" aria-label="この見出しへのリンク">#</a></h2>
 
 <figure class="diagram">
-<svg viewBox="0 0 960 662" role="img" aria-labelledby="dg-t dg-d">
+<svg viewBox="0 0 960 740" role="img" aria-labelledby="dg-t dg-d">
 <title id="dg-t">デモ環境の全体構成</title>
-<desc id="dg-d">シミュレーター、デモ端末、Public IP と 7 つの Basic リスナー (listener-http :80、listener-canary :8080、listener-priority :8090、listener-flag :8100、listener-rr :8110、listener-rr-slow :8120、listener-lc :8130)、WAF のあとに 3 列が続く。ルール: rule1 (advancedRoutingMap1)、rule-canary (canaryMap)、rule-priority (priorityMap)、rule-flag (flagMap)、Basic のルール rule-rr、rule-rr-slow、rule-lc。プール (Portal の名前): pool-primary、pool-canary、pool-flag-on、pool-rr、pool-rr-slow、pool-lc、pool-flag-off、pool-standby、pool-web、pool-partner、pool-tenant、pool-api-v2、pool-mobile。サーバー: VM 2 (srv-primary、srv-canary、srv-flag-on、srv-rr-b、srv-fast) と VM 1 (srv-slow、srv-rr-a、srv-flag-off、srv-standby、srv-web、srv-partner、srv-tenant、srv-api-v2、srv-mobile)。pool-rr には srv-rr-a と srv-rr-b、pool-rr-slow と pool-lc には srv-slow と srv-fast が入る。rule1 からリダイレクトへは点線で結ぶ。</desc>
+<desc id="dg-d">シミュレーター、デモ端末、Public IP と 8 つの Basic リスナー (listener-http :80、listener-canary :8080、listener-priority :8090、listener-flag :8100、listener-rr :8110、listener-rr-slow :8120、listener-lc :8130, listener-affinity :8140)、WAF のあとに 3 列が続く。ルール: rule1 (advancedRoutingMap1)、rule-canary (canaryMap)、rule-priority (priorityMap)、rule-flag (flagMap)、Basic のルール rule-rr、rule-rr-slow、rule-lc。プール (Portal の名前): pool-primary、pool-canary、pool-flag-on、pool-rr、pool-rr-slow、pool-lc、pool-flag-off、pool-standby、pool-web、pool-partner、pool-tenant、pool-api-v2、pool-mobile。サーバー: VM 2 (srv-primary、srv-canary、srv-flag-on、srv-rr-b、srv-fast) と VM 1 (srv-slow、srv-rr-a、srv-flag-off、srv-standby、srv-web、srv-partner、srv-tenant、srv-api-v2、srv-mobile)。pool-rr には srv-rr-a と srv-rr-b、pool-rr-slow と pool-lc には srv-slow と srv-fast が入る。rule1 からリダイレクトへは点線で結ぶ。</desc>
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ink"/></marker></defs>
 <rect x="10" y="10" width="186" height="90" rx="8" class="box"/>
 <text x="103" y="32" class="h">シミュレーター</text>
@@ -109,7 +109,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <text x="103" y="185">curl / ブラウザー</text>
 <text x="103" y="204">(送信元 IP)</text>
 <path d="M103 212 C103 212,103 238,103 238" class="ln" marker-end="url(#ar)"/>
-<rect x="10" y="240" width="186" height="180" rx="8" class="box"/>
+<rect x="10" y="240" width="186" height="198" rx="8" class="box"/>
 <text x="103" y="262" class="h">Public IP</text>
 <text x="103" y="281">Application Gateway</text>
 <text x="103" y="302">listener-http :80</text>
@@ -119,63 +119,70 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <text x="103" y="374">listener-rr :8110</text>
 <text x="103" y="392">listener-rr-slow :8120</text>
 <text x="103" y="410">listener-lc :8130</text>
-<path d="M103 420 C103 420,103 446,103 446" class="ln" marker-end="url(#ar)"/>
-<rect x="10" y="448" width="186" height="100" rx="8" class="box"/>
-<text x="103" y="470" class="h">WAF</text>
-<text x="103" y="488">ポリシー有効</text>
-<text x="103" y="506">BlockDemoIp</text>
-<text x="103" y="524">BlockDemoUA</text>
-<text x="103" y="542">(ルーティング前)</text>
-<path d="M196 498 C216 498,216 51,236 51" class="ln" marker-end="url(#ar)"/>
+<text x="103" y="428">listener-affinity :8140</text>
+<path d="M103 438 C103 438,103 464,103 464" class="ln" marker-end="url(#ar)"/>
+<rect x="10" y="466" width="186" height="100" rx="8" class="box"/>
+<text x="103" y="488" class="h">WAF</text>
+<text x="103" y="506">ポリシー有効</text>
+<text x="103" y="524">BlockDemoIp</text>
+<text x="103" y="542">BlockDemoUA</text>
+<text x="103" y="560">(ルーティング前)</text>
+<path d="M196 516 C216 516,216 51,236 51" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="22" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="40" class="h">rule-priority :8090</text>
 <text x="326" y="58" class="m">priorityMap</text>
 <text x="326" y="74">優先度 1 / 2</text>
 <path d="M416 51 H450" class="ln" marker-end="url(#ar)"/>
-<path d="M416 51 C433 51,433 303,450 303" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 123,236 123" class="ln" marker-end="url(#ar)"/>
+<path d="M416 51 C433 51,433 339,450 339" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 123,236 123" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="94" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="112" class="h">rule-canary :8080</text>
 <text x="326" y="130" class="m">canaryMap</text>
 <text x="326" y="146">重み付け 90 : 10</text>
-<path d="M416 123 C433 123,433 339,450 339" class="ln" marker-end="url(#ar)"/>
+<path d="M416 123 C433 123,433 375,450 375" class="ln" marker-end="url(#ar)"/>
 <path d="M416 123 C433 123,433 87,450 87" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 195,236 195" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 195,236 195" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="166" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="184" class="h">rule-flag :8100</text>
 <text x="326" y="202" class="m">flagMap</text>
 <text x="326" y="218">X-Feature: new</text>
 <path d="M416 195 C433 195,433 123,450 123" class="ln" marker-end="url(#ar)"/>
-<path d="M416 195 C433 195,433 267,450 267" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 267,236 267" class="ln" marker-end="url(#ar)"/>
+<path d="M416 195 C433 195,433 303,450 303" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 267,236 267" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="238" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="256" class="h">rule-rr :8110</text>
 <text x="326" y="274">Basic</text>
 <text x="326" y="290">Round Robin</text>
 <path d="M416 267 C433 267,433 159,450 159" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 339,236 339" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 339,236 339" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="310" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="328" class="h">rule-rr-slow :8120</text>
 <text x="326" y="346">Basic</text>
 <text x="326" y="362">Round Robin</text>
 <path d="M416 339 C433 339,433 195,450 195" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 411,236 411" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 411,236 411" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="382" width="180" height="58" rx="8" class="box"/>
 <text x="326" y="400" class="h">rule-lc :8130</text>
 <text x="326" y="418">Basic</text>
 <text x="326" y="434">Least Connections</text>
 <path d="M416 411 C433 411,433 231,450 231" class="ln" marker-end="url(#ar)"/>
-<path d="M196 498 C216 498,216 483,236 483" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 483,236 483" class="ln" marker-end="url(#ar)"/>
 <rect x="236" y="454" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="472" class="h">rule1 :80</text>
-<text x="326" y="490" class="m">advancedRoutingMap1</text>
-<text x="326" y="506">既定: pool-web</text>
-<path d="M416 483 C433 483,433 339,450 339" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 375,450 375" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 411,450 411" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 447,450 447" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 H450" class="ln" marker-end="url(#ar)"/>
-<path d="M416 483 C433 483,433 526,450 526 H630" class="ln dash" marker-end="url(#ar)" stroke-dasharray="6 5"/>
+<text x="326" y="472" class="h">rule-affinity :8140</text>
+<text x="326" y="490">Basic</text>
+<text x="326" y="506">Cookie アフィニティ</text>
+<path d="M416 483 C433 483,433 267,450 267" class="ln" marker-end="url(#ar)"/>
+<path d="M196 516 C216 516,216 555,236 555" class="ln" marker-end="url(#ar)"/>
+<rect x="236" y="526" width="180" height="58" rx="8" class="box"/>
+<text x="326" y="544" class="h">rule1 :80</text>
+<text x="326" y="562" class="m">advancedRoutingMap1</text>
+<text x="326" y="578">既定: pool-web</text>
+<path d="M416 555 C433 555,433 375,450 375" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 411,450 411" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 447,450 447" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 483,450 483" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 519,450 519" class="ln" marker-end="url(#ar)"/>
+<path d="M416 555 C433 555,433 586,450 586 H630" class="ln dash" marker-end="url(#ar)" stroke-dasharray="6 5"/>
 <rect x="450" y="39" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="55" class="m">pool-primary</text>
 <path d="M596 51 H630" class="ln" marker-end="url(#ar)"/>
@@ -187,41 +194,45 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <path d="M596 123 C613 123,613 111,630 111" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="147" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="163" class="m">pool-rr</text>
-<path d="M596 159 C613 159,613 273,630 273" class="ln" marker-end="url(#ar)"/>
+<path d="M596 159 C613 159,613 303,630 303" class="ln" marker-end="url(#ar)"/>
 <path d="M596 159 C613 159,613 141,630 141" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="183" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="199" class="m">pool-rr-slow</text>
-<path d="M596 195 C613 195,613 243,630 243" class="ln" marker-end="url(#ar)"/>
+<path d="M596 195 C613 195,613 273,630 273" class="ln" marker-end="url(#ar)"/>
 <path d="M596 195 C613 195,613 171,630 171" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="219" width="146" height="24" rx="8" class="box"/>
 <text x="523" y="235" class="m">pool-lc</text>
-<path d="M596 231 C613 231,613 243,630 243" class="ln" marker-end="url(#ar)"/>
+<path d="M596 231 C613 231,613 273,630 273" class="ln" marker-end="url(#ar)"/>
 <path d="M596 231 C613 231,613 171,630 171" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="255" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="271" class="m">pool-flag-off</text>
-<path d="M596 267 C613 267,613 303,630 303" class="ln" marker-end="url(#ar)"/>
+<text x="523" y="271" class="m">pool-affinity</text>
+<path d="M596 267 C613 267,613 201,630 201" class="ln" marker-end="url(#ar)"/>
+<path d="M596 267 C613 267,613 543,630 543" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="291" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="307" class="m">pool-standby</text>
+<text x="523" y="307" class="m">pool-flag-off</text>
 <path d="M596 303 C613 303,613 333,630 333" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="327" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="343" class="m">pool-web (既定)</text>
+<text x="523" y="343" class="m">pool-standby</text>
 <path d="M596 339 C613 339,613 363,630 363" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="363" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="379" class="m">pool-partner</text>
+<text x="523" y="379" class="m">pool-web (既定)</text>
 <path d="M596 375 C613 375,613 393,630 393" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="399" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="415" class="m">pool-tenant</text>
+<text x="523" y="415" class="m">pool-partner</text>
 <path d="M596 411 C613 411,613 423,630 423" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="435" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="451" class="m">pool-api-v2</text>
+<text x="523" y="451" class="m">pool-tenant</text>
 <path d="M596 447 C613 447,613 453,630 453" class="ln" marker-end="url(#ar)"/>
 <rect x="450" y="471" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="487" class="m">pool-mobile</text>
+<text x="523" y="487" class="m">pool-api-v2</text>
 <path d="M596 483 H630" class="ln" marker-end="url(#ar)"/>
-<rect x="622" y="10" width="328" height="180" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
+<rect x="450" y="507" width="146" height="24" rx="8" class="box"/>
+<text x="523" y="523" class="m">pool-mobile</text>
+<path d="M596 519 C613 519,613 513,630 513" class="ln" marker-end="url(#ar)"/>
+<rect x="622" y="10" width="328" height="210" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
 <text x="632" y="29" class="h l">VM 2 (192.168.1.11)</text>
-<rect x="622" y="202" width="328" height="300" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
-<text x="632" y="221" class="h l">VM 1 (192.168.1.10)</text>
+<rect x="622" y="232" width="328" height="330" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
+<text x="632" y="251" class="h l">VM 1 (192.168.1.10)</text>
 <rect x="630" y="39" width="312" height="24" rx="8" class="box"/>
 <text x="638" y="55" class="m l b">srv-primary</text>
 <text x="934" y="55" class="r">:8088 プライマリ</text>
@@ -237,46 +248,53 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <rect x="630" y="159" width="312" height="24" rx="8" class="box"/>
 <text x="638" y="175" class="m l b">srv-fast</text>
 <text x="934" y="175" class="r">:8086 速いサーバー</text>
-<rect x="630" y="231" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="247" class="m l b">srv-slow</text>
-<text x="934" y="247" class="r">:8086 遅いサーバー (3 秒)</text>
+<rect x="630" y="189" width="312" height="24" rx="8" class="box"/>
+<text x="638" y="205" class="m l b">srv-aff-b</text>
+<text x="934" y="205" class="r">:8084 Affinity B</text>
 <rect x="630" y="261" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="277" class="m l b">srv-rr-a</text>
-<text x="934" y="277" class="r">:8087 Round Robin A</text>
+<text x="638" y="277" class="m l b">srv-slow</text>
+<text x="934" y="277" class="r">:8086 遅いサーバー (3 秒)</text>
 <rect x="630" y="291" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="307" class="m l b">srv-flag-off</text>
-<text x="934" y="307" class="r">:8089 機能フラグ オフ</text>
+<text x="638" y="307" class="m l b">srv-rr-a</text>
+<text x="934" y="307" class="r">:8087 Round Robin A</text>
 <rect x="630" y="321" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="337" class="m l b">srv-standby</text>
-<text x="934" y="337" class="r">:8088 スタンバイ</text>
+<text x="638" y="337" class="m l b">srv-flag-off</text>
+<text x="934" y="337" class="r">:8089 機能フラグ オフ</text>
 <rect x="630" y="351" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="367" class="m l b">srv-web</text>
-<text x="934" y="367" class="r">:8080 Web (既定)</text>
+<text x="638" y="367" class="m l b">srv-standby</text>
+<text x="934" y="367" class="r">:8088 スタンバイ</text>
 <rect x="630" y="381" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="397" class="m l b">srv-partner</text>
-<text x="934" y="397" class="r">:8081 パートナー専用</text>
+<text x="638" y="397" class="m l b">srv-web</text>
+<text x="934" y="397" class="r">:8080 Web (既定)</text>
 <rect x="630" y="411" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="427" class="m l b">srv-tenant</text>
-<text x="934" y="427" class="r">:8082 テナント専用</text>
+<text x="638" y="427" class="m l b">srv-partner</text>
+<text x="934" y="427" class="r">:8081 パートナー専用</text>
 <rect x="630" y="441" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="457" class="m l b">srv-api-v2</text>
-<text x="934" y="457" class="r">:8083 Orders API v2</text>
+<text x="638" y="457" class="m l b">srv-tenant</text>
+<text x="934" y="457" class="r">:8082 テナント専用</text>
 <rect x="630" y="471" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="487" class="m l b">srv-mobile</text>
-<text x="934" y="487" class="r">:8085 モバイル</text>
-<rect x="630" y="514" width="312" height="24" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
-<text x="638" y="530" class="l">リダイレクト (302 応答)</text>
-<text x="10" y="576" class="l">実線: 通信。点線: リダイレクトと、設定・操作の対応関係。</text>
-<text x="10" y="594" class="l">プールはゲートウェイのバックエンド プール (Portal の名前)。サーバー (srv-) は Node.js のプロセス 1 つで、x-backend-srv に名前が出る。</text>
-<text x="10" y="612" class="l">8080 番は pool-web 90%、pool-canary 10%。8090 番は srv-primary (VM 2 の 8088 番) を止めると pool-standby (srv-standby、VM 1) が応答する。</text>
-<text x="10" y="630" class="l">8100 番 (機能フラグ): X-Feature: new → pool-flag-on (srv-flag-on、VM 2)、それ以外 → pool-flag-off (srv-flag-off、VM 1)。</text>
-<text x="10" y="648" class="l">8110〜8130 番 (サーバー選択): 1 つのプールに 2 台 (VM ごとに 1 台)。pool-rr-slow と pool-lc は srv-slow (3 秒待つ) と srv-fast を共有する。</text>
+<text x="638" y="487" class="m l b">srv-api-v2</text>
+<text x="934" y="487" class="r">:8083 Orders API v2</text>
+<rect x="630" y="501" width="312" height="24" rx="8" class="box"/>
+<text x="638" y="517" class="m l b">srv-mobile</text>
+<text x="934" y="517" class="r">:8085 モバイル</text>
+<rect x="630" y="531" width="312" height="24" rx="8" class="box"/>
+<text x="638" y="547" class="m l b">srv-aff-a</text>
+<text x="934" y="547" class="r">:8084 Affinity A</text>
+<rect x="630" y="574" width="312" height="24" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
+<text x="638" y="590" class="l">リダイレクト (302 応答)</text>
+<text x="10" y="636" class="l">実線: 通信。点線: リダイレクトと、設定・操作の対応関係。</text>
+<text x="10" y="654" class="l">プールはゲートウェイのバックエンド プール (Portal の名前)。サーバー (srv-) は Node.js のプロセス 1 つで、x-backend-srv に名前が出る。</text>
+<text x="10" y="672" class="l">8080 番は pool-web 90%、pool-canary 10%。8090 番は srv-primary (VM 2 の 8088 番) を止めると pool-standby (srv-standby、VM 1) が応答する。</text>
+<text x="10" y="690" class="l">8100 番 (機能フラグ): X-Feature: new → pool-flag-on (srv-flag-on、VM 2)、それ以外 → pool-flag-off (srv-flag-off、VM 1)。</text>
+<text x="10" y="708" class="l">8110〜8130 番 (サーバー選択): 1 つのプールに 2 台 (VM ごとに 1 台)。pool-rr-slow と pool-lc は srv-slow (3 秒待つ) と srv-fast を共有する。</text>
+<text x="10" y="726" class="l">8140 番 (Cookie アフィニティ): pool-affinity (srv-aff-a、srv-aff-b)。Cookie を送り返すクライアントは同じサーバーに届く。</text>
 </svg>
 <figcaption>図 1. 構成。WAF の先は、シミュレーターの経路図と同じく「ルール → プール → サーバー」の 3 列です。サーバーは VM ごとの枠に入れています。実線は実際の通信、点線はリダイレクトと、設定・操作の対応関係。</figcaption>
 </figure>
 <table><thead><tr><th scope="col">要素</th><th scope="col">役割</th><th scope="col">実体</th></tr></thead><tbody>
 <tr><td>シミュレーター</td><td>ルールの評価順・AND/OR・WAF の位置を図で説明する。同じ要求を実機に送る curl を生成するか、直接送る。テスト要求では件数分をまとめて送り、届き先を数える</td><td>単体 HTML (ブラウザー内で判定)</td></tr>
-<tr><td>Application Gateway</td><td>ポート 80: リスナー → WAF → Advanced routing map (<code>advancedRoutingMap1</code>) → バックエンド プール / リダイレクト。ポート 8080: <code>rule-canary</code> → <code>canaryMap</code> (重み付け、pool-web 90% / pool-canary 10%)。ポート 8090: <code>rule-priority</code> → <code>priorityMap</code> (優先度ベース)。ポート 8100: <code>rule-flag</code> → <code>flagMap</code> (機能フラグ)。ポート 8110 / 8120 / 8130: Basic のルールで、それぞれ 2 台入りのプール 1 つに送る (サーバー選択)</td><td>WAF_v2、容量 1</td></tr>
+<tr><td>Application Gateway</td><td>ポート 80: リスナー → WAF → Advanced routing map (<code>advancedRoutingMap1</code>) → バックエンド プール / リダイレクト。ポート 8080: <code>rule-canary</code> → <code>canaryMap</code> (重み付け、pool-web 90% / pool-canary 10%)。ポート 8090: <code>rule-priority</code> → <code>priorityMap</code> (優先度ベース)。ポート 8100: <code>rule-flag</code> → <code>flagMap</code> (機能フラグ)。ポート 8110 / 8120 / 8130: Basic のルールで、それぞれ 2 台入りのプール 1 つに送る (サーバー選択)。ポート 8140: <code>rule-affinity</code> (Basic) → Cookie アフィニティを有効にした <code>pool-affinity</code></td><td>WAF_v2、容量 1</td></tr>
 <tr><td>バックエンド</td><td>どのサーバーが応答したか・受信ヘッダーを表示する</td><td>VM 1: Node.js プロセス × 9 (ポート 8080–8083、8085、サーバー選択用の 8086 / 8087、優先度と機能フラグ用の 8088 / 8089)。VM 2: × 5 (カナリアの 8080、8086 / 8087、8088 / 8089)</td></tr>
 </tbody></table>
 <p class="note">VM 1 のプロセスは、同じ VM の別ポートです。カナリアのサーバー <code>srv-canary</code> (pool-canary) は、<code>srv-web</code> (pool-web、VM 1 の 8080 番) と同じポートで別の応答を返すため、別の IP アドレスが必要で、VM 2 で動かしています。VM 2 を別ポートにできるかは未検証です。</p>
@@ -328,6 +346,7 @@ srv-flag-off|8089|Feature flag off|#0369a1|0</code></pre>
 <tr><td><code>pool-rr</code></td><td>VM 1 の <code>srv-rr-a</code> と VM 2 の <code>srv-rr-b</code> (:8087)</td><td>:8110 の Round Robin (速い 2 台)</td></tr>
 <tr><td><code>pool-rr-slow</code></td><td>VM 1 の <code>srv-slow</code> (3 秒待つ) と VM 2 の <code>srv-fast</code> (:8086)</td><td>:8120 の遅いサーバーがある Round Robin</td></tr>
 <tr><td><code>pool-lc</code></td><td><code>pool-rr-slow</code> と同じ 2 台</td><td>:8130 の Least Connections (プールの <code>serverSelectionAlgorithm</code>)</td></tr>
+<tr><td><code>pool-affinity</code></td><td>VM 1 の <code>srv-aff-a</code> と VM 2 の <code>srv-aff-b</code> (8084 番)</td><td>:8140 の Cookie アフィニティ (<code>hs-8084</code>)</td></tr>
 </tbody></table>
 
 <h3 id="backend-4">3.4 サーバー本体 (<code>backend/server.js</code>) の要点 <a class="hlink" href="#backend-4" aria-label="この見出しへのリンク">#</a></h3>
@@ -415,6 +434,7 @@ DynamicUser=yes</code></pre>
 <tr><td>優先度ベースの振り分け (ポート 8090)</td><td>マップ <code>priorityMap</code> のルール <code>priority-split</code> (全パス): <code>pool-primary</code> (VM 2、優先度 1) → <code>pool-standby</code> (VM 1、優先度 2)、<code>PriorityAware</code>、最小正常割合 60%。既定は <code>pool-standby</code></td></tr>
 <tr><td>機能フラグ (ポート 8100)</td><td>マップ <code>flagMap</code> のルール <code>flag-on</code> (優先度 10、ヘッダー <code>X-Feature</code> = <code>new</code>) → <code>pool-flag-on</code>。既定は <code>pool-flag-off</code></td></tr>
 <tr><td>サーバー選択 (ポート 8110 / 8120 / 8130)</td><td>リスナー <code>listener-rr</code> / <code>listener-rr-slow</code> / <code>listener-lc</code>、Basic のルール <code>rule-rr</code> (500) / <code>rule-rr-slow</code> (600) / <code>rule-lc</code> (700) → プール <code>pool-rr</code> / <code>pool-rr-slow</code> / <code>pool-lc</code>、バックエンド設定 <code>hs-8087</code> / <code>hs-8086</code> (アフィニティ無効)。<code>pool-lc</code> だけが <code>serverSelectionAlgorithm: 'LeastConnections'</code></td></tr>
+<tr><td>Cookie アフィニティ (ポート 8140)</td><td>リスナー <code>listener-affinity</code>、Basic のルール <code>rule-affinity</code> (800) → プール <code>pool-affinity</code> (VM 1 の <code>srv-aff-a</code>、VM 2 の <code>srv-aff-b</code>、8084 番)、バックエンド設定 <code>hs-8084</code> は <code>cookieBasedAffinity: 'Enabled'</code> (アフィニティを有効にしている唯一の設定)</td></tr>
 </tbody></table>
 <figure class="diagram">
 <img src="https://learn.microsoft.com/azure/application-gateway/media/advanced-load-distribution/pool-selection.png" alt="一致したルールのプールを、重み付け配分と優先度ベース選択のどちらで選ぶかを示す図" style="inline-size:100%;block-size:auto;border:1px solid var(--line-soft);border-radius:16px;background:var(--card)">
@@ -482,7 +502,8 @@ Mobile                 HTTP 200  srv-mobile
 WAF block (UA)         HTTP 403
 Round Robin (:8110)    HTTP 200  srv-rr-a      ← または srv-rr-b
 RR slow (:8120)        HTTP 200  srv-fast      ← または srv-slow (3 秒)
-Least conn (:8130)     HTTP 200  srv-fast      ← または srv-slow (3 秒)</code></pre>
+Least conn (:8130)     HTTP 200  srv-fast      ← または srv-slow (3 秒)
+Affinity (:8140)       HTTP 200  srv-aff-a     ← または srv-aff-b</code></pre>
 <p class="note">上は <code>test.sh</code> の出力の例です。各行には、応答したサーバー (<code>x-backend-srv</code>) が出ます。Canary の行は、8080 番の振り分け (90:10) の 1 回分なので、srv-web と srv-canary のどちらにもなります。</p>
 <h4 id="agw-3">優先度ベース (ポート 8090) の確認 <a class="hlink" href="#agw-3" aria-label="この見出しへのリンク">#</a></h4>
 <p>8090 番は、<code>pool-primary</code> (VM 2 の <code>srv-primary</code>、8088 番) を優先し、止まると <code>pool-standby</code> (VM 1 の <code>srv-standby</code>、8088 番) に切り替わります。<code>canary-check.sh</code> は応答ヘッダーの <code>x-backend-srv</code> を数え、サーバー名で表示します。</p>
@@ -521,6 +542,11 @@ FRONTEND=&lt;フロントエンド IP&gt;:8130 ./lb-check.sh /app/home 100 6</co
 <tr><td>8130</td><td><code>srv-slow</code> が 10 件以下</td><td>8120 より明らかに短い</td></tr>
 </tbody></table>
 <p class="note">Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出ます。そのため <code>lb-check.sh</code> とシミュレーターのテスト要求は、同時に 6 件を保って送ります (1 件ずつ送る <code>canary-check.sh</code> では差が出ません)。ポートは 1 つずつ試してください。8120 と 8130 は同じ 2 台を使います。3 秒の遅延はプローブのタイムアウト (20 秒) より短いため、遅いサーバーも正常のままです。応答しなくなったサーバーは、どちらのアルゴリズムでもプローブで外れます。Cookie によるアフィニティが有効だと Least Connections は使われないため、<code>hs-8086</code> では無効にしています。</p>
+<h4 id="agw-affinity">Cookie アフィニティ (ポート 8140) <a class="hlink" href="#agw-affinity" aria-label="この見出しへのリンク">#</a></h4>
+<p>ポート 8140 では、リスナー <code>listener-affinity</code> の Basic のルール <code>rule-affinity</code> (優先度 800) が、<code>pool-affinity</code> に送ります。プールには、VM 1 の <code>srv-aff-a</code> と VM 2 の <code>srv-aff-b</code> (どちらも 8084 番) が入っています。バックエンド設定 <code>hs-8084</code> は、<code>cookieBasedAffinity: 'Enabled'</code> にしている唯一の設定です。Cookie を持たない要求は、Round Robin で 2 台に交互に届きます。最初の応答でゲートウェイがアフィニティの Cookie (<code>ApplicationGatewayAffinity</code>) を発行し、それを送り返すクライアントは毎回同じサーバーに届きます。</p>
+<pre><code>curl -s -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv                 # 交互に届く
+curl -s -c jar -b jar -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv   # 繰り返すと毎回同じサーバー</code></pre>
+<p class="note">シミュレーターのテスト要求はブラウザーから送るため Cookie を送れず、8140 番では 2 台に分かれて届きます。固定されることは、curl か <code>deploy/e2e.sh</code> (C3〜C5) で見せてください。</p>
 <h3 id="agw-6">4.3 ポータルでヘッダーベースのルールを手動で作る (チュートリアルの手順) <a class="hlink" href="#agw-6" aria-label="この見出しへのリンク">#</a></h3>
 <p>Microsoft Learn の <a href="https://learn.microsoft.com/ja-jp/azure/application-gateway/configure-advanced-routing-rule">チュートリアル: Azure ポータルで Application Gateway の Advanced Rules を使ってヘッダーベースのルーティングを設定する</a> の手順です。このデモは <code>deploy.sh</code> が作るため、通常は不要です。ポータルの操作を確かめるときに使います。</p>
 <p class="note">ポータルの「アプリケーション ゲートウェイの作成」では Advanced ルールを設定できません。基本ルールで作成した後に、基本ルールを Advanced に変更します。</p>
@@ -604,6 +630,7 @@ if (req.method === &quot;OPTIONS&quot; &amp;&amp; req.headers[&quot;access-contr
 <tr><td>9</td><td>優先度ベース (ポート 8090)</td><td>「優先度 (ポート 8090)」→ Primary (VM 2) が正常なら Primary、停止していれば Standby (VM 1)</td><td><code>FRONTEND=&lt;IP&gt;:8090 ./canary-check.sh /app/home 100</code> → 正常時は srv-primary (VM 2)。VM 2 の <code>agw-srv@srv-primary</code> を止めて 2〜3 分後は srv-standby (VM 1)。影響は 8090 番だけ。確認後は起動して戻す</td></tr>
 <tr><td>10</td><td>機能フラグ (オフ / オン)</td><td>「機能フラグ (オフ)」「機能フラグ (オン)」→ オフは pool-flag-off (VM 1)、オンは pool-flag-on (VM 2)</td><td><code>curl -H "X-Feature: new" http://&lt;IP&gt;:8100/</code> → srv-flag-on。ヘッダーなし、または別の値 → srv-flag-off</td></tr>
 <tr><td>11</td><td>サーバー選択 (ポート 8110 / 8120 / 8130)</td><td>「Round Robin (ポート 8110)」「Round Robin 遅いサーバーあり (ポート 8120)」「Least Connections (ポート 8130)」→ テスト要求で、サーバーごとの件数と平均の時間、全体の所要時間を見る</td><td><code>FRONTEND=&lt;IP&gt;:8130 ./lb-check.sh /app/home 100 6</code> → srv-slow は 10 件以下。8120 では約半分で、所要時間がずっと長い</td></tr>
+<tr><td>12</td><td>Cookie アフィニティ (ポート 8140)</td><td>「Cookie アフィニティ (ポート 8140)」→ 予測にアフィニティの Cookie の説明が出る。ブラウザーのテスト要求は Cookie を送れないので、2 台に分かれて届く</td><td><code>curl -s -c jar -b jar -o /dev/null -D - http://&lt;IP&gt;:8140/app/home</code> を繰り返す → 毎回同じ <code>x-backend-srv</code>。<code>-b jar</code> を外すと交互に届く</td></tr>
 </tbody></table>
 <p class="note">カナリアは、ポート 8080 の全リクエストを pool-web 90% / pool-canary 10% に振り分けます (高度なルール <code>canary-split</code>)。件数が少ないと期待値から外れるため、100 件以上で確認してください。</p>
 </section>

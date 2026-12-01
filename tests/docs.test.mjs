@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 const pairs = [
   ["docs/agw-advanced-routing-demo-guide.html", "docs/agw-advanced-routing-demo-guide_ja.html"],
   ["docs/agw-ignite-2026-announcements.html", "docs/agw-ignite-2026-announcements_ja.html"],
+  ["docs/agw-e2e-faq.html", "docs/agw-e2e-faq_ja.html"],
 ];
 
 function headings(file) {

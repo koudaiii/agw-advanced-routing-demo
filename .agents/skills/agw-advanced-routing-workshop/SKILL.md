@@ -13,7 +13,7 @@ This repository demonstrates [Advanced rules (preview)](https://learn.microsoft.
 2. Deploy (Bicep, about 15–20 minutes)
 3. Verify (`test.sh`)
 4. Live demo (rules, WAF, redirect)
-5. Canary, priority-based selection, feature flag, and server selection (ports 8080, 8090, 8100, 8110–8130)
+5. Canary, priority-based selection, feature flag, server selection, and cookie affinity (ports 8080, 8090, 8100, 8110–8140)
 6. Load distribution simulation (simulator only)
 7. Clean up
 
@@ -45,10 +45,10 @@ On success the last lines include `Done. Frontend: http://<IP>/`. `deploy.sh` do
 - Creates the resource group `rg-agw-advrouting-demo`
 - Deploys `main.bicep`:
   - VNet (`appgw` 192.168.0.0/24, `backend` 192.168.1.0/24), backend NSG, NAT gateway (StandardV2, attached to the backend subnet)
-  - Backend VM 1 (Ubuntu 24.04, static IP 192.168.1.10, nine Node.js processes on ports 8080–8083, 8085, 8086 (`srv-slow`, 3 s), 8087 (`srv-rr-a`), 8088 (`srv-standby`), and 8089 (`srv-flag-off`))
-  - Canary VM 2 (static IP 192.168.1.11, `srv-canary` on port 8080, `srv-fast` on 8086, `srv-rr-b` on 8087, `srv-primary` on 8088, `srv-flag-on` on 8089)
+  - Backend VM 1 (Ubuntu 24.04, static IP 192.168.1.10, ten Node.js processes on ports 8080–8083, 8084 (`srv-aff-a`), 8085, 8086 (`srv-slow`, 3 s), 8087 (`srv-rr-a`), 8088 (`srv-standby`), and 8089 (`srv-flag-off`))
+  - Canary VM 2 (static IP 192.168.1.11, `srv-canary` on port 8080, `srv-aff-b` on 8084, `srv-fast` on 8086, `srv-rr-b` on 8087, `srv-primary` on 8088, `srv-flag-on` on 8089)
   - WAF policy (Prevention, DRS 2.1, custom rules `BlockDemoIp` and `BlockDemoUA`)
-  - Application Gateway (WAF_v2) with seven listeners. Four have an advanced rule and its own map; three (8110–8130) have a Basic rule for server selection:
+  - Application Gateway (WAF_v2) with eight listeners. Four have an advanced rule and its own map; three (8110–8130) have a Basic rule for server selection; one (8140) has a Basic rule with cookie-based affinity:
 
 | Port | Listener | Rule | Map | Contents |
 |---|---|---|---|---|
@@ -59,6 +59,7 @@ On success the last lines include `Done. Frontend: http://<IP>/`. `deploy.sh` do
 | 8110 | `listener-rr` | `rule-rr` (Basic) | — | `pool-rr`: `srv-rr-a` / `srv-rr-b` (8087), Round Robin |
 | 8120 | `listener-rr-slow` | `rule-rr-slow` (Basic) | — | `pool-rr-slow`: `srv-slow` (3 s) / `srv-fast` (8086), Round Robin |
 | 8130 | `listener-lc` | `rule-lc` (Basic) | — | `pool-lc`: the same servers as 8120, `serverSelectionAlgorithm: 'LeastConnections'` |
+| 8140 | `listener-affinity` | `rule-affinity` (Basic) | — | `pool-affinity`: `srv-aff-a` / `srv-aff-b` (8084), Round Robin; `hs-8084` has `cookieBasedAffinity: 'Enabled'` |
 
 The backends can take a few minutes to become healthy. Check:
 
@@ -209,6 +210,18 @@ cd deploy && FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6
 - The algorithm is the pool's `serverSelectionAlgorithm: 'LeastConnections'` (`pool-lc`). It is a preview property, not in the public API spec or the Bicep types; it was found by changing a pool in the portal and comparing the gateway before and after.
 - The new processes come from cloud-init at first boot. An environment deployed before this change needs `./cleanup.sh` and `./deploy.sh` again.
 - Simulator presets: "Round Robin (port 8110)", "Round Robin with a slow server (port 8120)", "Least Connections (port 8130)".
+
+### Cookie affinity (port 8140)
+
+Without a cookie, requests alternate between `srv-aff-a` (VM 1) and `srv-aff-b` (VM 2). The first answer sets the affinity cookie (`ApplicationGatewayAffinity`); a client that sends it back reaches the same server every time.
+
+```bash
+curl -s -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv                 # alternates
+curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv   # repeat: same server
+```
+
+- The simulator's preset "Cookie affinity (port 8140)" explains it. Its test requests come from the browser and cannot send the cookie, so they spread over both servers; show the stickiness with curl.
+- `deploy/e2e.sh` checks it (C3: both servers without a cookie, C4: one server with the cookie jar, C5: the cookies set). With `POOL_AFFINITY=1`, section F also checks weighted pool selection with affinity on the canary (see the e2e FAQ).
 
 ## 6. Load distribution simulation (simulator)
 
