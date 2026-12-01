@@ -446,11 +446,13 @@ inflight_check() {
 }
 
 # ---------- F. Weighted pool selection with cookie affinity (opt-in: POOL_AFFINITY=1) ----------
-# Learn (advanced load balancing): with cookie-based affinity on, weighted pool selection pins existing
-# sessions to their pool with a cookie, so a weight change affects new sessions only. F turns affinity on
-# for hs-pool-web (the setting both canary-split pools use) for the duration, keeps client X on srv-web,
-# sets the weights to 0:100, and checks that X stays on srv-web (F2) while cookie-less requests go to
-# srv-canary (F3). Then it sets 90:10 and affinity off again, also after a failure (F4 checks both).
+# Learn (advanced load balancing, "How session affinity affects distribution"): with cookie-based affinity
+# on, weighted pool selection issues an ApplicationGatewayPoolAffinity cookie, so a weight change moves new
+# sessions only; a weight of 0 invalidates that pool's cookie and its clients are reassigned.
+# F turns affinity on for hs-pool-web (the setting both canary-split pools use) for the duration and keeps
+# client X on srv-web. At 10:90, X stays on srv-web (F2) while cookie-less requests go about 90% to
+# srv-canary (F3). At 0:100, X is reassigned to srv-canary (F5; seen on 2026-12-01, when F2 used 0:100 and
+# failed). Then it sets 90:10 and affinity off again, also after a failure (F4 checks both).
 # Meanwhile port 80's default pool (pool-web, hs-pool-web) has affinity on as well. Needs az login, python3.
 POOL_AFFINITY_SETUP=""
 
@@ -517,18 +519,23 @@ pool_affinity_check() {
   pass=$((pass + 1)); report PASS F0 "Client X reaches srv-web with affinity on" "srv=srv-web" "ready"
   names="$(awk '(!/^#/ || /^#HttpOnly_/) && NF >= 7 {printf "%s%s", sep, $6; sep=" "}' "$jar")"
   observe=$((observe + 1)); report OBSERVE F1 "Cookies X got from :8080 with affinity on" "(names)" "${names:-none}"
-  set_weights 0 100 || { fail=$((fail + 1)); report FAIL F2 "Set weights 0:100" "update succeeds" "az error"; }
+  # A weight change that keeps pool-web above 0: X's pool cookie still holds.
+  set_weights 10 90 || { fail=$((fail + 1)); report FAIL F2 "Set weights 10:90" "update succeeds" "az error"; }
   tally="$(for _ in $(seq 1 "$N"); do probe 8080 /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
   if [ "$tally" = "srv=srv-web:$N" ]; then
-    pass=$((pass + 1)); report PASS F2 "After 0:100, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
+    pass=$((pass + 1)); report PASS F2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
   else
-    fail=$((fail + 1)); report FAIL F2 "After 0:100, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
+    fail=$((fail + 1)); report FAIL F2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
   fi
-  tally="$(for _ in $(seq 1 "$N"); do probe 8080 /app/home; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
+  # New sessions follow the new weights; accept 80%-97% like C2.
+  expect_count F3 "After 10:90, no cookie: about 90% srv-canary" srv-canary $((N * 80 / 100)) $((N * 97 / 100)) 8080 /app/home
+  # Weight 0 invalidates pool-web's cookie, so X is reassigned to the remaining pool.
+  set_weights 0 100 || { fail=$((fail + 1)); report FAIL F5 "Set weights 0:100" "update succeeds" "az error"; }
+  tally="$(for _ in $(seq 1 "$N"); do probe 8080 /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
   if [ "$tally" = "srv=srv-canary:$N" ]; then
-    pass=$((pass + 1)); report PASS F3 "After 0:100, requests without a cookie go to srv-canary" "srv=srv-canary:$N" "$tally"
+    pass=$((pass + 1)); report PASS F5 "After 0:100, X (cookie) moves to srv-canary" "srv=srv-canary:$N" "$tally"
   else
-    fail=$((fail + 1)); report FAIL F3 "After 0:100, requests without a cookie go to srv-canary" "srv=srv-canary:$N" "$tally"
+    fail=$((fail + 1)); report FAIL F5 "After 0:100, X (cookie) moves to srv-canary" "srv=srv-canary:$N" "$tally"
   fi
   rm -f "$jar"
   set_weights 90 10 || echo "Could not set 90:10 here; on_exit tries again." >&2

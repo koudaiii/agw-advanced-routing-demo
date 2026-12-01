@@ -140,7 +140,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>C</td><td>件数による確認。優先度ベース (8090) ではすべて <code>srv-primary</code> に届くか、カナリア (8080) では srv-web が 80〜97% か (C1、C2)。8140 の Cookie アフィニティでは、Cookie なしで <code>srv-aff-a</code> と <code>srv-aff-b</code> の両方が応答するか (C3)、Cookie 用のファイルを使うと 1 台に固定されるか (C4)、ゲートウェイが発行する Cookie (C5、OBSERVE)</td><td>なし</td></tr>
 <tr><td>D</td><td>カナリアの重みを段階的に変えても要求が落ちないか (D1)、変えた後の比率が設定どおりか (D2、±10 ポイント)、最後に 90:10 に戻ったか (D3)</td><td>重みを一時的に変える</td></tr>
 <tr><td>E</td><td>張りっぱなしの接続で 100 件を送りながら重みを変え、処理中の要求が切られないか (E1)、タイムアウトや 4xx/5xx がないか (E2)、待機中の接続がいくつ閉じられたか (E3、OBSERVE)、一時的なサーバーを消せたか (E4)。<a href="#inflight">次の次の項目</a>を参照</td><td>重みと、両方のカナリアのプールを一時的に変える</td></tr>
-<tr><td>F</td><td>カナリアで Cookie アフィニティを有効にし、重みを 0:100 に変えた後、Cookie を持つクライアントは <code>srv-web</code> のままか (F2)、持たないクライアントは <code>srv-canary</code> に届くか (F3)、重みとアフィニティが元に戻ったか (F4)。<a href="#affinity">F の項目</a>を参照</td><td><code>hs-pool-web</code> のアフィニティと重みを一時的に変える</td></tr>
+<tr><td>F</td><td>カナリアで Cookie アフィニティを有効にし、重みを 10:90 に変えた後、Cookie を持つクライアントは <code>srv-web</code> のままか (F2)、持たないクライアントは約 90% が <code>srv-canary</code> に届くか (F3)、0:100 に変えた後、Cookie を持つクライアントが <code>srv-canary</code> に移るか (F5)、重みとアフィニティが元に戻ったか (F4)。<a href="#affinity">F の項目</a>を参照</td><td><code>hs-pool-web</code> のアフィニティと重みを一時的に変える</td></tr>
 </tbody></table></div>
 </section>
 
@@ -173,15 +173,23 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 </section>
 
 <section id="affinity"><h2>F は、重み付けと Cookie アフィニティの何を確かめるか <a class="hlink" href="#affinity" aria-label="この見出しへのリンク">#</a></h2>
-<p>Learn の高度な負荷分散のページには、Cookie アフィニティを有効にすると、重み付けのプール選択では既存のセッションがプール用の Cookie で固定され、重みの変更は新しいセッションにだけ効く、と書かれています。F (<code>POOL_AFFINITY=1</code>) は、これをカナリアで確かめます。</p>
+<p>Learn の高度な負荷分散のページには、Cookie アフィニティを有効にすると、重み付けのプール選択ではプール用の Cookie (<code>ApplicationGatewayPoolAffinity</code>) で既存のセッションが固定され、重みの変更は新しいセッションにだけ効く、と書かれています。例外は重み 0 で、そのプールの Cookie は無効になり、クライアントは残りの重みで振り分け直されます。F (<code>POOL_AFFINITY=1</code>) は、この両方をカナリアで確かめます。</p>
 <ol>
 <li>重みを読み、90:10 でなければ、何も変えずに F0 を FAIL として止まる</li>
 <li><code>canary-split</code> の 2 つのプールが使うバックエンド設定 <code>hs-pool-web</code> で、<code>cookieBasedAffinity</code> を有効にする (D、E と同じく <code>az rest</code> と If-Match)</li>
 <li>Cookie 用のファイルを持つクライアント X が、<code>srv-web</code> に届くまで 8080 番に送る (最大 20 回。外れたら Cookie 用のファイルを作り直す)。F1 (OBSERVE) に、X が受け取った Cookie を出す</li>
-<li>重みを 0:100 にする。F2: Cookie を持つ X の要求は、すべて <code>srv-web</code> のまま届く。F3: Cookie を持たない要求は、すべて <code>srv-canary</code> に届く</li>
+<li>重みを 10:90 にする。F2: Cookie を持つ X の要求は、すべて <code>srv-web</code> のまま届く。F3: Cookie を持たない要求は、C2 と同じく 80〜97% が <code>srv-canary</code> に届く</li>
+<li>重みを 0:100 にする。F5: Cookie を持つ X の要求は、すべて <code>srv-canary</code> に届く</li>
 <li>重みを 90:10 に、アフィニティを無効に戻す。途中で失敗しても、終了時の処理で同じように戻す。F4 で両方を確かめる</li>
 </ol>
 <p>F の間は、80 番の既定のプール (<code>pool-web</code>。これも <code>hs-pool-web</code> を使う) にもアフィニティが効きます。ポート 8140 は、アフィニティを常に有効にした別の環境で、構成を変えずに C3〜C5 で確かめます。</p>
+<p>2026-12-01 にテザリング経由で実行した結果は次のとおりです。X は、プール用の <code>ApplicationGatewayPoolAffinity</code> とサーバー用の <code>ApplicationGatewayAffinity</code> の 2 つの Cookie を受け取りました。10:90 では、X は 100 件すべてが <code>srv-web</code> に届き、Cookie を持たない要求は <code>srv-canary</code> に 90 件、<code>srv-web</code> に 10 件届きました。0:100 では、X は 100 件すべてが <code>srv-canary</code> に届きました。最初の版の F は 0:100 で F2 を確かめ、X が <code>srv-web</code> のままだと期待して FAIL になりました (100 件すべてが <code>srv-canary</code>)。これは上の重み 0 の規則どおりの結果なので、F をここに書いた手順に改めました。</p>
+<p>ポート 8140 では、Cookie を手で送る (<code>curl -H 'Cookie: ApplicationGatewayAffinity=…'</code>) と、ゲートウェイが値をどう扱うかがわかりました。</p>
+<div class="table-wrap"><table><thead><tr><th>要求の Cookie</th><th>応答したサーバー</th><th>応答の <code>Set-Cookie</code></th></tr></thead><tbody>
+<tr><td>なし</td><td>どちらか</td><td>あり (<code>ApplicationGatewayAffinity=&lt;32 桁の 16 進数&gt;; Path=/</code>)</td></tr>
+<tr><td>ゲートウェイが発行していない値</td><td>どちらか</td><td>あり (新しい値)</td></tr>
+<tr><td>ゲートウェイが発行した値</td><td>毎回同じサーバー (別のゲートウェイ インスタンスを通っても同じ)</td><td>なし</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="cli"><h2>重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h2>
@@ -215,5 +223,5 @@ FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e
 <p>実機で確かめた挙動は、README の「補足」に日付とともに書いています (<a href="https://github.com/koudaiii/agw-advanced-routing-demo/blob/main/README_ja.md#補足">README_ja.md</a>)。正規表現の条件が大文字と小文字を区別しないこと、カナリアの重みを変えても要求が落ちなかったこと、などです。期待値は <code>e2e.sh</code> の各行に書いてあり、実機の挙動が変われば、その行が FAIL になります。</p>
 </section>
 
-<p class="meta">2026-11-30 時点の実機での確認にもとづきます。プレビューの機能は変わることがあります。</p>
+<p class="meta">2026-11-30 と 2026-12-01 時点の実機での確認にもとづきます。プレビューの機能は変わることがあります。</p>
 </main></body></html>

@@ -140,7 +140,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>C</td><td>Counts: priority-based selection (8090) sends everything to <code>srv-primary</code>; the canary (8080) sends 80–97% to srv-web (C1, C2). Cookie affinity on 8140: without a cookie both <code>srv-aff-a</code> and <code>srv-aff-b</code> answer (C3), with a cookie jar every request reaches one server (C4), and the cookies the gateway sets (C5, OBSERVE)</td><td>No</td></tr>
 <tr><td>D</td><td>No request is dropped while the canary weights change step by step (D1), the split after each change matches the weights within 10 points (D2), and the weights end at 90:10 (D3)</td><td>Changes the weights for a while</td></tr>
 <tr><td>E</td><td>Changes the weights while 100 requests go over keep-alive connections: no in-flight request is cut (E1), no timeout or 4xx/5xx (E2), how many idle connections were closed (E3, OBSERVE), and the temporary servers are removed (E4). See <a href="#inflight">the in-flight question</a></td><td>Changes the weights and both canary pools for a while</td></tr>
-<tr><td>F</td><td>With cookie affinity on for the canary, after the weights change to 0:100 a client with the cookie stays on <code>srv-web</code> (F2) and clients without one go to <code>srv-canary</code> (F3); weights and affinity are restored (F4). See <a href="#affinity">the F question</a></td><td>Turns affinity on for <code>hs-pool-web</code> and changes the weights for a while</td></tr>
+<tr><td>F</td><td>With cookie affinity on for the canary: after the weights change to 10:90, a client with the cookie stays on <code>srv-web</code> (F2) and clients without one go about 90% to <code>srv-canary</code> (F3); after 0:100, the client with the cookie moves to <code>srv-canary</code> (F5); weights and affinity are restored (F4). See <a href="#affinity">the F question</a></td><td>Turns affinity on for <code>hs-pool-web</code> and changes the weights for a while</td></tr>
 </tbody></table></div>
 </section>
 
@@ -173,15 +173,23 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 </section>
 
 <section id="affinity"><h2>What does F check about weighted selection and cookie affinity? <a class="hlink" href="#affinity" aria-label="Link to this heading">#</a></h2>
-<p>Learn's advanced load balancing page says that with cookie-based affinity on, weighted pool selection pins an existing session to its pool with a cookie, so a weight change affects new sessions only. F (<code>POOL_AFFINITY=1</code>) checks that on the canary:</p>
+<p>Learn's advanced load balancing page says that with cookie-based affinity on, weighted pool selection issues a pool cookie (<code>ApplicationGatewayPoolAffinity</code>) that keeps an existing session on its pool, so a weight change affects new sessions only. A weight of 0 is the exception: it invalidates that pool's cookie, and its clients are reassigned by the remaining weights. F (<code>POOL_AFFINITY=1</code>) checks both on the canary:</p>
 <ol>
 <li>It reads the weights; if they are not 90:10, it stops with F0 FAIL and changes nothing.</li>
 <li>It turns <code>cookieBasedAffinity</code> on for <code>hs-pool-web</code>, the backend settings both <code>canary-split</code> pools use (<code>az rest</code>, If-Match, as in D and E).</li>
 <li>Client X keeps a cookie jar and sends requests to port 8080 until one reaches <code>srv-web</code> (up to 20 tries, a new jar after each miss). F1 (OBSERVE) lists the cookies X got.</li>
-<li>It sets the weights to 0:100. F2: X's requests, with the cookie, all still reach <code>srv-web</code>. F3: requests without a cookie all reach <code>srv-canary</code>.</li>
+<li>It sets the weights to 10:90. F2: X's requests, with the cookie, all still reach <code>srv-web</code>. F3: requests without a cookie reach <code>srv-canary</code> 80–97% of the time, as in C2.</li>
+<li>It sets the weights to 0:100. F5: X's requests, with the cookie, all reach <code>srv-canary</code>.</li>
 <li>It sets 90:10 and turns affinity off again; the exit handler does the same after a failure. F4 checks both.</li>
 </ol>
 <p>While F runs, port 80's default pool (<code>pool-web</code>, which also uses <code>hs-pool-web</code>) has affinity on too. Port 8140 is a separate, permanent environment with affinity on (checked by C3–C5 without changing anything).</p>
+<p>Results on 2026-12-01 (over phone tethering): X received two cookies, <code>ApplicationGatewayPoolAffinity</code> (the pool) and <code>ApplicationGatewayAffinity</code> (the server). At 10:90, X stayed on <code>srv-web</code> for 100 of 100 requests while requests without a cookie went 90 to <code>srv-canary</code> and 10 to <code>srv-web</code>; at 0:100, X went to <code>srv-canary</code> for 100 of 100. The first version of F checked F2 at 0:100, expected X to stay on <code>srv-web</code>, and failed (100 of 100 went to <code>srv-canary</code>), which is the weight-0 rule above; F was then changed to the steps listed here.</p>
+<p>On port 8140, sending the cookie by hand (<code>curl -H 'Cookie: ApplicationGatewayAffinity=…'</code>) showed how the gateway treats its value:</p>
+<div class="table-wrap"><table><thead><tr><th>Cookie in the request</th><th>Server</th><th><code>Set-Cookie</code> in the response</th></tr></thead><tbody>
+<tr><td>None</td><td>Either one</td><td>Yes (<code>ApplicationGatewayAffinity=&lt;32 hex digits&gt;; Path=/</code>)</td></tr>
+<tr><td>A value the gateway did not issue</td><td>Either one</td><td>Yes, a new value</td></tr>
+<tr><td>The value the gateway issued</td><td>The same server every time, also through another gateway instance</td><td>No</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="cli"><h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h2>
@@ -215,5 +223,5 @@ FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></p
 <p>The behavior confirmed on the real gateway is in the README's Notes, with the date (<a href="https://github.com/koudaiii/agw-advanced-routing-demo/blob/main/README.md#notes">README.md</a>): for example, that regex conditions ignore case and that changing the canary weights dropped no request. The expected results are in the lines of <code>e2e.sh</code>, so if the gateway's behavior changes, those lines fail.</p>
 </section>
 
-<p class="meta">Based on checks on a real gateway as of November 30, 2026. Preview features can change.</p>
+<p class="meta">Based on checks on a real gateway as of November 30 and December 1, 2026. Preview features can change.</p>
 </main></body></html>
