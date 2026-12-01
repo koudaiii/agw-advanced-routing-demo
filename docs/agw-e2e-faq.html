@@ -80,6 +80,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <li><a href="#restore">Does D change the gateway, and does it restore it?</a></li>
 <li><a href="#inflight">What happens to in-flight requests and open connections during an update?</a></li>
 <li><a href="#affinity">What does F check about weighted selection and cookie affinity?</a></li>
+<li><a href="#matcher">What does G check about ignoreCase and negate?</a></li>
 <li><a href="#cli">Why not change the weights with the Azure CLI?</a></li>
 <li><a href="#drops">Why does D1 fail, or ERR show up in the counts?</a></li>
 <li><a href="#azure">How do I run D from inside Azure?</a></li>
@@ -94,7 +95,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="need"><h2>What does it need? <a class="hlink" href="#need" aria-label="Link to this heading">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">Part</th><th scope="col">Needs</th></tr></thead><tbody>
 <tr><td>A–C (no configuration change)</td><td>An environment deployed with <code>deploy.sh</code> and its frontend IP. Locally, bash and curl</td></tr>
-<tr><td>D, E (canary weight changes)</td><td>The above, plus <code>az login</code> (with the target subscription as the default) and python3. Any Azure CLI version works; D only uses <code>az rest</code> and <code>az account show</code></td></tr>
+<tr><td>D–G (changes to the gateway)</td><td>The above, plus <code>az login</code> (with the target subscription as the default) and python3. Any Azure CLI version works; D only uses <code>az rest</code> and <code>az account show</code></td></tr>
 </tbody></table></div>
 <p>Right after a deployment, the backends can return 502 until the VM bootstrap (cloud-init) finishes. Run <code>test.sh</code> first, and start <code>e2e.sh</code> once every line shows 200 (403 on the WAF line).</p>
 </section>
@@ -105,7 +106,8 @@ FRONTEND=&lt;frontend IP&gt; ./e2e.sh                                # A–C (a 
 FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
 FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)
 FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses
-FRONTEND=&lt;frontend IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A–C and F (10–15 minutes)</code></pre>
+FRONTEND=&lt;frontend IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A–C and F (10–15 minutes)
+FRONTEND=&lt;frontend IP&gt; MATCHER=1 ./e2e.sh                        # A–C and G (5–10 minutes)</code></pre>
 <p>Pass <code>FRONTEND</code> without a port; the script adds each listener's port (80, 8080, 8090, 8100, 8110–8140). Other settings are environment variables.</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>Requests sent to count a split in C and D2</td></tr>
@@ -115,6 +117,7 @@ FRONTEND=&lt;frontend IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A–C a
 <tr><td><code>SETTLE</code></td><td>30</td><td>Seconds D waits after an update before it counts the split</td></tr>
 <tr><td><code>INFLIGHT</code></td><td>(none)</td><td>Runs E only when set to <code>1</code></td></tr>
 <tr><td><code>POOL_AFFINITY</code></td><td>(none)</td><td>Runs F only when set to <code>1</code></td></tr>
+<tr><td><code>MATCHER</code></td><td>(none)</td><td>Runs G only when set to <code>1</code></td></tr>
 <tr><td><code>SLOW_DELAY_MS</code></td><td>3000</td><td>Response time (ms) of the slow servers E adds. Keep it below the request timeout (20 s)</td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(none)</td><td>A file name to keep D's monitor log (time, port, HTTP code, response time, curl error)</td></tr>
 </tbody></table></div>
@@ -141,6 +144,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>D</td><td>No request is dropped while the canary weights change step by step (D1), the split after each change matches the weights within 10 points (D2), and the weights end at 90:10 (D3)</td><td>Changes the weights for a while</td></tr>
 <tr><td>E</td><td>Changes the weights while 100 requests go over keep-alive connections: no in-flight request is cut (E1), no timeout or 4xx/5xx (E2), how many idle connections were closed (E3, OBSERVE), and the temporary servers are removed (E4). See <a href="#inflight">the in-flight question</a></td><td>Changes the weights and both canary pools for a while</td></tr>
 <tr><td>F</td><td>With cookie affinity on for the canary: after the weights change to 10:90, a client with the cookie stays on <code>srv-web</code> (F2) and clients without one go about 90% to <code>srv-canary</code> (F3); after 0:100, the client with the cookie moves to <code>srv-canary</code> (F5); weights and affinity are restored (F4). See <a href="#affinity">the F question</a></td><td>Turns affinity on for <code>hs-pool-web</code> and changes the weights for a while</td></tr>
+<tr><td>G</td><td>Regex condition options on temporary rules: <code>ignoreCase: false</code> (G1), <code>negate: true</code> including a missing header (G2), both together (G3), <code>negate</code> on a query string including a missing name (G4), and the temporary rules are removed (G9). See <a href="#matcher">the G question</a></td><td>Adds four rules to port 80 for a while</td></tr>
 </tbody></table></div>
 </section>
 
@@ -190,6 +194,17 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>A value the gateway did not issue</td><td>Either one</td><td>Yes, a new value</td></tr>
 <tr><td>The value the gateway issued</td><td>The same server every time, also through another gateway instance</td><td>No</td></tr>
 </tbody></table></div>
+</section>
+
+<section id="matcher"><h2>What does G check about ignoreCase and negate? <a class="hlink" href="#matcher" aria-label="Link to this heading">#</a></h2>
+<p>The demo's regex conditions leave out <code>ignoreCase</code> and <code>negate</code>, and the gateway fills in <code>ignoreCase: true</code> and <code>negate: false</code>. The SDK reference describes the two options in one sentence each and does not say whether a request without the header matches a negated condition. G (<code>MATCHER=1</code>) adds four rules to port 80's map for a while, each limited to its own path, and sends requests to them. A match goes to <code>srv-api-v2</code>; no match falls to the default <code>srv-web</code>.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Path and condition</th><th scope="col">Matched</th><th scope="col">Not matched</th></tr></thead><tbody>
+<tr><td><code>/g-case</code>: Header <code>X-G</code> ~ <code>^abc$</code>, <code>ignoreCase: false</code></td><td><code>abc</code></td><td><code>ABC</code></td></tr>
+<tr><td><code>/g-neg</code>: Header <code>X-G</code> ~ <code>^abc$</code>, <code>negate: true</code></td><td><code>xyz</code>, no <code>X-G</code></td><td><code>abc</code>, <code>ABC</code></td></tr>
+<tr><td><code>/g-negcs</code>: Header <code>X-G</code> ~ <code>^abc$</code>, <code>negate: true</code>, <code>ignoreCase: false</code></td><td><code>ABC</code></td><td><code>abc</code></td></tr>
+<tr><td><code>/g-negq</code>: QueryString <code>g</code> ~ <code>^abc$</code>, <code>negate: true</code></td><td><code>g=xyz</code>, no <code>g</code></td><td><code>g=abc</code></td></tr>
+</tbody></table></div>
+<p>Results on 2026-12-01 (over phone tethering), as in the table: with <code>ignoreCase: false</code> the condition is case-sensitive. With <code>negate: true</code> it matches when the pattern does not, and a request without the header or query name matches too. <code>negate</code> turns around the result after <code>ignoreCase</code>: <code>ABC</code> is not matched by <code>/g-neg</code> (case ignored, so the pattern matches) but is matched by <code>/g-negcs</code>. G removes the rules at the end (G9), also after a failure, through the same exit handler as D–F. If G0 fails because G's rules are already there, an earlier run was cut off before it could remove them; run <code>deploy.sh</code> again.</p>
 </section>
 
 <section id="cli"><h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h2>

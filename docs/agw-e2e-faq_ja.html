@@ -80,6 +80,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <li><a href="#restore">D はゲートウェイを変えるのか、元に戻るのか</a></li>
 <li><a href="#inflight">更新中に、処理中の要求や張っている接続はどうなるか</a></li>
 <li><a href="#affinity">F は、重み付けと Cookie アフィニティの何を確かめるか</a></li>
+<li><a href="#matcher">G は、ignoreCase と negate の何を確かめるか</a></li>
 <li><a href="#cli">重みを Azure CLI で変えないのはなぜか</a></li>
 <li><a href="#drops">D1 が FAIL になる、件数に ERR が混じるのはなぜか</a></li>
 <li><a href="#azure">D を Azure 内から実行するには</a></li>
@@ -94,7 +95,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 <section id="need"><h2>実行に何が必要か <a class="hlink" href="#need" aria-label="この見出しへのリンク">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">対象</th><th scope="col">必要なもの</th></tr></thead><tbody>
 <tr><td>A〜C (構成を変えない確認)</td><td><code>deploy.sh</code> でデプロイ済みの環境と、そのフロントエンド IP。手元には bash と curl があればよい</td></tr>
-<tr><td>D、E (カナリアの重みの変更)</td><td>上に加えて <code>az login</code> と python3。対象のサブスクリプションを既定にしておく。Azure CLI のバージョンは問わない (<code>az rest</code> と <code>az account show</code> しか使わない)</td></tr>
+<tr><td>D〜G (ゲートウェイを変える)</td><td>上に加えて <code>az login</code> と python3。対象のサブスクリプションを既定にしておく。Azure CLI のバージョンは問わない (<code>az rest</code> と <code>az account show</code> しか使わない)</td></tr>
 </tbody></table></div>
 <p>デプロイの直後は、VM の初期化 (cloud-init) が終わるまで 502 が返ることがあります。先に <code>test.sh</code> を実行し、すべて 200 (WAF の行は 403) になってから <code>e2e.sh</code> を実行してください。</p>
 </section>
@@ -105,7 +106,8 @@ FRONTEND=&lt;フロントエンド IP&gt; ./e2e.sh                              
 FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)
 FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 ./e2e.sh                     # A〜C と E (10〜15 分)
 FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E の応答を 15 秒にする
-FRONTEND=&lt;フロントエンド IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A〜C と F (10〜15 分)</code></pre>
+FRONTEND=&lt;フロントエンド IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A〜C と F (10〜15 分)
+FRONTEND=&lt;フロントエンド IP&gt; MATCHER=1 ./e2e.sh                        # A〜C と G (5〜10 分)</code></pre>
 <p><code>FRONTEND</code> にはポートを付けません。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8140) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">変数</th><th scope="col">既定値</th><th scope="col">意味</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>C と D2 で、比率を数えるために送る件数</td></tr>
@@ -115,6 +117,7 @@ FRONTEND=&lt;フロントエンド IP&gt; POOL_AFFINITY=1 ./e2e.sh              
 <tr><td><code>SETTLE</code></td><td>30</td><td>D で、更新が終わってから比率を数え始めるまでの秒数</td></tr>
 <tr><td><code>INFLIGHT</code></td><td>(なし)</td><td><code>1</code> のときだけ E を実行する</td></tr>
 <tr><td><code>POOL_AFFINITY</code></td><td>(なし)</td><td><code>1</code> のときだけ F を実行する</td></tr>
+<tr><td><code>MATCHER</code></td><td>(なし)</td><td><code>1</code> のときだけ G を実行する</td></tr>
 <tr><td><code>SLOW_DELAY_MS</code></td><td>3000</td><td>E で足す遅いサーバーの応答時間 (ミリ秒)。要求タイムアウト (20 秒) より短くする</td></tr>
 <tr><td><code>WATCH_KEEP</code></td><td>(なし)</td><td>ファイル名を指定すると、D の監視ログ (時刻、ポート、HTTP コード、応答時間、curl のエラー) を残す</td></tr>
 </tbody></table></div>
@@ -141,6 +144,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>D</td><td>カナリアの重みを段階的に変えても要求が落ちないか (D1)、変えた後の比率が設定どおりか (D2、±10 ポイント)、最後に 90:10 に戻ったか (D3)</td><td>重みを一時的に変える</td></tr>
 <tr><td>E</td><td>張りっぱなしの接続で 100 件を送りながら重みを変え、処理中の要求が切られないか (E1)、タイムアウトや 4xx/5xx がないか (E2)、待機中の接続がいくつ閉じられたか (E3、OBSERVE)、一時的なサーバーを消せたか (E4)。<a href="#inflight">次の次の項目</a>を参照</td><td>重みと、両方のカナリアのプールを一時的に変える</td></tr>
 <tr><td>F</td><td>カナリアで Cookie アフィニティを有効にし、重みを 10:90 に変えた後、Cookie を持つクライアントは <code>srv-web</code> のままか (F2)、持たないクライアントは約 90% が <code>srv-canary</code> に届くか (F3)、0:100 に変えた後、Cookie を持つクライアントが <code>srv-canary</code> に移るか (F5)、重みとアフィニティが元に戻ったか (F4)。<a href="#affinity">F の項目</a>を参照</td><td><code>hs-pool-web</code> のアフィニティと重みを一時的に変える</td></tr>
+<tr><td>G</td><td>一時的なルールで、正規表現の条件のオプションを確かめる。<code>ignoreCase: false</code> (G1)、ヘッダーが無い場合を含む <code>negate: true</code> (G2)、両方の組み合わせ (G3)、名前が無い場合を含むクエリの <code>negate</code> (G4)、一時的なルールが消えたか (G9)。<a href="#matcher">G の質問</a>を参照</td><td>ポート 80 にルールを 4 つ一時的に足す</td></tr>
 </tbody></table></div>
 </section>
 
@@ -190,6 +194,17 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <tr><td>ゲートウェイが発行していない値</td><td>どちらか</td><td>あり (新しい値)</td></tr>
 <tr><td>ゲートウェイが発行した値</td><td>毎回同じサーバー (別のゲートウェイ インスタンスを通っても同じ)</td><td>なし</td></tr>
 </tbody></table></div>
+</section>
+
+<section id="matcher"><h2>G は、ignoreCase と negate の何を確かめるか <a class="hlink" href="#matcher" aria-label="この見出しへのリンク">#</a></h2>
+<p>デモの正規表現の条件は <code>ignoreCase</code> と <code>negate</code> を書いておらず、ゲートウェイが <code>ignoreCase: true</code> と <code>negate: false</code> を補います。SDK のリファレンスは 2 つのオプションを一文ずつ説明しているだけで、ヘッダーが無い要求が否定の条件に一致するかは書いていません。G (<code>MATCHER=1</code>) は、ポート 80 のマップにルールを 4 つ一時的に足し、それぞれ専用のパスに限ったうえで要求を送ります。一致した要求は <code>srv-api-v2</code> に、一致しなかった要求は既定の <code>srv-web</code> に届きます。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">パスと条件</th><th scope="col">一致</th><th scope="col">不一致</th></tr></thead><tbody>
+<tr><td><code>/g-case</code>: ヘッダー <code>X-G</code> ~ <code>^abc$</code>、<code>ignoreCase: false</code></td><td><code>abc</code></td><td><code>ABC</code></td></tr>
+<tr><td><code>/g-neg</code>: ヘッダー <code>X-G</code> ~ <code>^abc$</code>、<code>negate: true</code></td><td><code>xyz</code>、<code>X-G</code> なし</td><td><code>abc</code>、<code>ABC</code></td></tr>
+<tr><td><code>/g-negcs</code>: ヘッダー <code>X-G</code> ~ <code>^abc$</code>、<code>negate: true</code>、<code>ignoreCase: false</code></td><td><code>ABC</code></td><td><code>abc</code></td></tr>
+<tr><td><code>/g-negq</code>: クエリ <code>g</code> ~ <code>^abc$</code>、<code>negate: true</code></td><td><code>g=xyz</code>、<code>g</code> なし</td><td><code>g=abc</code></td></tr>
+</tbody></table></div>
+<p>2026-12-01 の結果 (テザリング経由) は表のとおりです。<code>ignoreCase: false</code> を指定すると、大文字と小文字を区別します。<code>negate: true</code> を指定すると、パターンに一致しないときに条件が成り立ち、ヘッダーやクエリの名前が無い要求も一致します。<code>negate</code> は <code>ignoreCase</code> を適用した結果を反転します。そのため <code>ABC</code> は、<code>/g-neg</code> では (区別しないのでパターンに一致し) 不一致になり、<code>/g-negcs</code> では一致します。G は最後にルールを消し (G9)、途中で失敗したときも D〜F と同じ終了時の処理で消します。G のルールがすでにあって G0 が FAIL になったときは、前回の実行が消す前に止まっています。<code>deploy.sh</code> を再実行してください。</p>
 </section>
 
 <section id="cli"><h2>重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h2>
