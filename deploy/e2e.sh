@@ -555,7 +555,8 @@ pool_affinity_check() {
 # negate: false (#149). G adds four temporary rules to advancedRoutingMap1 (port 80), each limited to its own
 # path, and removes them at the end, also after a failure. A match goes to pool-api-v2 (srv-api-v2); no match
 # falls to the default pool (srv-web). The SDK does not say whether a missing header or query name matches a
-# negated condition; G2d and G4c send requests without them (#152). Needs az login and python3.
+# negated condition; G2d and G4c send requests without them (both matched on 2026-12-01, #152).
+# Needs az login and python3.
 MATCHER_SETUP=""
 
 # Adds or removes G's condition sets and rules in a gateway JSON.
@@ -646,18 +647,20 @@ matcher_check() {
     fail=$((fail + 1)); report FAIL G0 "Add G's temporary rules" "update succeeds" "az error"; matcher_restore; return
   fi
   pass=$((pass + 1)); report PASS G0 "Add G's temporary rules" "update succeeds" "added"
-  # srv=srv-api-v2: the condition matched; srv=srv-web: it did not.
-  observe G1a "ignoreCase false: X-G abc"            "match?" 80 /g-case  -H "X-G: abc"
-  observe G1b "ignoreCase false: X-G ABC"            "match?" 80 /g-case  -H "X-G: ABC"
-  observe G2a "negate: X-G xyz"                      "match?" 80 /g-neg   -H "X-G: xyz"
-  observe G2b "negate: X-G abc"                      "match?" 80 /g-neg   -H "X-G: abc"
-  observe G2c "negate: X-G ABC (ignoreCase default)" "match?" 80 /g-neg   -H "X-G: ABC"
-  observe G2d "negate: no X-G header"                "match?" 80 /g-neg
-  observe G3a "negate + ignoreCase false: X-G ABC"   "match?" 80 /g-negcs -H "X-G: ABC"
-  observe G3b "negate + ignoreCase false: X-G abc"   "match?" 80 /g-negcs -H "X-G: abc"
-  observe G4a "negate query: g=xyz"                  "match?" 80 "/g-negq?g=xyz"
-  observe G4b "negate query: g=abc"                  "match?" 80 "/g-negq?g=abc"
-  observe G4c "negate query: no g"                   "match?" 80 /g-negq
+  # srv=srv-api-v2: the condition matched; srv=srv-web: it did not. Seen on the real gateway on 2026-12-01:
+  # ignoreCase: false compares case-sensitively; negate: true matches when the pattern does not, and also when
+  # the header or query name is missing; negate applies after ignoreCase (ABC is negated only with ignoreCase).
+  expect  G1a "ignoreCase false: X-G abc"            srv=srv-api-v2 80 /g-case         -H "X-G: abc"
+  expect  G1b "ignoreCase false: X-G ABC"            srv=srv-web    80 /g-case         -H "X-G: ABC"
+  expect  G2a "negate: X-G xyz"                      srv=srv-api-v2 80 /g-neg          -H "X-G: xyz"
+  expect  G2b "negate: X-G abc"                      srv=srv-web    80 /g-neg          -H "X-G: abc"
+  expect  G2c "negate: X-G ABC (ignoreCase default)" srv=srv-web    80 /g-neg          -H "X-G: ABC"
+  expect  G2d "negate: no X-G header"                srv=srv-api-v2 80 /g-neg
+  expect  G3a "negate + ignoreCase false: X-G ABC"   srv=srv-api-v2 80 /g-negcs        -H "X-G: ABC"
+  expect  G3b "negate + ignoreCase false: X-G abc"   srv=srv-web    80 /g-negcs        -H "X-G: abc"
+  expect  G4a "negate query: g=xyz"                  srv=srv-api-v2 80 "/g-negq?g=xyz"
+  expect  G4b "negate query: g=abc"                  srv=srv-web    80 "/g-negq?g=abc"
+  expect  G4c "negate query: no g"                   srv=srv-api-v2 80 /g-negq
   matcher_restore
   local left; left="$(matcher_left)"
   if [ -z "$left" ]; then

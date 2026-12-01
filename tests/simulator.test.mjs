@@ -671,6 +671,67 @@ for (const [name, setup, want] of regexCases) {
   });
 }
 
+// Regex condition options, as e2e.sh G saw them on the real gateway on 2026-12-01 (#152): ignoreCase: false
+// compares case-sensitively; negate: true matches when the pattern does not, and also when the header or the
+// query name is missing; negate applies after ignoreCase. The rules mirror G's temporary rules.
+const optionRules = `(c) => { const r = (name, priority, cond) => ({ name, priority, conditions: [{ type: "Path", pattern: "^/" + name + "$" }, cond], target: { pool: "pool-api-v2" } });
+  c.rules = [
+    r("g-case", 1, { type: "Header", name: "X-G", pattern: "^abc$", ignoreCase: false }),
+    r("g-neg", 2, { type: "Header", name: "X-G", pattern: "^abc$", negate: true }),
+    r("g-negcs", 3, { type: "Header", name: "X-G", pattern: "^abc$", negate: true, ignoreCase: false }),
+    r("g-negq", 4, { type: "QueryString", name: "g", pattern: "^abc$", negate: true }),
+  ]; }`;
+const optionCases = [
+  ["G1a", "ignoreCase false: X-G abc matches", "/g-case", "abc", "", true],
+  ["G1b", "ignoreCase false: X-G ABC does not match", "/g-case", "ABC", "", false],
+  ["G2a", "negate: X-G xyz matches", "/g-neg", "xyz", "", true],
+  ["G2b", "negate: X-G abc does not match", "/g-neg", "abc", "", false],
+  ["G2c", "negate: X-G ABC does not match (ignoreCase default)", "/g-neg", "ABC", "", false],
+  ["G2d", "negate: no X-G header matches", "/g-neg", null, "", true],
+  ["G3a", "negate + ignoreCase false: X-G ABC matches", "/g-negcs", "ABC", "", true],
+  ["G3b", "negate + ignoreCase false: X-G abc does not match", "/g-negcs", "abc", "", false],
+  ["G4a", "negate query: g=xyz matches", "/g-negq", null, "g=xyz", true],
+  ["G4b", "negate query: g=abc does not match", "/g-negq", null, "g=abc", false],
+  ["G4c", "negate query: no g matches", "/g-negq", null, "", true],
+];
+for (const [id, name, reqPath, header, query, matched] of optionCases) {
+  test(`regex options as on the real gateway (${id}): ${name}`, { skip }, async () => {
+    await open("en");
+    assert.deepEqual(await saveRules(optionRules), []);
+    const s = await page(`t.preset("^Default$"); t.set("path", ${JSON.stringify(reqPath)}); t.set("query", ${JSON.stringify(query)});
+      ${header === null ? "" : `t.addHeader("X-G", ${JSON.stringify(header)});`} await t.send(); return t.summary();`);
+    assert.match(s, matched ? /pool-api-v2/ : /pool-web/);
+  });
+}
+
+test("ignoreCase / negate are accepted only as booleans on regex conditions", { skip }, async () => {
+  await open("en");
+  const onValues = await saveRules(`(c) => { c.rules = [{ name: "v", priority: 1, conditions: [{ type: "Header", name: "X-G", values: ["abc"], negate: true }], target: { pool: "pool-web" } }]; }`);
+  assert.equal(onValues.length, 1, onValues.join("\n"));
+  assert.match(onValues[0], /negate/);
+  await open("en");
+  const notBool = await saveRules(`(c) => { c.rules = [{ name: "p", priority: 1, conditions: [{ type: "Header", name: "X-G", pattern: "^abc$", ignoreCase: "no" }], target: { pool: "pool-web" } }]; }`);
+  assert.equal(notBool.length, 1, notBool.join("\n"));
+  assert.match(notBool[0], /ignoreCase/);
+});
+
+test("the rule list shows negate and ignoreCase false", { skip }, async () => {
+  await open("en");
+  assert.deepEqual(await saveRules(optionRules), []);
+  const text = await page(`return t.$("rules").textContent;`);
+  assert.match(text, /Header\[X-G\] !~ \/\^abc\$\//);
+  assert.match(text, /Header\[X-G\] ~ \/\^abc\$\/ \(case-sensitive\)/);
+});
+
+test("ignoreCase / negate survive saving and reopening the rules", { skip }, async () => {
+  await open("en");
+  assert.deepEqual(await saveRules(optionRules), []);
+  const conds = await page(`t.$("editJson").click(); const c = JSON.parse(t.$("jsonText").value); document.querySelector("dialog[open]")?.close();
+    return c.rules.find((r) => r.name === "g-negcs").conditions[1];`);
+  assert.equal(conds.negate, true);
+  assert.equal(conds.ignoreCase, false);
+});
+
 // The build guide and the e2e FAQ must fit a phone screen: nothing, not even a table of long error names,
 // may be wider than it (#137).
 for (const file of ["agw-advanced-routing-demo-guide.html", "agw-advanced-routing-demo-guide_ja.html",
