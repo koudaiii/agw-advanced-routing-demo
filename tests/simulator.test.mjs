@@ -297,7 +297,28 @@ for (const lang of ["en", "ja"]) {
     assert.match(r, /ApplicationGatewayAffinity/);
     assert.match(r, /curl .*-c .*-b|curl .*-b .*-c/);
   });
+
+  // The gateway's first answer carries the affinity cookie (confirmed on the real gateway 2026-12-01: no Secure).
+  test(`8140 predicts the Set-Cookie response header (${lang})`, { skip }, async () => {
+    await open(lang);
+    const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); return t.prediction();`);
+    assert.match(r, /Set-Cookie: ApplicationGatewayAffinity=[^;]+; Path=\//);
+  });
 }
+
+// A browser never exposes Set-Cookie to page scripts, so the live view says so and points to curl -i.
+test("a live 8140 answer explains that the browser cannot show Set-Cookie", { skip }, async (t) => {
+  const g = await standIn(8140, "srv-aff-a");
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const live = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.send();
+      for (let i = 0; i < 30 && !/x-backend-srv/.test(t.$("liveOut").textContent); i++) await t.wait(100);
+      return t.$("liveOut").textContent;`);
+    assert.match(live, /Set-Cookie/);
+    assert.match(live, /curl -i/);
+  } finally { g.close(); }
+});
 
 test("on 8140 the route lights rule-affinity, pool-affinity, srv-aff-a and srv-aff-b", { skip }, async () => {
   await open("en");
