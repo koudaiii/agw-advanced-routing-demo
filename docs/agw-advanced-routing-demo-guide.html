@@ -302,7 +302,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 
 <section id="prereq"><h2>2. Prerequisites <a class="hlink" href="#prereq" aria-label="Link to this heading">#</a></h2><ul>
 <li>An Azure subscription and permission to create a resource group</li>
-<li>Azure CLI (signed in with <code>az login</code>). This guide deploys with Bicep through <code>deploy.sh</code> (Bicep comes with <code>az</code>). The advanced routing commands (<code>az network application-gateway advanced-routing-set</code> / <code>advanced-routing-map</code>) are available in Azure CLI 2.92.0 and later; section 5.1 uses them to check the gateway</li>
+<li>Azure CLI (signed in with <code>az login</code>). This guide deploys with Bicep through <code>deploy.sh</code> (Bicep comes with <code>az</code>). The advanced routing commands (<code>az network application-gateway advanced-routing-set</code> / <code>advanced-routing-map</code>) are available in Azure CLI 2.92.0 and later; section 5.1 uses them to read the condition sets and rules. Do not change this gateway with the CLI (section 5.1)</li>
 <li>A bash environment (Azure Cloud Shell works). <code>deploy.sh</code> creates an SSH key (<code>~/.ssh/id_ed25519.pub</code>) when there is none</li>
 <li>A WAF_v2 Application Gateway is billed while it runs. Do the <a href="#cleanup">cleanup</a> after the demo</li></ul>
 </section>
@@ -589,6 +589,10 @@ AGW=$(az network application-gateway list -g $RG --query "[0].name" -o tsv)
 az network application-gateway advanced-routing-map list -g $RG --gateway-name $AGW -o table
 az network application-gateway advanced-routing-map rule list -g $RG --gateway-name $AGW --map-name advancedRoutingMap1 -o table
 az network application-gateway advanced-routing-set show -g $RG --gateway-name $AGW -n cs-tenant</code></pre>
+<p>These commands read the condition sets and the rules. They do not show the pool weights, the priority pools, or the server selection (Least Connections), because Azure CLI 2.93.0 uses an API version older than 2026-03-01, which has no such properties. Do not use the CLI's <code>update</code> or <code>create</code> commands on this gateway: on 2026-11-30, a no-op <code>advanced-routing-map rule update</code> (same priority) removed every multi-pool setting on the gateway, and port 8080 sent every request to <code>srv-canary</code> until <code>deploy.sh</code> ran again (#148). To change the gateway, run <code>deploy.sh</code>. To read the load-balancing settings, call API 2026-03-01 with <code>az rest</code>, as <code>e2e.sh</code> does:</p>
+<pre><code>ID=$(az network application-gateway show -g $RG -n $AGW --query id -o tsv)
+az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.advancedRoutingMaps"
+az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.backendAddressPools[].{name:name, serverSelection:properties.serverSelectionAlgorithm}"</code></pre>
 
 <h3 id="front-2">5.2 Sending from the simulator to the real gateway (browser limits) <a class="hlink" href="#front-2" aria-label="Link to this heading">#</a></h3>
 <p>The standalone page <a href="../agw-routing-simulator.html?lang=en"><code>agw-routing-simulator.html</code></a> simulates offline while "Gateway URL" at the top is empty. With a URL, it sends the request to the real gateway and shows the prediction next to the real response (and whether they match). Opened as a local file (file://), it can also send to an http gateway. The browser sets these limits.</p>
