@@ -649,6 +649,28 @@ test("header condition values are case-sensitive, as on the real gateway", { ski
   assert.match(r.upper, /pool-flag-off/);
 });
 
+// Regex conditions ignore case on the real gateway: when the template omits them, the gateway fills in
+// ignoreCase: true and negate: false (checked 2026-11-30 with e2e.sh A6d/A6f/A6g, #149). Exact values stay
+// case-sensitive (above), and so do query names and values.
+const setHeader = (name, value) => `for (const n of document.querySelectorAll("#headers input")) if (n.value === "${name}") { const v = n.parentElement.querySelectorAll("input")[1]; v.value = "${value}"; v.dispatchEvent(new Event("input")); }`;
+const regexCases = [
+  ["Path regex ^/app(/.*)?$ matches /APP/home", `t.preset("^Default$"); t.set("path", "/APP/home"); t.addHeader("X-Tenant-Id", "customer-1");`, /pool-tenant/],
+  ["Path regex ^/app(/.*)?$ matches /App/home", `t.preset("^Default$"); t.set("path", "/App/home"); t.addHeader("X-Tenant-Id", "customer-1");`, /pool-tenant/],
+  ["Path regex ^/api/orders(/.*)?$ matches /API/ORDERS/1", `t.preset("^Default$"); t.set("path", "/API/ORDERS/1"); t.addHeader("X-Api-Version", "2");`, /pool-api-v2/],
+  ["Header regex ^customer-[0-9]+$ matches CUSTOMER-1", `t.preset("^Default$"); t.set("path", "/app/home"); t.addHeader("X-Tenant-Id", "CUSTOMER-1");`, /pool-tenant/],
+  ["User-Agent regex (iPhone|Android) matches (IPHONE)", `t.preset("^Default$"); t.set("path", "/app/home"); ${setHeader("User-Agent", "Mozilla/5.0 (IPHONE)")}`, /pool-mobile/],
+  ["User-Agent regex (iPhone|Android) matches (iphone)", `t.preset("^Default$"); t.set("path", "/app/home"); ${setHeader("User-Agent", "Mozilla/5.0 (iphone)")}`, /pool-mobile/],
+  ["exact query value campaign=SUMMER does not match summer", `t.preset("^Default$"); t.set("path", "/landing"); t.set("query", "campaign=SUMMER");`, /pool-web/],
+  ["exact query name Campaign=summer does not match campaign", `t.preset("^Default$"); t.set("path", "/landing"); t.set("query", "Campaign=summer");`, /pool-web/],
+];
+for (const [name, setup, want] of regexCases) {
+  test(`case handling as on the real gateway: ${name}`, { skip }, async () => {
+    await open("en");
+    const s = await page(`${setup} await t.send(); return t.summary();`);
+    assert.match(s, want);
+  });
+}
+
 // The build guide and the e2e FAQ must fit a phone screen: nothing, not even a table of long error names,
 // may be wider than it (#137).
 for (const file of ["agw-advanced-routing-demo-guide.html", "agw-advanced-routing-demo-guide_ja.html",

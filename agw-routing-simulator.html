@@ -438,9 +438,11 @@ function actual(c, r, path) {
   return null;
 }
 // RE2 takes leading flags such as (?i) in the pattern; JavaScript RegExp takes them as flags instead.
+// Regex conditions ignore case: the gateway fills in ignoreCase: true when the template omits it (real gateway,
+// 2026-11-30, #149). Exact values (values) stay case-sensitive. ignoreCase: false and negate are not modeled (#152).
 function re2(pattern) {
   const m = /^\(\?([ims]+)\)/.exec(pattern);
-  return m ? new RegExp(pattern.slice(m[0].length), [...new Set(m[1])].join("")) : new RegExp(pattern);
+  return new RegExp(m ? pattern.slice(m[0].length) : pattern, [...new Set(["i", ...(m ? m[1] : "")])].join(""));
 }
 function matches(c, v) {
   if (v === null) return false;
