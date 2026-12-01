@@ -68,7 +68,7 @@ FRONTEND=<フロントエンド IP>:8080 ./canary-check.sh /app/home 100   # ポ
 
 デプロイには 15〜20 分ほどかかります (Application Gateway の作成と更新に時間がかかるため)。ブラウザーで `http://<フロントエンド IP>/app/home` を開くと、応答したサーバーのページが表示されます。ヘッダーを付ける場合は、curl かブラウザー拡張 (ModHeader など) を使います。
 
-デプロイは Bicep (`main.bicep`、ARM API `Microsoft.Network/applicationGateways@2026-03-01`) で行います。Advanced routing の CLI コマンド (`az network application-gateway advanced-routing-set` / `advanced-routing-map`) は、Azure CLI 2.92.0 以降で使えます。デプロイしたルールの確認に使います (ガイドの 5.1 を参照)。
+デプロイは Bicep (`main.bicep`、ARM API `Microsoft.Network/applicationGateways@2026-03-01`) で行います。Advanced routing の CLI コマンド (`az network application-gateway advanced-routing-set` / `advanced-routing-map`) は、Azure CLI 2.92.0 以降で使えます。デプロイした条件セットとルールの確認に使います (ガイドの 5.1 を参照)。プールの重み、優先度ベースのプール、Least Connections は表示されず、更新コマンドはこのゲートウェイに使えません (「補足」を参照。これらの設定は API 2026-03-01 の `az rest` で読みます。ガイドの 5.1 を参照)。
 
 ## リスナー
 

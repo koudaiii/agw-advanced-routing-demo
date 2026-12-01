@@ -68,7 +68,7 @@ FRONTEND=<frontend IP>:8080 ./canary-check.sh /app/home 100   # 100 requests to 
 
 Deployment takes about 15–20 minutes, because creating and updating an Application Gateway is slow. Open `http://<frontend IP>/app/home` in a browser to see the page of the server that answered. To add headers, use curl or a browser extension such as ModHeader.
 
-Deployment uses Bicep (`main.bicep`, ARM API `Microsoft.Network/applicationGateways@2026-03-01`). The advanced routing commands (`az network application-gateway advanced-routing-set` / `advanced-routing-map`) are available in Azure CLI 2.92.0 and later. Use them to check the deployed rules (see section 5.1 of the guide).
+Deployment uses Bicep (`main.bicep`, ARM API `Microsoft.Network/applicationGateways@2026-03-01`). The advanced routing commands (`az network application-gateway advanced-routing-set` / `advanced-routing-map`) are available in Azure CLI 2.92.0 and later. Use them to read the deployed condition sets and rules (see section 5.1 of the guide). They do not show the pool weights, priority pools, or Least Connections, and their update commands must not be used on this gateway (see Notes; read those settings with `az rest` at API 2026-03-01, guide section 5.1).
 
 ## The listeners
 
