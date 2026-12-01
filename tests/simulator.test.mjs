@@ -295,7 +295,8 @@ for (const lang of ["en", "ja"]) {
     const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); return t.prediction();`);
     assert.match(r, /pool-affinity/);
     assert.match(r, /ApplicationGatewayAffinity/);
-    assert.match(r, /curl .*-c .*-b|curl .*-b .*-c/);
+    // How the browser's requests behave belongs to the real-response side, not the prediction.
+    assert.doesNotMatch(r, /2 台に分かれ|spread over both servers/);
   });
 
   // The gateway's first answer carries the affinity cookie (confirmed on the real gateway 2026-12-01: no Secure).
@@ -474,6 +475,18 @@ test("a live srv-aff-a on 8140 shows pool-affinity › srv-aff-a", { skip }, asy
     await open("en");
     const r = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.testRequests(3); return t.$("testResult").textContent;`);
     assert.match(r, /pool-affinity › srv-aff-a: 3/);
+  } finally { g.close(); }
+});
+
+// After test requests on 8140, the real-response side says why they spread over both servers.
+test("8140 test requests explain on the real-response side that the browser sends no cookie", { skip }, async (t) => {
+  const g = await standIn(8140, "srv-aff-a");
+  if (!g) { t.skip("port 8140 is in use"); return; }
+  try {
+    await open("en");
+    const live = await page(`t.set("backendUrl", "http://127.0.0.1:8140"); await t.wait(300); t.preset("port 8140"); await t.testRequests(3); return t.$("liveOut").textContent;`);
+    assert.match(live, /spread over both servers/);
+    assert.match(live, /ApplicationGatewayAffinity/);
   } finally { g.close(); }
 });
 

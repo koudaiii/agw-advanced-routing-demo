@@ -941,10 +941,10 @@ function renderSim() {
     const how = sp.algo === "lc"
       ? L("Least Connections は、開いている接続が少ないサーバーを選ぶので、新しい要求は遅いサーバーを避けます。", "Least Connections picks the server with fewer open connections, so new requests avoid the slow server.")
       : L("Round Robin は、正常なサーバーに順番に配ります。応答時間や接続数は見ません。", "Round Robin sends requests to each healthy server in turn. It does not look at response time or open connections.");
-    // Cookie affinity (#144): the browser's test requests cannot carry the cookie, so show the curl way.
+    // Cookie affinity (#144): what the gateway does goes here; how the browser's requests behave is on the real-response side.
     const sticky = sp.affinity
-      ? L(" 最初の応答でゲートウェイが Cookie (ApplicationGatewayAffinity) を発行し、それを送り返す要求は同じサーバーに届きます。ブラウザーのテスト要求は Cookie を送れないので 2 台に分かれます。固定は curl で確かめます: curl -c jar -b jar http://<FRONTEND>:8140/app/home",
-          " The first answer sets a cookie (ApplicationGatewayAffinity); requests that send it back reach the same server. The browser's test requests cannot send the cookie, so they spread over both servers. Check the stickiness with curl: curl -c jar -b jar http://<FRONTEND>:8140/app/home")
+      ? L(" 最初の応答でゲートウェイが Cookie (ApplicationGatewayAffinity) を発行し、それを送り返す要求は同じサーバーに届きます。",
+          " The first answer sets a cookie (ApplicationGatewayAffinity); requests that send it back reach the same server.")
       : "";
     out.append(serverSelectBlock(d.port, null));
     // The gateway adds the affinity cookie to its answer (seen on the real gateway: Path=/, no Secure over HTTP).
@@ -972,7 +972,13 @@ function renderLive() {
   const out = $("liveOut"); out.replaceChildren();
   const l = state.live;
   $("liveH").parentElement.hidden = !isLive();
-  if (!isLive() || !l) return;
+  if (!isLive()) return;
+  // Port 8140 (cookie affinity): the browser neither sends the cookie nor reads Set-Cookie, so every request
+  // from this page, sent or a test request, is a first visit. Shown after test requests too (they leave l empty).
+  const affinityNote = state.sent && SERVER_SELECT_PORTS[Number(state.sent.port)]?.affinity ? el("p", { class: "note", text: L(
+    "ブラウザーからの要求は Cookie を送れず、ゲートウェイが発行した ApplicationGatewayAffinity の Cookie (Set-Cookie) も読めません。そのため、送信もテスト要求も毎回 Cookie なしとして扱われ、2 台に分かれます。同じサーバーに固定されることは、下の curl -i と Cookie 付きのコマンドで確かめます。",
+    "Requests from the browser cannot send the cookie, and the page cannot read the ApplicationGatewayAffinity cookie the gateway sets (Set-Cookie). So every request, sent or a test request, counts as one without the cookie and they spread over both servers. Check that the cookie keeps you on one server with the curl -i command and the Cookie command below.") }) : null;
+  if (!l) { if (affinityNote) out.append(affinityNote); return; }
   if (l.kind === "pending") { out.append(el("p", { class: "note", text: L("ゲートウェイへ送信中…", "Sending to the gateway…") })); return; }
   const meta = el("p", { class: "note", text: `${l.url}${l.ms !== undefined ? L(` ・ ${l.ms} ms`, ` · ${l.ms} ms`) : ""}` });
   const uaSkipped = (l.skipped || []).some((n) => n.trim().toLowerCase() === "user-agent");
@@ -1008,10 +1014,7 @@ function renderLive() {
   } else {
     out.append(statusBlock(l.status, l.statusText || "", l.server ? `${routeName(l.pool, l.server)} (x-backend-srv: ${l.server})` : L("x-backend-srv ヘッダーなし (デモ用バックエンドではないか、旧環境か、CORS の Expose-Headers 未設定)", "No x-backend-srv header (not the demo backend, an old deployment, or CORS Expose-Headers is missing)")));
   }
-  // Browsers never expose Set-Cookie to page scripts, so the affinity cookie cannot appear here.
-  if (SERVER_SELECT_PORTS[Number(l.port)]?.affinity) out.append(el("p", { class: "note", text: L(
-    "ブラウザーはページのスクリプトに Set-Cookie ヘッダーを渡さないため、ゲートウェイが発行した ApplicationGatewayAffinity の Cookie はここに表示されません。下の curl -i で応答ヘッダーを表示すると確認できます。その値は、さらに下の Cookie 付きのコマンドで送り返せます。",
-    "Browsers never pass the Set-Cookie header to page scripts, so the ApplicationGatewayAffinity cookie the gateway set cannot appear here. Run the curl -i command below to see it in the response headers, and send the value back with the Cookie command under it.") }));
+  if (affinityNote) out.append(affinityNote);
   out.append(meta, skipped);
 }
 function shq(v) { return `'${String(v).replace(/'/g, `'\\''`)}'`; }
