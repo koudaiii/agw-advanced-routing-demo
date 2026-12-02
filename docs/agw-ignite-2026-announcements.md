@@ -4,7 +4,7 @@ English | [日本語](agw-ignite-2026-announcements_ja.md) / [Web version](https
 
 As of November 26, 2026. Scope: the five 2026 items in Azure Updates with product "Application Gateway" and tag "Microsoft Ignite" (all public previews published on November 17, 2026, with Update Types "Microsoft Ignite" and "Feature").
 
-## Summary: five features that move routing, authentication, and data protection into the gateway
+## Summary of the five announcements
 
 The Application Gateway announcements at Ignite 2026 move decisions that apps and surrounding infrastructure used to make into the gateway. They cover four areas, scale platform, traffic control, identity, and data protection, with five items in all.
 
@@ -18,7 +18,7 @@ All five are public previews (no SLA, not recommended for production). Some come
 | 4 | Centralized user authentication + JWT validation (580418) | Identity | OIDC sign-in and JWT validation, with one policy applied to many gateways | Yes |
 | 5 | Confidential Compute (579649) | Data protection | The data plane runs in a TEE, protecting data even after decryption | No (enabled at creation) |
 
-## Overview: where in the gateway each feature works
+## Where each feature applies in the gateway
 
 #2 to #4 work at stages of request processing; #1 and #5 work on the gateway's platform itself.
 
@@ -40,7 +40,7 @@ Platform: Accelerated tier [#1] / Confidential Compute (TEE) [#5]
 * During the preview, the Accelerated tier cannot be combined with other preview features, including #2 to #5
 ```
 
-## 1. Accelerated deployment tier: faster scaling for new gateways
+## 1. Accelerated deployment tier
 
 The next-generation architecture of Application Gateway v2 can now be chosen as a new deployment tier, "Accelerated (preview)". Compared with the current tier, it cuts provisioning time by up to 50% and autoscaling time by up to 70%. It also supports scale-out in under a minute and longer connection draining. There is no extra charge; the billing model is the same as today.
 
@@ -61,7 +61,7 @@ Limits during the preview:
 
 Note: the Japanese Learn page (updated November 17, 2026) is older than the English page (updated November 25) and differs in the region list and limits. Check against the English page.
 
-## 2. Advanced routing rules: five condition types in one rule
+## 2. Advanced routing rules
 
 Routing that used to center on paths now also branches on attributes of the HTTP request. Rules are evaluated from the smallest priority; the request goes to the destination of the first matching rule (a backend pool or a redirect). If no rule matches, it goes to the default pool.
 
@@ -105,7 +105,7 @@ Conflicting information: the Learn overview page still has a sentence saying "on
 
 Use cases: A/B tests and canaries (header), API versioning (query / header), multitenancy (tenant ID header), read/write split (method), internal and partner paths (client IP), mobile split (User-Agent).
 
-## 3. Advanced load balancing: pool selection and server selection in two steps
+## 3. Advanced load balancing
 
 One rule can have several backend pools. The gateway first picks a pool, then a server in that pool. The two choices are independent; for example, "weighted between pools, least connections within a pool".
 
@@ -143,7 +143,7 @@ Design pitfalls:
 
 For AI: put a PTU (provisioned throughput) endpoint in the priority 1 pool and a pay-as-you-go endpoint in the priority 2 pool. Traffic goes to pay-as-you-go only when the provisioned side drops below the threshold. Clients need no change.
 
-## 4. Centralized user authentication + JWT validation: moving authentication from apps to the gateway
+## 4. Centralized user authentication + JWT validation
 
 One authentication policy can now be created and associated with routing rules on many gateways. Use OIDC user sign-in for browsers and JWT validation for APIs.
 
@@ -170,7 +170,7 @@ The earlier JWT validation preview:
 - Earlier policies keep working until the new centralized JWT validation is GA. There is no automatic migration
 - Use centralized policies for new configurations; users of the earlier preview should plan to reconfigure
 
-## 5. Confidential Compute: protecting data in a TEE even after decryption
+## 5. Confidential Compute
 
 The Application Gateway data plane runs in a hardware trusted execution environment (TEE), protecting data while the gateway decrypts and processes it. TLS termination, WAF, L7 routing, L4 proxy, load balancing, and monitoring work as before.
 
@@ -194,7 +194,7 @@ Client ──TLS──▶ Application Gateway (Confidential Compute)
 
 Fits: workloads with financial transactions, health information, personal data, or intellectual property, and extending the protection of confidential backends (such as Confidential VMs) to the app delivery layer.
 
-## Combination limits: four points to check before design
+## Combination limits
 
 1. Chosen only at creation: the Accelerated tier and Confidential Compute. To use them with an existing gateway, create a new one and move the configuration
 2. Try Accelerated on its own: during the preview, it cannot be combined with the WAF tier or other preview features, including #2 to #5
@@ -209,7 +209,7 @@ Fits: workloads with financial transactions, health information, personal data, 
 | #4 User authentication / JWT | Yes | Yes | — (HTTPS listeners only) | No | Not stated |
 | #5 Confidential Compute | No | Yes | Yes | — (platform feature) | Japan East only |
 
-## Next steps: a proof of concept per scenario
+## A proof of concept per scenario
 
 | Customer problem | Feature to try | First step |
 |---|---|---|
@@ -227,7 +227,7 @@ All of these are previews. Decide on production use after GA and the Learn updat
 - Public preview: Application Gateway for Containers Private ingress (576393), MCP gateway (576388), JWT validation (576382)
 - GA: Keyless TLS on Application Gateway with Azure Key Vault Managed HSM (577130)
 
-## Results in the demo environment: Advanced routing and load balancing on a real gateway
+## Results in the demo environment
 
 - Published: build guide https://koudaiii.com/agw-advanced-routing-demo/ , simulator and Bicep https://github.com/koudaiii/agw-advanced-routing-demo
 - Setup: WAF_v2 (capacity 1), 7 Basic listeners (:80 / :8080 / :8090 / :8100 / :8110 / :8120 / :8130), 4 Advanced rules and 3 Basic rules deployed with Bicep

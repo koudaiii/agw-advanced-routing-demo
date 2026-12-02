@@ -663,14 +663,14 @@
       <h2>3. バックエンドの作り方 <a class="hlink" href="#backend" aria-label="この見出しへのリンク">#</a></h2>
       <h3 id="backend-1">3.1 設計方針 <a class="hlink" href="#backend-1" aria-label="この見出しへのリンク">#</a></h3>
       <ul>
-        <li><strong>どのサーバーが応答したかが一目で分かる</strong>: サーバー名を大きく表示し、サーバーごとに色を変える。応答ヘッダー <code>x-backend-srv</code> にも入れて curl
-          で判定できるようにする</li>
-        <li><strong>ゲートウェイを通った証拠を見せる</strong>: 受信ヘッダーを全件表示し、App Gateway が付与する <code>x-forwarded-for</code> /
-          <code>x-forwarded-proto</code> / <code>x-forwarded-port</code> / <code>x-original-host</code> などを強調
+        <li>どのサーバーが応答したかがすぐ分かるように、サーバー名を大きく表示し、サーバーごとに色を変える。curl でも判定できるよう、応答ヘッダー
+          <code>x-backend-srv</code> にもサーバー名を入れる</li>
+        <li>要求がゲートウェイを通ったことが分かるように、受信ヘッダーをすべて表示し、App Gateway が付ける <code>x-forwarded-for</code> /
+          <code>x-forwarded-proto</code> / <code>x-forwarded-port</code> / <code>x-original-host</code> などを強調する
         </li>
-        <li><strong>1 ファイル・依存なし</strong>: Node.js 標準モジュールのみ。サーバーの違いは環境変数だけで表現</li>
-        <li><strong>ヘルス プローブ用エンドポイント</strong>: <code>/healthz</code> が 200 を返す</li>
-        <li><strong>安全な表示</strong>: 受信値はすべて HTML エスケープして表示 (ヘッダー経由の注入を防ぐ)</li>
+        <li>1 ファイルで、依存パッケージは使わない (Node.js の標準モジュールだけ)。サーバーごとの違いは環境変数だけで与える</li>
+        <li>ヘルス プローブ用に、<code>/healthz</code> で 200 を返す</li>
+        <li>受信した値はすべて HTML エスケープしてから表示する (ヘッダーに仕込んだ HTML やスクリプトを実行させない)</li>
       </ul>
 
       <h3 id="backend-2">3.2 エンドポイント <a class="hlink" href="#backend-2" aria-label="この見出しへのリンク">#</a></h3>
@@ -1146,7 +1146,7 @@ FRONTEND=&lt;フロントエンド IP&gt;:8130 ./lb-check.sh /app/home 100 6</co
       <pre><code>curl -s -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv                 # 交互に届く
 curl -s -c jar -b jar -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv   # 繰り返すと毎回同じサーバー</code></pre>
       <p class="note">シミュレーターのテスト要求はブラウザーから送るため Cookie を送れず、8140 番では 2 台に分かれて届きます。固定されることは、curl か
-        <code>deploy/e2e.sh</code> (C3〜C5。<a href="agw-e2e-faq_ja.html?lang=ja#affinity">FAQ</a> を参照) で見せてください。
+        <code>deploy/e2e.sh</code> (C3〜C5。<a href="agw-e2e-faq_ja.html?lang=ja#affinity">FAQ</a> を参照) で確かめてください。
       </p>
       <h3 id="agw-6">4.3 ポータルでヘッダーベースのルールを手動で作る (チュートリアルの手順) <a class="hlink" href="#agw-6"
           aria-label="この見出しへのリンク">#</a></h3>
@@ -1185,14 +1185,12 @@ curl -H "X-App-Version: v2" http://&lt;FRONTEND-IP&gt;/      # v2 のプール
 curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # 既定のプール</code></pre>
       <h4 id="agw-8">注意 (実際に起きた間違い) <a class="hlink" href="#agw-8" aria-label="この見出しへのリンク">#</a></h4>
       <ul>
-        <li><strong>条件セット名をヘッダー名の欄に入れると、一致しない</strong>: ヘッダー名が <code>V2-app-condition</code>
-          になると、<code>X-App-Version: v2</code> は一致せず、既定の振り分け先に送られる。ヘッダー名は必ず <code>X-App-Version</code>。</li>
-        <li><strong>既存のルールを変えると、動きが変わる</strong>: <code>partner</code> を <code>V2-app-routing</code> に変えて
-          <code>X-App-Version: v2</code> の条件を AND で追加すると、<code>X-Partner-Id</code> だけのリクエストは <code>pool-partner</code>
-          に届かなくなる。
+        <li>ヘッダー名の欄に条件セット名 (<code>V2-app-condition</code>) を入れてしまうと、<code>X-App-Version: v2</code>
+          の要求も一致せず、既定の振り分け先に送られる。ヘッダー名の欄には <code>X-App-Version</code> を入れる。</li>
+        <li>既存のルール <code>partner</code> を <code>V2-app-routing</code> に書き換えて <code>X-App-Version: v2</code> の条件を AND
+          で足すと、<code>X-Partner-Id</code> だけを付けた要求は <code>pool-partner</code> に届かなくなる。
         </li>
-        <li><strong>ポータルでの手作業は、再デプロイで消える</strong>: <code>deploy/main.bicep</code> の定義で作ったルールは、<code>deploy.sh</code>
-          を実行すると定義どおりに戻る。</li>
+        <li><code>deploy/main.bicep</code> で定義したルールをポータルで変えても、<code>deploy.sh</code> を実行すると定義どおりに戻る。</li>
       </ul>
     </section>
 

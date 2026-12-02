@@ -674,18 +674,16 @@
       <h2>3. How the backend is built <a class="hlink" href="#backend" aria-label="Link to this heading">#</a></h2>
       <h3 id="backend-1">3.1 Design <a class="hlink" href="#backend-1" aria-label="Link to this heading">#</a></h3>
       <ul>
-        <li><strong>You can see at a glance which server answered</strong>: the page shows the server name in large
-          type, in a different color per server. The name is also in the <code>x-backend-srv</code> response header, so
-          curl can check it</li>
-        <li><strong>It proves the request went through the gateway</strong>: the page lists every request header and
-          highlights the ones Application Gateway adds, such as <code>x-forwarded-for</code>,
-          <code>x-forwarded-proto</code>, <code>x-forwarded-port</code>, and <code>x-original-host</code>
+        <li>The page shows the server name in large type, in a different color per server, so the answering server is
+          easy to tell. The name is also in the <code>x-backend-srv</code> response header, so curl can check it</li>
+        <li>The page lists every request header and highlights the ones Application Gateway adds, such as
+          <code>x-forwarded-for</code>, <code>x-forwarded-proto</code>, <code>x-forwarded-port</code>, and
+          <code>x-original-host</code>, so it shows that the request went through the gateway
         </li>
-        <li><strong>One file, no dependencies</strong>: Node.js standard modules only. Servers differ only in
-          environment variables</li>
-        <li><strong>Health probe endpoint</strong>: <code>/healthz</code> returns 200</li>
-        <li><strong>Safe output</strong>: every received value is HTML-escaped before it is shown (no injection through
-          headers)</li>
+        <li>One file with no dependencies (Node.js standard modules only). Servers differ only in environment
+          variables</li>
+        <li>For the health probe, <code>/healthz</code> returns 200</li>
+        <li>Every received value is HTML-escaped before it is shown, so HTML or script sent in a header is not run</li>
       </ul>
 
       <h3 id="backend-2">3.2 Endpoints <a class="hlink" href="#backend-2" aria-label="Link to this heading">#</a></h3>
@@ -1235,15 +1233,15 @@ curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # default pool</cod
       <h4 id="agw-8">Mistakes that actually happened <a class="hlink" href="#agw-8"
           aria-label="Link to this heading">#</a></h4>
       <ul>
-        <li><strong>Typing the condition set name into the header name field makes the rule never match</strong>: when
-          the header name is <code>V2-app-condition</code>, <code>X-App-Version: v2</code> does not match and the
-          request goes to the default destination. The header name must be <code>X-App-Version</code>.</li>
-        <li><strong>Editing an existing rule changes its behavior</strong>: renaming <code>partner</code> to
-          <code>V2-app-routing</code> and adding the <code>X-App-Version: v2</code> condition (AND) means a request with
-          only <code>X-Partner-Id</code> no longer reaches <code>pool-partner</code>.
+        <li>With the condition set name (<code>V2-app-condition</code>) typed into the header name field, even
+          <code>X-App-Version: v2</code> does not match, and the request goes to the default destination. The header
+          name field takes <code>X-App-Version</code>.</li>
+        <li>Rewriting the existing rule <code>partner</code> as <code>V2-app-routing</code> and adding the
+          <code>X-App-Version: v2</code> condition (AND) means a request with only <code>X-Partner-Id</code> no longer
+          reaches <code>pool-partner</code>.
         </li>
-        <li><strong>Portal edits disappear on redeploy</strong>: rules defined in <code>deploy/main.bicep</code> go back
-          to their definition when <code>deploy.sh</code> runs.</li>
+        <li>Rules defined in <code>deploy/main.bicep</code> and changed in the portal go back to their definition when
+          <code>deploy.sh</code> runs.</li>
       </ul>
     </section>
 
