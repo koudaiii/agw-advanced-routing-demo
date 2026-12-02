@@ -6,6 +6,22 @@
 
 発表の内容は、Microsoft Ignite 2026 の Application Gateway の発表まとめを参照してください: [Markdown](docs/agw-ignite-2026-announcements_ja.md) / [Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements_ja.html)。
 
+**シミュレーター** (`agw-routing-simulator.html`。ファイルをブラウザーで開きます): 左で要求を選ぶと、経路図と予測に、どのプールのどのサーバーが応答するかが表示されます。ゲートウェイ URL を入れると実機にも要求を送り、実機の応答を予測と並べて表示します。
+
+![シミュレーター: 左に要求のプリセットと入力欄、中央にクライアントから WAF とルールを経てプールとサーバーに至る経路図、下に予測した応答](docs/images/simulator_ja.png)
+
+**構築ガイド** ([Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide_ja.html)、`docs/agw-advanced-routing-demo-guide_ja.html`): 構成、バックエンドとゲートウェイの作り方、デモの進め方をまとめています。
+
+![構築ガイドの冒頭。目次と構成図](docs/images/guide_ja.png)
+
+**実機確認の FAQ** ([Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html)、`docs/agw-e2e-faq_ja.html`): `deploy/e2e.sh` の実行のしかた、結果の読み方、確かめた内容をまとめています。
+
+![e2e.sh の FAQ の冒頭と目次](docs/images/faq_ja.png)
+
+## AI エージェントでワークショップを進める
+
+このリポジトリには、エージェント スキル `agw-advanced-routing-workshop` (`.agents/skills/agw-advanced-routing-workshop/SKILL_ja.md`。英語は `SKILL.md`) が入っています。前提条件の確認、デプロイ、`test.sh` と `e2e.sh`、期待する結果つきのライブ デモ、既知の問題、後片付けまで、ワークショップ全体の手順を AI コーディング エージェントに示します。`.claude/skills` は `.agents/skills` へのリンクなので、このリポジトリで Claude Code を起動すればスキルが見つかります。「Application Gateway の高度なルーティングのワークショップを進めて」「カナリアのデモをリハーサルしたい」のように普通の言葉で頼んでください。Azure の操作は費用と時間がかかるため、スキルはエージェントに、操作のたびに事前に確認するよう指示しています。
+
 ## 概念図
 
 図は Microsoft Learn の [Azure Application Gateway の高度なルーティングルール (プレビュー)](https://learn.microsoft.com/ja-jp/azure/application-gateway/advanced-rules) から引用しています。
@@ -54,6 +70,8 @@
 | `deploy/lb-check.sh` | 指定した URI に件数分 (既定は同時 6 件) 送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。サーバー選択は `FRONTEND=<IP>:8110`、`:8120`、`:8130` |
 | `deploy/test.sh` | シミュレーターのシナリオを curl で実機に送り、応答したサーバーを一覧表示します |
 | `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `FRONTEND=<IP> ./e2e.sh`。実行のしかたと結果の読み方は [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html) (`docs/agw-e2e-faq_ja.html`) |
+| `.agents/skills/agw-advanced-routing-workshop/` | ワークショップを進めるためのエージェント スキル (「AI エージェントでワークショップを進める」を参照)。`.claude/skills` はここへのリンクです |
+| `docs/images/` | この README で使うスクリーンショット |
 | `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイドと Ignite 2026 の発表まとめだけを GitHub Pages で公開します。シミュレーターは任意の URL に多数の要求を送れるため公開せず、シミュレーターへのリンクはこのリポジトリ内のファイルを指します。トップ ページ (`index.html`) は英語ガイドのコピーで、日本語のブラウザーでは日本語ガイドを開きます。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、シミュレーターを含むリポジトリ全体が公開されます |
 
 ## 手順

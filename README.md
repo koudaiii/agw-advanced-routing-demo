@@ -6,6 +6,22 @@ A demo of [Azure Application Gateway advanced routing rules (preview)](https://l
 
 For what was announced, see the summary of the Application Gateway announcements at Microsoft Ignite 2026: [Markdown](docs/agw-ignite-2026-announcements.md) / [web page](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements.html).
 
+**Simulator** (`agw-routing-simulator.html`, open the file in a browser): pick a request on the left; the route diagram and the prediction show which pool and server answer it. With a gateway URL, it also sends the request and shows the real response next to the prediction.
+
+![The simulator: request presets and form on the left, the route diagram from client through WAF and rules to pools and servers, and the predicted response](docs/images/simulator.png)
+
+**Build guide** ([web page](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide.html), `docs/agw-advanced-routing-demo-guide.html`): the architecture, how to build the backend and the gateway, and how to run the demo.
+
+![The top of the build guide with its table of contents and architecture diagram](docs/images/guide.png)
+
+**FAQ on the real-gateway checks** ([web page](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html), `docs/agw-e2e-faq.html`): how to run `deploy/e2e.sh`, how to read its results, and what was checked.
+
+![The top of the e2e.sh FAQ with its table of contents](docs/images/faq.png)
+
+## Running the workshop with an AI agent
+
+The repository ships an agent skill, `agw-advanced-routing-workshop` (`.agents/skills/agw-advanced-routing-workshop/SKILL.md`; Japanese: `SKILL_ja.md`). It walks an AI coding agent through the whole workshop: prerequisites, deploy, `test.sh` and `e2e.sh`, the live demos with their expected results, known issues, and cleanup. `.claude/skills` links to `.agents/skills`, so Claude Code finds it when started in this repository. Ask in plain words, for example "run the Application Gateway advanced routing workshop" or "rehearse the canary demo". The skill tells the agent to ask before every Azure operation, because each one costs money and takes minutes.
+
 ## Concepts
 
 The diagrams are from Microsoft Learn: [What is Azure Application Gateway advanced routing rules (Preview)?](https://learn.microsoft.com/en-us/azure/application-gateway/advanced-rules)
@@ -54,6 +70,8 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 | `deploy/lb-check.sh` | Sends N requests to one URI, 6 at a time by default, and prints the count, share, and average time per server, then the total time. For server selection use `FRONTEND=<IP>:8110`, `:8120`, or `:8130` |
 | `deploy/test.sh` | Sends the simulator's scenarios to the real gateway with curl and lists which server answered. |
 | `deploy/e2e.sh` | End-to-end checks on the real gateway for behavior the simulator assumes: rule overlap, case, duplicate headers, path normalization, query strings, WAF on every listener, and pool selection counts. Prints PASS / FAIL / OBSERVE (not yet confirmed). It does not change the gateway: `FRONTEND=<IP> ./e2e.sh`. How to run it and read the results: [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html) (`docs/agw-e2e-faq.html`) |
+| `.agents/skills/agw-advanced-routing-workshop/` | Agent skill for running the workshop (see "Running the workshop with an AI agent"). `.claude/skills` links here |
+| `docs/images/` | Screenshots used in this README |
 | `.github/workflows/pages.yml` / `.github/pages/build.sh` | Publishes only the build guide and the Ignite 2026 summary to GitHub Pages. The simulator is not published, because it can send many requests to any URL; links to it point to its file in this repository. The top page (`index.html`) is a copy of the English guide; it opens the Japanese guide in a Japanese browser. Needs Settings → Pages → Source: "GitHub Actions"; with "Deploy from a branch", the whole repository, including the simulator, would be published |
 
 ## Steps
