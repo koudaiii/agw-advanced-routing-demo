@@ -15,7 +15,7 @@ function headings(file) {
   const html = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   const list = [...html.matchAll(/<h([1-4])([^>]*)>([\s\S]*?)<\/h\1>/g)].map((m) => {
-    const link = m[3].match(/<a class="hlink" href="#([^"]+)"[^>]*>/);
+    const link = m[3].match(/<a\s+class="hlink"\s+href="#([^"]+)"[^>]*>/);
     return { level: m[1], text: m[3].replace(/<[^>]+>/g, "").trim(), target: link && link[1] };
   });
   return { ids, list };
