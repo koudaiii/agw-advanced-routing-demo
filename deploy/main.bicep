@@ -29,7 +29,8 @@ var mapName = 'advancedRoutingMap1'
 var canaryMapName = 'canaryMap'
 var priorityMapName = 'priorityMap'
 var flagMapName = 'flagMap'
-// VM 2 runs the new version (srv-canary, port 8080 like srv-web) and the dedicated processes for
+// VM 2 runs the new version (srv-canary, port 8080 like srv-web), the second server of cookie affinity
+// (srv-aff-b, 8084) and server selection (srv-fast 8086, srv-rr-b 8087), and the dedicated processes for
 // priority-based selection (srv-primary, 8088) and the feature flag (srv-flag-on, 8089).
 var vm2Ip = '192.168.1.11'
 var canaryVmName = '${vmName}-canary'

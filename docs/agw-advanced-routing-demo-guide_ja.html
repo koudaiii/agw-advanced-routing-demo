@@ -394,12 +394,12 @@
           <desc id="dg-d">シミュレーター、デモ端末、Public IP と 8 つの Basic リスナー (listener-http :80、listener-canary
             :8080、listener-priority :8090、listener-flag :8100、listener-rr :8110、listener-rr-slow :8120、listener-lc
             :8130, listener-affinity :8140)、WAF のあとに 3 列が続く。ルール: rule1 (advancedRoutingMap1)、rule-canary
-            (canaryMap)、rule-priority (priorityMap)、rule-flag (flagMap)、Basic のルール rule-rr、rule-rr-slow、rule-lc。プール
+            (canaryMap)、rule-priority (priorityMap)、rule-flag (flagMap)、Basic のルール rule-rr、rule-rr-slow、rule-lc、rule-affinity。プール
             (Portal の名前):
-            pool-primary、pool-canary、pool-flag-on、pool-rr、pool-rr-slow、pool-lc、pool-flag-off、pool-standby、pool-web、pool-partner、pool-tenant、pool-api-v2、pool-mobile。サーバー:
-            VM 2 (srv-primary、srv-canary、srv-flag-on、srv-rr-b、srv-fast) と VM 1
-            (srv-slow、srv-rr-a、srv-flag-off、srv-standby、srv-web、srv-partner、srv-tenant、srv-api-v2、srv-mobile)。pool-rr には
-            srv-rr-a と srv-rr-b、pool-rr-slow と pool-lc には srv-slow と srv-fast が入る。rule1 からリダイレクトへは点線で結ぶ。</desc>
+            pool-primary、pool-canary、pool-flag-on、pool-rr、pool-rr-slow、pool-lc、pool-affinity、pool-flag-off、pool-standby、pool-web、pool-partner、pool-tenant、pool-api-v2、pool-mobile。サーバー:
+            VM 2 (srv-primary、srv-canary、srv-flag-on、srv-rr-b、srv-fast、srv-aff-b) と VM 1
+            (srv-slow、srv-rr-a、srv-flag-off、srv-standby、srv-web、srv-partner、srv-tenant、srv-api-v2、srv-mobile、srv-aff-a)。pool-rr には
+            srv-rr-a と srv-rr-b、pool-rr-slow と pool-lc には srv-slow と srv-fast、pool-affinity には srv-aff-a と srv-aff-b が入る。rule1 からリダイレクトへは点線で結ぶ。</desc>
           <defs>
             <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
               orient="auto-start-reverse">
@@ -635,8 +635,8 @@
           <tr>
             <td>バックエンド</td>
             <td>どのサーバーが応答したか・受信ヘッダーを表示する</td>
-            <td>VM 1: Node.js プロセス × 9 (ポート 8080–8083、8085、サーバー選択用の 8086 / 8087、優先度と機能フラグ用の 8088 / 8089)。VM 2: × 5
-              (カナリアの 8080、8086 / 8087、8088 / 8089)</td>
+            <td>VM 1: Node.js プロセス × 10 (ポート 8080–8083、8085、Cookie アフィニティ用の 8084、サーバー選択用の 8086 / 8087、優先度と機能フラグ用の 8088 / 8089)。VM 2: × 6
+              (カナリアの 8080、8084、8086 / 8087、8088 / 8089)</td>
           </tr>
         </tbody>
       </table>
@@ -837,9 +837,9 @@ curl -i -H &quot;X-Tenant-Id: customer-1024&quot; http://localhost:8082/app/dash
       <p><code>deploy/make-cloud-init.sh</code> が、VM ごとに 1 つずつ初期化ファイルを生成します (<code>deploy.sh</code> が実行します)。引数で入力
         (サーバー定義) と出力ファイルを指定します。</p>
       <ul>
-        <li><code>cloud-init.yaml</code>: VM 1 用。<code>backend/pools.conf</code> の 9 プロセス (ポート 8080–8083、8085–8089)</li>
+        <li><code>cloud-init.yaml</code>: VM 1 用。<code>backend/pools.conf</code> の 10 プロセス (ポート 8080–8089)</li>
         <li><code>cloud-init-canary.yaml</code>: VM 2 用 (カナリア)。<code>backend/pools-canary.conf</code> の
-          <code>srv-canary</code> (ポート 8080)、<code>srv-fast</code> (8086)、<code>srv-rr-b</code>
+          <code>srv-canary</code> (ポート 8080)、<code>srv-aff-b</code> (8084)、<code>srv-fast</code> (8086)、<code>srv-rr-b</code>
           (8087)、<code>srv-primary</code> (8088)、<code>srv-flag-on</code> (8089)
         </li>
       </ul>
@@ -887,12 +887,12 @@ DynamicUser=yes</code></pre>
           </tr>
           <tr>
             <td>バックエンド VM 1</td>
-            <td>固定 IP 192.168.1.10。Node.js プロセス × 9 (ポート 8080–8083、8085–8089)。cloud-init で <code>server.js</code> を配置
+            <td>固定 IP 192.168.1.10。Node.js プロセス × 10 (ポート 8080–8089)。cloud-init で <code>server.js</code> を配置
             </td>
           </tr>
           <tr>
             <td>カナリア VM 2</td>
-            <td>固定 IP 192.168.1.11。Node.js プロセス × 5 (<code>srv-canary</code> 8080、<code>srv-fast</code>
+            <td>固定 IP 192.168.1.11。Node.js プロセス × 6 (<code>srv-canary</code> 8080、<code>srv-aff-b</code> 8084、<code>srv-fast</code>
               8086、<code>srv-rr-b</code> 8087、<code>srv-primary</code> 8088、<code>srv-flag-on</code> 8089)</td>
           </tr>
           <tr>
@@ -917,10 +917,10 @@ DynamicUser=yes</code></pre>
           </tr>
           <tr>
             <td>プローブ・プール・バックエンド設定</td>
-            <td>プローブ <code>healthz</code>。プール 10 個
+            <td>プローブ <code>healthz</code>。プールは 14 個で、このうち 10 個
               (<code>pool-web</code>、<code>pool-partner</code>、<code>pool-tenant</code>、<code>pool-api-v2</code>、<code>pool-canary</code>、<code>pool-mobile</code>、優先度ベース用の
               <code>pool-primary</code> / <code>pool-standby</code> (8088)、機能フラグ用の <code>pool-flag-on</code> /
-              <code>pool-flag-off</code> (8089)) と、それぞれ専用のプロセスに向けたバックエンド設定 <code>hs-&lt;pool&gt;</code>
+              <code>pool-flag-off</code> (8089)) と、それぞれ専用のプロセスに向けたバックエンド設定 <code>hs-&lt;pool&gt;</code>。残りの 4 個 (<code>pool-rr</code>、<code>pool-rr-slow</code>、<code>pool-lc</code>、<code>pool-affinity</code>) は、下のポート 8110〜8140 の行を参照
             </td>
           </tr>
           <tr>
