@@ -395,11 +395,12 @@
             listener-canary :8080, listener-priority :8090, listener-flag :8100, listener-rr :8110, listener-rr-slow
             :8120, listener-lc :8130, listener-affinity :8140); WAF; then three columns. Rules: rule1
             (advancedRoutingMap1), rule-canary (canaryMap), rule-priority (priorityMap), rule-flag (flagMap), and the
-            Basic rules rule-rr, rule-rr-slow, rule-lc. Pools (Portal names): pool-primary, pool-canary, pool-flag-on,
-            pool-rr, pool-rr-slow, pool-lc, pool-flag-off, pool-standby, pool-web, pool-partner, pool-tenant,
-            pool-api-v2, pool-mobile. Servers: VM 2 (srv-primary, srv-canary, srv-flag-on, srv-rr-b, srv-fast) and VM 1
-            (srv-slow, srv-rr-a, srv-flag-off, srv-standby, srv-web, srv-partner, srv-tenant, srv-api-v2, srv-mobile).
-            pool-rr holds srv-rr-a and srv-rr-b; pool-rr-slow and pool-lc both hold srv-slow and srv-fast. A dashed line
+            Basic rules rule-rr, rule-rr-slow, rule-lc, rule-affinity. Pools (Portal names): pool-primary, pool-canary, pool-flag-on,
+            pool-rr, pool-rr-slow, pool-lc, pool-affinity, pool-flag-off, pool-standby, pool-web, pool-partner, pool-tenant,
+            pool-api-v2, pool-mobile. Servers: VM 2 (srv-primary, srv-canary, srv-flag-on, srv-rr-b, srv-fast, srv-aff-b) and VM 1
+            (srv-slow, srv-rr-a, srv-flag-off, srv-standby, srv-web, srv-partner, srv-tenant, srv-api-v2, srv-mobile,
+            srv-aff-a).
+            pool-rr holds srv-rr-a and srv-rr-b; pool-rr-slow and pool-lc both hold srv-slow and srv-fast; pool-affinity holds srv-aff-a and srv-aff-b. A dashed line
             goes from rule1 to the redirect.</desc>
           <defs>
             <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
@@ -641,8 +642,9 @@
           <tr>
             <td>Backend</td>
             <td>Shows which server answered and the request headers it received</td>
-            <td>VM 1: nine Node.js processes (ports 8080–8083, 8085, 8086 / 8087 for server selection, and 8088 / 8089
-              for priority and the feature flag). VM 2: five (the canary on 8080, 8086 / 8087, and 8088 / 8089)</td>
+            <td>VM 1: ten Node.js processes (ports 8080–8083, 8085, 8084 for cookie affinity, 8086 / 8087 for server
+              selection, and 8088 / 8089 for priority and the feature flag). VM 2: six (the canary on 8080, 8084, 8086 /
+              8087, and 8088 / 8089)</td>
           </tr>
         </tbody>
       </table>
@@ -857,11 +859,11 @@ curl -i -H "X-Tenant-Id: customer-1024" http://localhost:8082/app/dashboard</cod
       <p><code>deploy/make-cloud-init.sh</code> generates one bootstrap file per VM (<code>deploy.sh</code> runs it).
         Its arguments are the input (server definitions) and the output file.</p>
       <ul>
-        <li><code>cloud-init.yaml</code>: for VM 1. The nine processes of <code>backend/pools.conf</code> (ports
-          8080–8083, 8085–8089)</li>
+        <li><code>cloud-init.yaml</code>: for VM 1. The ten processes of <code>backend/pools.conf</code> (ports
+          8080–8089)</li>
         <li><code>cloud-init-canary.yaml</code>: for VM 2 (canary). <code>srv-canary</code> (port 8080),
-          <code>srv-fast</code> (8086), <code>srv-rr-b</code> (8087), <code>srv-primary</code> (8088), and
-          <code>srv-flag-on</code> (8089) from <code>backend/pools-canary.conf</code>
+          <code>srv-aff-b</code> (8084), <code>srv-fast</code> (8086), <code>srv-rr-b</code> (8087),
+          <code>srv-primary</code> (8088), and <code>srv-flag-on</code> (8089) from <code>backend/pools-canary.conf</code>
         </li>
       </ul>
       <p>Both do these three things.</p>
@@ -914,13 +916,13 @@ DynamicUser=yes</code></pre>
           </tr>
           <tr>
             <td>Backend VM 1</td>
-            <td>Static IP 192.168.1.10. Nine Node.js processes (ports 8080–8083, 8085–8089). cloud-init installs
+            <td>Static IP 192.168.1.10. Ten Node.js processes (ports 8080–8089). cloud-init installs
               <code>server.js</code>
             </td>
           </tr>
           <tr>
             <td>Canary VM 2</td>
-            <td>Static IP 192.168.1.11. Five Node.js processes (<code>srv-canary</code> 8080, <code>srv-fast</code>
+            <td>Static IP 192.168.1.11. Six Node.js processes (<code>srv-canary</code> 8080, <code>srv-aff-b</code> 8084, <code>srv-fast</code>
               8086, <code>srv-rr-b</code> 8087, <code>srv-primary</code> 8088, <code>srv-flag-on</code> 8089)</td>
           </tr>
           <tr>
@@ -945,11 +947,13 @@ DynamicUser=yes</code></pre>
           </tr>
           <tr>
             <td>Probe, pools, backend settings</td>
-            <td>Probe <code>healthz</code>. Ten pools (<code>pool-web</code>, <code>pool-partner</code>,
+            <td>Probe <code>healthz</code>. Fourteen pools. Ten of them (<code>pool-web</code>, <code>pool-partner</code>,
               <code>pool-tenant</code>, <code>pool-api-v2</code>, <code>pool-canary</code>, <code>pool-mobile</code>,
               and <code>pool-primary</code> / <code>pool-standby</code> (8088) for priority-based selection and
               <code>pool-flag-on</code> / <code>pool-flag-off</code> (8089) for the feature flag), each with backend
-              settings <code>hs-&lt;pool&gt;</code> on its own process
+              settings <code>hs-&lt;pool&gt;</code> on its own process. The other four (<code>pool-rr</code>,
+              <code>pool-rr-slow</code>, <code>pool-lc</code>, <code>pool-affinity</code>) are in the rows for ports
+              8110–8140 below
             </td>
           </tr>
           <tr>
