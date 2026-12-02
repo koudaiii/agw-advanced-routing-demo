@@ -1,329 +1,720 @@
 <!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<script>
-// Language: ?lang=ja|en wins; otherwise Japanese only when the browser language is ja*. This file is the "en" version.
-(function(){var me="en",other="agw-advanced-routing-demo-guide_ja.html";
-var q=new URLSearchParams(location.search).get("lang"),chosen=q==="ja"||q==="en";
-var want=chosen?q:((navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en");
-if(want!==me)location.replace(other+(chosen?"?lang="+q:"")+location.hash)})();
-</script>
-<title>Application Gateway Advanced Routing demo environment — build guide</title>
-<style>
-/* Blog theme (colors and typefaces of the Jekyll blog-theme) */
-:root{
-  --bg:#faf8f3;--fg:#191919;--muted:rgba(25,25,25,.66);
-  --line:rgba(25,25,25,.30);--line-soft:rgba(25,25,25,.16);
-  --soft:#f1ece2;--card:#fffdf8;--code:#f1ece2;
-  --accent:#7d5a4c;--accent-hi:#a4614f;--logo:#5c4f43;
-  --note:#f5ead6;--note-line:#d6bb8d;
-  --sans:"Segoe Sans","Segoe UI Variable Text","Segoe UI",Arial,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
-  --serif:"Segoe Serif",Georgia,"Yu Mincho","YuMincho","Hiragino Mincho ProN",serif;
-  --g1:linear-gradient(118deg,#85939f 0%,#5e8aa3 30%,#658da5 45%,#919597 68%,#d6bb8d 100%);
-  --g3:linear-gradient(135deg,#efe4d2 0%,#d6bb8d 45%,#a89f92 100%);
-}
-html{background:var(--bg);color-scheme:light}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.75;font-size:15px;-webkit-font-smoothing:antialiased}
-main{max-inline-size:980px;margin-inline:auto;padding-block:48px 96px;padding-inline:clamp(28px,7vw,96px)}
-header{position:relative;padding-block-start:28px}
-header::before{content:"";position:absolute;inset-block-start:0;inset-inline:0;block-size:6px;border-radius:999px;background:var(--g1)}
-.eyebrow{color:var(--logo);font-size:13px;letter-spacing:.04em;margin:0}
-h1{font:400 clamp(28px,4vw,38px)/1.25 var(--serif);letter-spacing:-.02em;margin-block:8px 14px}
-h2{font:400 24px/1.35 var(--serif);letter-spacing:.01em;margin-block:56px 14px;padding-block-end:8px;border-block-end:1px solid var(--line)}
-h3{font:400 18px/1.45 var(--serif);margin-block:30px 8px}
-.lead{font-size:16px;margin-block:0 10px}
-.meta{color:var(--muted);font-size:13px}
-nav{background:var(--soft);border:0;border-radius:16px;padding:6px 24px 16px;margin-block-start:28px}
-nav h2{border:0;margin-block:14px 0 4px;font-size:17px}
-nav ol{columns:2;margin-block:6px}
-a{color:var(--accent);text-underline-offset:3px}
-a:hover{color:var(--accent-hi)}
-code{font-family:ui-monospace,SFMono-Regular,Consolas,"BIZ UDGothic",monospace;font-size:.9em;background:var(--soft);padding-inline:5px;border-radius:4px}
-pre{background:var(--code);border:0;border-radius:12px;padding:16px 20px;overflow-x:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
-pre code{background:none;padding:0;font-size:inherit}
-table{border-collapse:collapse;inline-size:100%;margin-block:14px;font-size:14px}
-th,td{border-block-end:1px solid var(--line-soft);padding:8px 10px;text-align:start;vertical-align:top}
-th,td{overflow-wrap:anywhere}
-thead th{border-block-end:1px solid var(--line);font-weight:600;color:var(--logo)}
-.note{background:var(--note);border-inline-start:3px solid var(--note-line);padding:10px 16px;border-radius:0 12px 12px 0;font-size:14px}
-.diagram{margin:20px 0}
-.diagram svg{inline-size:100%;block-size:auto;background:var(--card);border:1px solid var(--line-soft);border-radius:16px}
-.diagram figcaption{font-size:13px;color:var(--muted);margin-block-start:8px}
-.box{fill:var(--bg);stroke:var(--logo);stroke-width:1.3}
-.ln{stroke:var(--accent);stroke-width:2;fill:none}
-.dash{stroke-dasharray:6 5;stroke:var(--muted)}
-.ink{fill:var(--accent)}
-svg text{fill:var(--fg);text-anchor:middle;font-size:12px;font-family:var(--sans)}
-svg .h{font-weight:700;font-size:14px}
-svg .m{font-family:ui-monospace,Consolas,monospace;font-size:12px}
-svg .l{text-anchor:start}
-svg .r{text-anchor:end}
-svg .b{font-weight:700}
-@media (max-width:600px){
-  main{padding-inline:16px}
-  nav ol{columns:1}
-  h2{margin-block:44px 12px}
-}
-@media print{body{font-size:11pt}main{padding:0}nav{break-after:page}pre,table,figure{break-inside:avoid}a{color:inherit}header::before{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
-/* Heading self-links: copy a URL to the heading */
-.hlink{margin-inline-start:.35em;color:var(--muted);text-decoration:none;font-family:var(--sans);font-weight:400;opacity:0;transition:opacity .15s}
-h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-visible{opacity:1}
-.hlink:hover{color:var(--accent-hi)}
-@media (hover:none){.hlink{opacity:.55}}
-@media print{.hlink{display:none}}
-</style></head>
-<body><main>
-<header>
-<p class="meta"><a href="https://github.com/koudaiii/agw-advanced-routing-demo">GitHub: koudaiii/agw-advanced-routing-demo</a> · English | <a href="agw-advanced-routing-demo-guide_ja.html?lang=ja" lang="ja" hreflang="ja">日本語</a></p>
-<p class="eyebrow">Build guide</p>
-<h1 id="top">Application Gateway Advanced Routing demo environment <a class="hlink" href="#top" aria-label="Link to this heading">#</a></h1>
-<p class="lead">How to demonstrate Advanced routing rules (preview) on a real gateway: the simulator is the front end that explains and drives the demo, and a real Application Gateway with backends answers the requests.</p>
-<p class="meta">Related: <a href="../agw-routing-simulator.html?lang=en">Simulator</a> · <a href="agw-ignite-2026-announcements.html?lang=en">Microsoft Ignite 2026: Azure Application Gateway announcements</a></p>
-<p class="meta">Repository: <code>agw-advanced-routing-demo/</code> · Simulator: App Gateway Routing Simulator · Created: 2026-11-18</p>
-</header>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Language: ?lang=ja|en wins; otherwise Japanese only when the browser language is ja*. This file is the "en" version.
+    (function () {
+      var me = "en", other = "agw-advanced-routing-demo-guide_ja.html";
+      var q = new URLSearchParams(location.search).get("lang"), chosen = q === "ja" || q === "en";
+      var want = chosen ? q : ((navigator.language || "en").toLowerCase().indexOf("ja") === 0 ? "ja" : "en");
+      if (want !== me) location.replace(other + (chosen ? "?lang=" + q : "") + location.hash)
+    })();
+  </script>
+  <title>Application Gateway Advanced Routing demo environment — build guide</title>
+  <style>
+    /* Blog theme (colors and typefaces of the Jekyll blog-theme) */
+    :root {
+      --bg: #faf8f3;
+      --fg: #191919;
+      --muted: rgba(25, 25, 25, .66);
+      --line: rgba(25, 25, 25, .30);
+      --line-soft: rgba(25, 25, 25, .16);
+      --soft: #f1ece2;
+      --card: #fffdf8;
+      --code: #f1ece2;
+      --accent: #7d5a4c;
+      --accent-hi: #a4614f;
+      --logo: #5c4f43;
+      --note: #f5ead6;
+      --note-line: #d6bb8d;
+      --sans: "Segoe Sans", "Segoe UI Variable Text", "Segoe UI", Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+      --serif: "Segoe Serif", Georgia, "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+      --g1: linear-gradient(118deg, #85939f 0%, #5e8aa3 30%, #658da5 45%, #919597 68%, #d6bb8d 100%);
+      --g3: linear-gradient(135deg, #efe4d2 0%, #d6bb8d 45%, #a89f92 100%);
+    }
 
-<nav aria-label="Contents"><h2 id="contents">Contents <a class="hlink" href="#contents" aria-label="Link to this heading">#</a></h2><ol>
-<li><a href="#arch">Architecture</a></li><li><a href="#prereq">Prerequisites</a></li><li><a href="#backend">How the backend is built</a></li>
-<li><a href="#agw">Building the Application Gateway</a></li><li><a href="#front">Using the simulator as the front end</a></li>
-<li><a href="#demo">Running the demo</a></li><li><a href="#trouble">Troubleshooting</a></li><li><a href="#notes">Limits and notes</a></li><li><a href="#cleanup">Cleanup</a></li><li><a href="#refs">References</a></li></ol></nav>
+    html {
+      background: var(--bg);
+      color-scheme: light
+    }
 
-<section id="arch"><h2>1. Architecture <a class="hlink" href="#arch" aria-label="Link to this heading">#</a></h2>
+    * {
+      box-sizing: border-box
+    }
 
-<figure class="diagram">
-<svg viewBox="0 0 960 740" role="img" aria-labelledby="dg-t dg-d">
-<title id="dg-t">Overall architecture of the demo environment</title>
-<desc id="dg-d">Simulator and demo client; public IP with eight Basic listeners (listener-http :80, listener-canary :8080, listener-priority :8090, listener-flag :8100, listener-rr :8110, listener-rr-slow :8120, listener-lc :8130, listener-affinity :8140); WAF; then three columns. Rules: rule1 (advancedRoutingMap1), rule-canary (canaryMap), rule-priority (priorityMap), rule-flag (flagMap), and the Basic rules rule-rr, rule-rr-slow, rule-lc. Pools (Portal names): pool-primary, pool-canary, pool-flag-on, pool-rr, pool-rr-slow, pool-lc, pool-flag-off, pool-standby, pool-web, pool-partner, pool-tenant, pool-api-v2, pool-mobile. Servers: VM 2 (srv-primary, srv-canary, srv-flag-on, srv-rr-b, srv-fast) and VM 1 (srv-slow, srv-rr-a, srv-flag-off, srv-standby, srv-web, srv-partner, srv-tenant, srv-api-v2, srv-mobile). pool-rr holds srv-rr-a and srv-rr-b; pool-rr-slow and pool-lc both hold srv-slow and srv-fast. A dashed line goes from rule1 to the redirect.</desc>
-<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ink"/></marker></defs>
-<rect x="10" y="10" width="186" height="90" rx="8" class="box"/>
-<text x="103" y="32" class="h">Simulator</text>
-<text x="103" y="51">Front end (HTML)</text>
-<text x="103" y="70">Rules and route diagram</text>
-<text x="103" y="89">Sends test requests</text>
-<path d="M40 100 C40 100,40 140,40 140" class="ln dash" marker-end="url(#ar)" stroke-dasharray="6 5"/>
-<text x="50" y="124" class="l">copy the curl command</text>
-<rect x="10" y="144" width="186" height="68" rx="8" class="box"/>
-<text x="103" y="166" class="h">Demo client</text>
-<text x="103" y="185">curl / browser</text>
-<text x="103" y="204">(source IP)</text>
-<path d="M103 212 C103 212,103 238,103 238" class="ln" marker-end="url(#ar)"/>
-<rect x="10" y="240" width="186" height="198" rx="8" class="box"/>
-<text x="103" y="262" class="h">Public IP</text>
-<text x="103" y="281">Application Gateway</text>
-<text x="103" y="302">listener-http :80</text>
-<text x="103" y="320">listener-canary :8080</text>
-<text x="103" y="338">listener-priority :8090</text>
-<text x="103" y="356">listener-flag :8100</text>
-<text x="103" y="374">listener-rr :8110</text>
-<text x="103" y="392">listener-rr-slow :8120</text>
-<text x="103" y="410">listener-lc :8130</text>
-<text x="103" y="428">listener-affinity :8140</text>
-<path d="M103 438 C103 438,103 464,103 464" class="ln" marker-end="url(#ar)"/>
-<rect x="10" y="466" width="186" height="100" rx="8" class="box"/>
-<text x="103" y="488" class="h">WAF</text>
-<text x="103" y="506">Policy enabled</text>
-<text x="103" y="524">BlockDemoIp</text>
-<text x="103" y="542">BlockDemoUA</text>
-<text x="103" y="560">(before routing)</text>
-<path d="M196 516 C216 516,216 51,236 51" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="22" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="40" class="h">rule-priority :8090</text>
-<text x="326" y="58" class="m">priorityMap</text>
-<text x="326" y="74">priority 1 / 2</text>
-<path d="M416 51 H450" class="ln" marker-end="url(#ar)"/>
-<path d="M416 51 C433 51,433 339,450 339" class="ln" marker-end="url(#ar)"/>
-<path d="M196 516 C216 516,216 123,236 123" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="94" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="112" class="h">rule-canary :8080</text>
-<text x="326" y="130" class="m">canaryMap</text>
-<text x="326" y="146">weighted 90 : 10</text>
-<path d="M416 123 C433 123,433 375,450 375" class="ln" marker-end="url(#ar)"/>
-<path d="M416 123 C433 123,433 87,450 87" class="ln" marker-end="url(#ar)"/>
-<path d="M196 516 C216 516,216 195,236 195" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="166" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="184" class="h">rule-flag :8100</text>
-<text x="326" y="202" class="m">flagMap</text>
-<text x="326" y="218">X-Feature: new</text>
-<path d="M416 195 C433 195,433 123,450 123" class="ln" marker-end="url(#ar)"/>
-<path d="M416 195 C433 195,433 303,450 303" class="ln" marker-end="url(#ar)"/>
-<path d="M196 516 C216 516,216 267,236 267" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="238" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="256" class="h">rule-rr :8110</text>
-<text x="326" y="274">Basic</text>
-<text x="326" y="290">Round Robin</text>
-<path d="M416 267 C433 267,433 159,450 159" class="ln" marker-end="url(#ar)"/>
-<path d="M196 516 C216 516,216 339,236 339" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="310" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="328" class="h">rule-rr-slow :8120</text>
-<text x="326" y="346">Basic</text>
-<text x="326" y="362">Round Robin</text>
-<path d="M416 339 C433 339,433 195,450 195" class="ln" marker-end="url(#ar)"/>
-<path d="M196 516 C216 516,216 411,236 411" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="382" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="400" class="h">rule-lc :8130</text>
-<text x="326" y="418">Basic</text>
-<text x="326" y="434">Least Connections</text>
-<path d="M416 411 C433 411,433 231,450 231" class="ln" marker-end="url(#ar)"/>
-<path d="M196 516 C216 516,216 483,236 483" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="454" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="472" class="h">rule-affinity :8140</text>
-<text x="326" y="490">Basic</text>
-<text x="326" y="506">Cookie affinity</text>
-<path d="M416 483 C433 483,433 267,450 267" class="ln" marker-end="url(#ar)"/>
-<path d="M196 516 C216 516,216 555,236 555" class="ln" marker-end="url(#ar)"/>
-<rect x="236" y="526" width="180" height="58" rx="8" class="box"/>
-<text x="326" y="544" class="h">rule1 :80</text>
-<text x="326" y="562" class="m">advancedRoutingMap1</text>
-<text x="326" y="578">default: pool-web</text>
-<path d="M416 555 C433 555,433 375,450 375" class="ln" marker-end="url(#ar)"/>
-<path d="M416 555 C433 555,433 411,450 411" class="ln" marker-end="url(#ar)"/>
-<path d="M416 555 C433 555,433 447,450 447" class="ln" marker-end="url(#ar)"/>
-<path d="M416 555 C433 555,433 483,450 483" class="ln" marker-end="url(#ar)"/>
-<path d="M416 555 C433 555,433 519,450 519" class="ln" marker-end="url(#ar)"/>
-<path d="M416 555 C433 555,433 586,450 586 H630" class="ln dash" marker-end="url(#ar)" stroke-dasharray="6 5"/>
-<rect x="450" y="39" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="55" class="m">pool-primary</text>
-<path d="M596 51 H630" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="75" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="91" class="m">pool-canary</text>
-<path d="M596 87 C613 87,613 81,630 81" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="111" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="127" class="m">pool-flag-on</text>
-<path d="M596 123 C613 123,613 111,630 111" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="147" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="163" class="m">pool-rr</text>
-<path d="M596 159 C613 159,613 303,630 303" class="ln" marker-end="url(#ar)"/>
-<path d="M596 159 C613 159,613 141,630 141" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="183" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="199" class="m">pool-rr-slow</text>
-<path d="M596 195 C613 195,613 273,630 273" class="ln" marker-end="url(#ar)"/>
-<path d="M596 195 C613 195,613 171,630 171" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="219" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="235" class="m">pool-lc</text>
-<path d="M596 231 C613 231,613 273,630 273" class="ln" marker-end="url(#ar)"/>
-<path d="M596 231 C613 231,613 171,630 171" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="255" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="271" class="m">pool-affinity</text>
-<path d="M596 267 C613 267,613 201,630 201" class="ln" marker-end="url(#ar)"/>
-<path d="M596 267 C613 267,613 543,630 543" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="291" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="307" class="m">pool-flag-off</text>
-<path d="M596 303 C613 303,613 333,630 333" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="327" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="343" class="m">pool-standby</text>
-<path d="M596 339 C613 339,613 363,630 363" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="363" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="379" class="m">pool-web (default)</text>
-<path d="M596 375 C613 375,613 393,630 393" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="399" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="415" class="m">pool-partner</text>
-<path d="M596 411 C613 411,613 423,630 423" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="435" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="451" class="m">pool-tenant</text>
-<path d="M596 447 C613 447,613 453,630 453" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="471" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="487" class="m">pool-api-v2</text>
-<path d="M596 483 H630" class="ln" marker-end="url(#ar)"/>
-<rect x="450" y="507" width="146" height="24" rx="8" class="box"/>
-<text x="523" y="523" class="m">pool-mobile</text>
-<path d="M596 519 C613 519,613 513,630 513" class="ln" marker-end="url(#ar)"/>
-<rect x="622" y="10" width="328" height="210" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
-<text x="632" y="29" class="h l">VM 2 (192.168.1.11)</text>
-<rect x="622" y="232" width="328" height="330" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
-<text x="632" y="251" class="h l">VM 1 (192.168.1.10)</text>
-<rect x="630" y="39" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="55" class="m l b">srv-primary</text>
-<text x="934" y="55" class="r">:8088 Primary</text>
-<rect x="630" y="69" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="85" class="m l b">srv-canary</text>
-<text x="934" y="85" class="r">:8080 Canary (new version)</text>
-<rect x="630" y="99" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="115" class="m l b">srv-flag-on</text>
-<text x="934" y="115" class="r">:8089 Feature flag on</text>
-<rect x="630" y="129" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="145" class="m l b">srv-rr-b</text>
-<text x="934" y="145" class="r">:8087 Round Robin B</text>
-<rect x="630" y="159" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="175" class="m l b">srv-fast</text>
-<text x="934" y="175" class="r">:8086 Fast server</text>
-<rect x="630" y="189" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="205" class="m l b">srv-aff-b</text>
-<text x="934" y="205" class="r">:8084 Affinity B</text>
-<rect x="630" y="261" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="277" class="m l b">srv-slow</text>
-<text x="934" y="277" class="r">:8086 Slow server (3 s)</text>
-<rect x="630" y="291" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="307" class="m l b">srv-rr-a</text>
-<text x="934" y="307" class="r">:8087 Round Robin A</text>
-<rect x="630" y="321" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="337" class="m l b">srv-flag-off</text>
-<text x="934" y="337" class="r">:8089 Feature flag off</text>
-<rect x="630" y="351" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="367" class="m l b">srv-standby</text>
-<text x="934" y="367" class="r">:8088 Standby</text>
-<rect x="630" y="381" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="397" class="m l b">srv-web</text>
-<text x="934" y="397" class="r">:8080 Web (default)</text>
-<rect x="630" y="411" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="427" class="m l b">srv-partner</text>
-<text x="934" y="427" class="r">:8081 Partner</text>
-<rect x="630" y="441" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="457" class="m l b">srv-tenant</text>
-<text x="934" y="457" class="r">:8082 Tenant</text>
-<rect x="630" y="471" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="487" class="m l b">srv-api-v2</text>
-<text x="934" y="487" class="r">:8083 Orders API v2</text>
-<rect x="630" y="501" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="517" class="m l b">srv-mobile</text>
-<text x="934" y="517" class="r">:8085 Mobile</text>
-<rect x="630" y="531" width="312" height="24" rx="8" class="box"/>
-<text x="638" y="547" class="m l b">srv-aff-a</text>
-<text x="934" y="547" class="r">:8084 Affinity A</text>
-<rect x="630" y="574" width="312" height="24" rx="8" class="box" style="fill:none;stroke-dasharray:6 4"/>
-<text x="638" y="590" class="l">Redirect (302 response)</text>
-<text x="10" y="636" class="l">Solid line: traffic. Dashed line: the redirect, and what the operator does.</text>
-<text x="10" y="654" class="l">A pool is a backend pool of the gateway (its Portal name). A server (srv-) is one Node.js process; x-backend-srv names it.</text>
-<text x="10" y="672" class="l">Port 8080: pool-web 90%, pool-canary 10%. Port 8090: stop srv-primary (VM 2 :8088) and pool-standby (srv-standby, VM 1) answers.</text>
-<text x="10" y="690" class="l">Port 8100: X-Feature: new → pool-flag-on (srv-flag-on, VM 2), otherwise pool-flag-off (srv-flag-off, VM 1).</text>
-<text x="10" y="708" class="l">Ports 8110–8130: one pool of two servers, one per VM. pool-rr-slow and pool-lc share srv-slow (waits 3 s) and srv-fast.</text>
-<text x="10" y="726" class="l">Port 8140: pool-affinity (srv-aff-a, srv-aff-b) with cookie affinity: a client that sends the cookie back stays on one server.</text>
-</svg>
-<figcaption>Figure 1. Architecture. After WAF come three columns, as in the simulator's route diagram: rule → pool → server. Servers are drawn inside a frame per VM. Solid lines are real traffic; dashed lines show the redirect and what the operator does.</figcaption>
-</figure>
-<table><thead><tr><th scope="col">Part</th><th scope="col">Role</th><th scope="col">What it is</th></tr></thead><tbody>
-<tr><td>Simulator</td><td>Shows the evaluation order of the rules, AND/OR, and where WAF sits. Generates the curl command that sends the same request to the real gateway, or sends it directly. Test requests send many at once and count where they land</td><td>Standalone HTML (evaluates in the browser)</td></tr>
-<tr><td>Application Gateway</td><td>Port 80: listener → WAF → advanced routing map (<code>advancedRoutingMap1</code>) → backend pool or redirect. Port 8080: <code>rule-canary</code> → <code>canaryMap</code> (weighted, pool-web 90% / pool-canary 10%). Port 8090: <code>rule-priority</code> → <code>priorityMap</code> (priority-based). Port 8100: <code>rule-flag</code> → <code>flagMap</code> (feature flag). Ports 8110 / 8120 / 8130: Basic rules, each with one pool of two servers (server selection). Port 8140: <code>rule-affinity</code> (Basic) → <code>pool-affinity</code> with cookie-based affinity</td><td>WAF_v2, capacity 1</td></tr>
-<tr><td>Backend</td><td>Shows which server answered and the request headers it received</td><td>VM 1: nine Node.js processes (ports 8080–8083, 8085, 8086 / 8087 for server selection, and 8088 / 8089 for priority and the feature flag). VM 2: five (the canary on 8080, 8086 / 8087, and 8088 / 8089)</td></tr>
-</tbody></table>
-<p class="note">The processes of VM 1 are different ports on the same VM. The canary server <code>srv-canary</code> (in pool-canary) is on VM 2: it answers differently from <code>srv-web</code> (in pool-web, VM 1, port 8080) on the same port, so it needs its own IP address. Whether VM 2 could use a different port instead has not been tested.</p>
-</section>
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      line-height: 1.75;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased
+    }
 
-<section id="prereq"><h2>2. Prerequisites <a class="hlink" href="#prereq" aria-label="Link to this heading">#</a></h2><ul>
-<li>An Azure subscription and permission to create a resource group</li>
-<li>Azure CLI (signed in with <code>az login</code>). This guide deploys with Bicep through <code>deploy.sh</code> (Bicep comes with <code>az</code>). The advanced routing commands (<code>az network application-gateway advanced-routing-set</code> / <code>advanced-routing-map</code>) are available in Azure CLI 2.92.0 and later; section 5.1 uses them to read the condition sets and rules. Do not change this gateway with the CLI (section 5.1)</li>
-<li>A bash environment (Azure Cloud Shell works). <code>deploy.sh</code> creates an SSH key (<code>~/.ssh/id_ed25519.pub</code>) when there is none</li>
-<li>A WAF_v2 Application Gateway is billed while it runs. Do the <a href="#cleanup">cleanup</a> after the demo</li></ul>
-</section>
+    main {
+      max-inline-size: 980px;
+      margin-inline: auto;
+      padding-block: 48px 96px;
+      padding-inline: clamp(28px, 7vw, 96px)
+    }
 
-<section id="backend"><h2>3. How the backend is built <a class="hlink" href="#backend" aria-label="Link to this heading">#</a></h2>
-<h3 id="backend-1">3.1 Design <a class="hlink" href="#backend-1" aria-label="Link to this heading">#</a></h3><ul>
-<li><strong>You can see at a glance which server answered</strong>: the page shows the server name in large type, in a different color per server. The name is also in the <code>x-backend-srv</code> response header, so curl can check it</li>
-<li><strong>It proves the request went through the gateway</strong>: the page lists every request header and highlights the ones Application Gateway adds, such as <code>x-forwarded-for</code>, <code>x-forwarded-proto</code>, <code>x-forwarded-port</code>, and <code>x-original-host</code></li>
-<li><strong>One file, no dependencies</strong>: Node.js standard modules only. Servers differ only in environment variables</li>
-<li><strong>Health probe endpoint</strong>: <code>/healthz</code> returns 200</li>
-<li><strong>Safe output</strong>: every received value is HTML-escaped before it is shown (no injection through headers)</li></ul>
+    header {
+      position: relative;
+      padding-block-start: 28px
+    }
 
-<h3 id="backend-2">3.2 Endpoints <a class="hlink" href="#backend-2" aria-label="Link to this heading">#</a></h3>
-<table><thead><tr><th scope="col">Path</th><th scope="col">Response</th></tr></thead><tbody>
-<tr><td><code>/healthz</code></td><td>200 <code>ok</code> (for the Application Gateway probe)</td></tr>
-<tr><td>Any path</td><td>HTML: server name, instance, method, path, query, and the request headers</td></tr>
-<tr><td>Any path with <code>?format=json</code> or <code>Accept: application/json</code></td><td>The same content as JSON</td></tr>
-</tbody></table>
+    header::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      block-size: 6px;
+      border-radius: 999px;
+      background: var(--g1)
+    }
 
-<h3 id="backend-3">3.3 Server definitions (<code>backend/pools.conf</code>) <a class="hlink" href="#backend-3" aria-label="Link to this heading">#</a></h3>
-<pre><code># name|port|label|color|delay_ms  (one Node.js process per line on the backend VM)
+    .eyebrow {
+      color: var(--logo);
+      font-size: 13px;
+      letter-spacing: .04em;
+      margin: 0
+    }
+
+    h1 {
+      font: 400 clamp(28px, 4vw, 38px)/1.25 var(--serif);
+      letter-spacing: -.02em;
+      margin-block: 8px 14px
+    }
+
+    h2 {
+      font: 400 24px/1.35 var(--serif);
+      letter-spacing: .01em;
+      margin-block: 56px 14px;
+      padding-block-end: 8px;
+      border-block-end: 1px solid var(--line)
+    }
+
+    h3 {
+      font: 400 18px/1.45 var(--serif);
+      margin-block: 30px 8px
+    }
+
+    .lead {
+      font-size: 16px;
+      margin-block: 0 10px
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    nav {
+      background: var(--soft);
+      border: 0;
+      border-radius: 16px;
+      padding: 6px 24px 16px;
+      margin-block-start: 28px
+    }
+
+    nav h2 {
+      border: 0;
+      margin-block: 14px 0 4px;
+      font-size: 17px
+    }
+
+    nav ol {
+      columns: 2;
+      margin-block: 6px
+    }
+
+    a {
+      color: var(--accent);
+      text-underline-offset: 3px
+    }
+
+    a:hover {
+      color: var(--accent-hi)
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "BIZ UDGothic", monospace;
+      font-size: .9em;
+      background: var(--soft);
+      padding-inline: 5px;
+      border-radius: 4px
+    }
+
+    pre {
+      background: var(--code);
+      border: 0;
+      border-radius: 12px;
+      padding: 16px 20px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-all
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+      font-size: inherit
+    }
+
+    table {
+      border-collapse: collapse;
+      inline-size: 100%;
+      margin-block: 14px;
+      font-size: 14px
+    }
+
+    th,
+    td {
+      border-block-end: 1px solid var(--line-soft);
+      padding: 8px 10px;
+      text-align: start;
+      vertical-align: top
+    }
+
+    th,
+    td {
+      overflow-wrap: anywhere
+    }
+
+    thead th {
+      border-block-end: 1px solid var(--line);
+      font-weight: 600;
+      color: var(--logo)
+    }
+
+    .note {
+      background: var(--note);
+      border-inline-start: 3px solid var(--note-line);
+      padding: 10px 16px;
+      border-radius: 0 12px 12px 0;
+      font-size: 14px
+    }
+
+    .diagram {
+      margin: 20px 0
+    }
+
+    .diagram svg {
+      inline-size: 100%;
+      block-size: auto;
+      background: var(--card);
+      border: 1px solid var(--line-soft);
+      border-radius: 16px
+    }
+
+    .diagram figcaption {
+      font-size: 13px;
+      color: var(--muted);
+      margin-block-start: 8px
+    }
+
+    .box {
+      fill: var(--bg);
+      stroke: var(--logo);
+      stroke-width: 1.3
+    }
+
+    .ln {
+      stroke: var(--accent);
+      stroke-width: 2;
+      fill: none
+    }
+
+    .dash {
+      stroke-dasharray: 6 5;
+      stroke: var(--muted)
+    }
+
+    .ink {
+      fill: var(--accent)
+    }
+
+    svg text {
+      fill: var(--fg);
+      text-anchor: middle;
+      font-size: 12px;
+      font-family: var(--sans)
+    }
+
+    svg .h {
+      font-weight: 700;
+      font-size: 14px
+    }
+
+    svg .m {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px
+    }
+
+    svg .l {
+      text-anchor: start
+    }
+
+    svg .r {
+      text-anchor: end
+    }
+
+    svg .b {
+      font-weight: 700
+    }
+
+    @media (max-width:600px) {
+      main {
+        padding-inline: 16px
+      }
+
+      nav ol {
+        columns: 1
+      }
+
+      h2 {
+        margin-block: 44px 12px
+      }
+    }
+
+    @media print {
+      body {
+        font-size: 11pt
+      }
+
+      main {
+        padding: 0
+      }
+
+      nav {
+        break-after: page
+      }
+
+      pre,
+      table,
+      figure {
+        break-inside: avoid
+      }
+
+      a {
+        color: inherit
+      }
+
+      header::before {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact
+      }
+    }
+
+    /* Heading self-links: copy a URL to the heading */
+    .hlink {
+      margin-inline-start: .35em;
+      color: var(--muted);
+      text-decoration: none;
+      font-family: var(--sans);
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity .15s
+    }
+
+    h1:hover .hlink,
+    h2:hover .hlink,
+    h3:hover .hlink,
+    h4:hover .hlink,
+    .hlink:focus-visible {
+      opacity: 1
+    }
+
+    .hlink:hover {
+      color: var(--accent-hi)
+    }
+
+    @media (hover:none) {
+      .hlink {
+        opacity: .55
+      }
+    }
+
+    @media print {
+      .hlink {
+        display: none
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+  <main>
+    <header>
+      <p class="meta"><a href="https://github.com/koudaiii/agw-advanced-routing-demo">GitHub:
+          koudaiii/agw-advanced-routing-demo</a> · English | <a href="agw-advanced-routing-demo-guide_ja.html?lang=ja"
+          lang="ja" hreflang="ja">日本語</a></p>
+      <p class="eyebrow">Build guide</p>
+      <h1 id="top">Application Gateway Advanced Routing demo environment <a class="hlink" href="#top"
+          aria-label="Link to this heading">#</a></h1>
+      <p class="lead">How to demonstrate Advanced routing rules (preview) on a real gateway: the simulator is the front
+        end that explains and drives the demo, and a real Application Gateway with backends answers the requests.</p>
+      <p class="meta">Related: <a href="../agw-routing-simulator.html?lang=en">Simulator</a> · <a
+          href="agw-ignite-2026-announcements.html?lang=en">Microsoft Ignite 2026: Azure Application Gateway
+          announcements</a> ・ <a href="agw-e2e-faq.html?lang=en">FAQ</a></p>
+      <p class="meta">Repository: <code>agw-advanced-routing-demo/</code> · Simulator: App Gateway Routing Simulator ·
+        Created: 2026-11-18</p>
+    </header>
+
+    <nav aria-label="Contents">
+      <h2 id="contents">Contents <a class="hlink" href="#contents" aria-label="Link to this heading">#</a></h2>
+      <ol>
+        <li><a href="#arch">Architecture</a></li>
+        <li><a href="#prereq">Prerequisites</a></li>
+        <li><a href="#backend">How the backend is built</a></li>
+        <li><a href="#agw">Building the Application Gateway</a></li>
+        <li><a href="#front">Using the simulator as the front end</a></li>
+        <li><a href="#demo">Running the demo</a></li>
+        <li><a href="#trouble">Troubleshooting</a></li>
+        <li><a href="#notes">Limits and notes</a></li>
+        <li><a href="#cleanup">Cleanup</a></li>
+        <li><a href="#refs">References</a></li>
+      </ol>
+    </nav>
+
+    <section id="arch">
+      <h2>1. Architecture <a class="hlink" href="#arch" aria-label="Link to this heading">#</a></h2>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 960 740" role="img" aria-labelledby="dg-t dg-d">
+          <title id="dg-t">Overall architecture of the demo environment</title>
+          <desc id="dg-d">Simulator and demo client; public IP with eight Basic listeners (listener-http :80,
+            listener-canary :8080, listener-priority :8090, listener-flag :8100, listener-rr :8110, listener-rr-slow
+            :8120, listener-lc :8130, listener-affinity :8140); WAF; then three columns. Rules: rule1
+            (advancedRoutingMap1), rule-canary (canaryMap), rule-priority (priorityMap), rule-flag (flagMap), and the
+            Basic rules rule-rr, rule-rr-slow, rule-lc. Pools (Portal names): pool-primary, pool-canary, pool-flag-on,
+            pool-rr, pool-rr-slow, pool-lc, pool-flag-off, pool-standby, pool-web, pool-partner, pool-tenant,
+            pool-api-v2, pool-mobile. Servers: VM 2 (srv-primary, srv-canary, srv-flag-on, srv-rr-b, srv-fast) and VM 1
+            (srv-slow, srv-rr-a, srv-flag-off, srv-standby, srv-web, srv-partner, srv-tenant, srv-api-v2, srv-mobile).
+            pool-rr holds srv-rr-a and srv-rr-b; pool-rr-slow and pool-lc both hold srv-slow and srv-fast. A dashed line
+            goes from rule1 to the redirect.</desc>
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+              orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" class="ink" />
+            </marker>
+          </defs>
+          <rect x="10" y="10" width="186" height="90" rx="8" class="box" />
+          <text x="103" y="32" class="h">Simulator</text>
+          <text x="103" y="51">Front end (HTML)</text>
+          <text x="103" y="70">Rules and route diagram</text>
+          <text x="103" y="89">Sends test requests</text>
+          <path d="M40 100 C40 100,40 140,40 140" class="ln dash" marker-end="url(#ar)" stroke-dasharray="6 5" />
+          <text x="50" y="124" class="l">copy the curl command</text>
+          <rect x="10" y="144" width="186" height="68" rx="8" class="box" />
+          <text x="103" y="166" class="h">Demo client</text>
+          <text x="103" y="185">curl / browser</text>
+          <text x="103" y="204">(source IP)</text>
+          <path d="M103 212 C103 212,103 238,103 238" class="ln" marker-end="url(#ar)" />
+          <rect x="10" y="240" width="186" height="198" rx="8" class="box" />
+          <text x="103" y="262" class="h">Public IP</text>
+          <text x="103" y="281">Application Gateway</text>
+          <text x="103" y="302">listener-http :80</text>
+          <text x="103" y="320">listener-canary :8080</text>
+          <text x="103" y="338">listener-priority :8090</text>
+          <text x="103" y="356">listener-flag :8100</text>
+          <text x="103" y="374">listener-rr :8110</text>
+          <text x="103" y="392">listener-rr-slow :8120</text>
+          <text x="103" y="410">listener-lc :8130</text>
+          <text x="103" y="428">listener-affinity :8140</text>
+          <path d="M103 438 C103 438,103 464,103 464" class="ln" marker-end="url(#ar)" />
+          <rect x="10" y="466" width="186" height="100" rx="8" class="box" />
+          <text x="103" y="488" class="h">WAF</text>
+          <text x="103" y="506">Policy enabled</text>
+          <text x="103" y="524">BlockDemoIp</text>
+          <text x="103" y="542">BlockDemoUA</text>
+          <text x="103" y="560">(before routing)</text>
+          <path d="M196 516 C216 516,216 51,236 51" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="22" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="40" class="h">rule-priority :8090</text>
+          <text x="326" y="58" class="m">priorityMap</text>
+          <text x="326" y="74">priority 1 / 2</text>
+          <path d="M416 51 H450" class="ln" marker-end="url(#ar)" />
+          <path d="M416 51 C433 51,433 339,450 339" class="ln" marker-end="url(#ar)" />
+          <path d="M196 516 C216 516,216 123,236 123" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="94" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="112" class="h">rule-canary :8080</text>
+          <text x="326" y="130" class="m">canaryMap</text>
+          <text x="326" y="146">weighted 90 : 10</text>
+          <path d="M416 123 C433 123,433 375,450 375" class="ln" marker-end="url(#ar)" />
+          <path d="M416 123 C433 123,433 87,450 87" class="ln" marker-end="url(#ar)" />
+          <path d="M196 516 C216 516,216 195,236 195" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="166" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="184" class="h">rule-flag :8100</text>
+          <text x="326" y="202" class="m">flagMap</text>
+          <text x="326" y="218">X-Feature: new</text>
+          <path d="M416 195 C433 195,433 123,450 123" class="ln" marker-end="url(#ar)" />
+          <path d="M416 195 C433 195,433 303,450 303" class="ln" marker-end="url(#ar)" />
+          <path d="M196 516 C216 516,216 267,236 267" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="238" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="256" class="h">rule-rr :8110</text>
+          <text x="326" y="274">Basic</text>
+          <text x="326" y="290">Round Robin</text>
+          <path d="M416 267 C433 267,433 159,450 159" class="ln" marker-end="url(#ar)" />
+          <path d="M196 516 C216 516,216 339,236 339" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="310" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="328" class="h">rule-rr-slow :8120</text>
+          <text x="326" y="346">Basic</text>
+          <text x="326" y="362">Round Robin</text>
+          <path d="M416 339 C433 339,433 195,450 195" class="ln" marker-end="url(#ar)" />
+          <path d="M196 516 C216 516,216 411,236 411" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="382" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="400" class="h">rule-lc :8130</text>
+          <text x="326" y="418">Basic</text>
+          <text x="326" y="434">Least Connections</text>
+          <path d="M416 411 C433 411,433 231,450 231" class="ln" marker-end="url(#ar)" />
+          <path d="M196 516 C216 516,216 483,236 483" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="454" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="472" class="h">rule-affinity :8140</text>
+          <text x="326" y="490">Basic</text>
+          <text x="326" y="506">Cookie affinity</text>
+          <path d="M416 483 C433 483,433 267,450 267" class="ln" marker-end="url(#ar)" />
+          <path d="M196 516 C216 516,216 555,236 555" class="ln" marker-end="url(#ar)" />
+          <rect x="236" y="526" width="180" height="58" rx="8" class="box" />
+          <text x="326" y="544" class="h">rule1 :80</text>
+          <text x="326" y="562" class="m">advancedRoutingMap1</text>
+          <text x="326" y="578">default: pool-web</text>
+          <path d="M416 555 C433 555,433 375,450 375" class="ln" marker-end="url(#ar)" />
+          <path d="M416 555 C433 555,433 411,450 411" class="ln" marker-end="url(#ar)" />
+          <path d="M416 555 C433 555,433 447,450 447" class="ln" marker-end="url(#ar)" />
+          <path d="M416 555 C433 555,433 483,450 483" class="ln" marker-end="url(#ar)" />
+          <path d="M416 555 C433 555,433 519,450 519" class="ln" marker-end="url(#ar)" />
+          <path d="M416 555 C433 555,433 586,450 586 H630" class="ln dash" marker-end="url(#ar)"
+            stroke-dasharray="6 5" />
+          <rect x="450" y="39" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="55" class="m">pool-primary</text>
+          <path d="M596 51 H630" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="75" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="91" class="m">pool-canary</text>
+          <path d="M596 87 C613 87,613 81,630 81" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="111" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="127" class="m">pool-flag-on</text>
+          <path d="M596 123 C613 123,613 111,630 111" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="147" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="163" class="m">pool-rr</text>
+          <path d="M596 159 C613 159,613 303,630 303" class="ln" marker-end="url(#ar)" />
+          <path d="M596 159 C613 159,613 141,630 141" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="183" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="199" class="m">pool-rr-slow</text>
+          <path d="M596 195 C613 195,613 273,630 273" class="ln" marker-end="url(#ar)" />
+          <path d="M596 195 C613 195,613 171,630 171" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="219" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="235" class="m">pool-lc</text>
+          <path d="M596 231 C613 231,613 273,630 273" class="ln" marker-end="url(#ar)" />
+          <path d="M596 231 C613 231,613 171,630 171" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="255" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="271" class="m">pool-affinity</text>
+          <path d="M596 267 C613 267,613 201,630 201" class="ln" marker-end="url(#ar)" />
+          <path d="M596 267 C613 267,613 543,630 543" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="291" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="307" class="m">pool-flag-off</text>
+          <path d="M596 303 C613 303,613 333,630 333" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="327" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="343" class="m">pool-standby</text>
+          <path d="M596 339 C613 339,613 363,630 363" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="363" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="379" class="m">pool-web (default)</text>
+          <path d="M596 375 C613 375,613 393,630 393" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="399" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="415" class="m">pool-partner</text>
+          <path d="M596 411 C613 411,613 423,630 423" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="435" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="451" class="m">pool-tenant</text>
+          <path d="M596 447 C613 447,613 453,630 453" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="471" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="487" class="m">pool-api-v2</text>
+          <path d="M596 483 H630" class="ln" marker-end="url(#ar)" />
+          <rect x="450" y="507" width="146" height="24" rx="8" class="box" />
+          <text x="523" y="523" class="m">pool-mobile</text>
+          <path d="M596 519 C613 519,613 513,630 513" class="ln" marker-end="url(#ar)" />
+          <rect x="622" y="10" width="328" height="210" rx="8" class="box" style="fill:none;stroke-dasharray:6 4" />
+          <text x="632" y="29" class="h l">VM 2 (192.168.1.11)</text>
+          <rect x="622" y="232" width="328" height="330" rx="8" class="box" style="fill:none;stroke-dasharray:6 4" />
+          <text x="632" y="251" class="h l">VM 1 (192.168.1.10)</text>
+          <rect x="630" y="39" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="55" class="m l b">srv-primary</text>
+          <text x="934" y="55" class="r">:8088 Primary</text>
+          <rect x="630" y="69" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="85" class="m l b">srv-canary</text>
+          <text x="934" y="85" class="r">:8080 Canary (new version)</text>
+          <rect x="630" y="99" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="115" class="m l b">srv-flag-on</text>
+          <text x="934" y="115" class="r">:8089 Feature flag on</text>
+          <rect x="630" y="129" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="145" class="m l b">srv-rr-b</text>
+          <text x="934" y="145" class="r">:8087 Round Robin B</text>
+          <rect x="630" y="159" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="175" class="m l b">srv-fast</text>
+          <text x="934" y="175" class="r">:8086 Fast server</text>
+          <rect x="630" y="189" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="205" class="m l b">srv-aff-b</text>
+          <text x="934" y="205" class="r">:8084 Affinity B</text>
+          <rect x="630" y="261" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="277" class="m l b">srv-slow</text>
+          <text x="934" y="277" class="r">:8086 Slow server (3 s)</text>
+          <rect x="630" y="291" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="307" class="m l b">srv-rr-a</text>
+          <text x="934" y="307" class="r">:8087 Round Robin A</text>
+          <rect x="630" y="321" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="337" class="m l b">srv-flag-off</text>
+          <text x="934" y="337" class="r">:8089 Feature flag off</text>
+          <rect x="630" y="351" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="367" class="m l b">srv-standby</text>
+          <text x="934" y="367" class="r">:8088 Standby</text>
+          <rect x="630" y="381" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="397" class="m l b">srv-web</text>
+          <text x="934" y="397" class="r">:8080 Web (default)</text>
+          <rect x="630" y="411" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="427" class="m l b">srv-partner</text>
+          <text x="934" y="427" class="r">:8081 Partner</text>
+          <rect x="630" y="441" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="457" class="m l b">srv-tenant</text>
+          <text x="934" y="457" class="r">:8082 Tenant</text>
+          <rect x="630" y="471" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="487" class="m l b">srv-api-v2</text>
+          <text x="934" y="487" class="r">:8083 Orders API v2</text>
+          <rect x="630" y="501" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="517" class="m l b">srv-mobile</text>
+          <text x="934" y="517" class="r">:8085 Mobile</text>
+          <rect x="630" y="531" width="312" height="24" rx="8" class="box" />
+          <text x="638" y="547" class="m l b">srv-aff-a</text>
+          <text x="934" y="547" class="r">:8084 Affinity A</text>
+          <rect x="630" y="574" width="312" height="24" rx="8" class="box" style="fill:none;stroke-dasharray:6 4" />
+          <text x="638" y="590" class="l">Redirect (302 response)</text>
+          <text x="10" y="636" class="l">Solid line: traffic. Dashed line: the redirect, and what the operator
+            does.</text>
+          <text x="10" y="654" class="l">A pool is a backend pool of the gateway (its Portal name). A server (srv-) is
+            one Node.js process; x-backend-srv names it.</text>
+          <text x="10" y="672" class="l">Port 8080: pool-web 90%, pool-canary 10%. Port 8090: stop srv-primary (VM 2
+            :8088) and pool-standby (srv-standby, VM 1) answers.</text>
+          <text x="10" y="690" class="l">Port 8100: X-Feature: new → pool-flag-on (srv-flag-on, VM 2), otherwise
+            pool-flag-off (srv-flag-off, VM 1).</text>
+          <text x="10" y="708" class="l">Ports 8110–8130: one pool of two servers, one per VM. pool-rr-slow and pool-lc
+            share srv-slow (waits 3 s) and srv-fast.</text>
+          <text x="10" y="726" class="l">Port 8140: pool-affinity (srv-aff-a, srv-aff-b) with cookie affinity: a client
+            that sends the cookie back stays on one server.</text>
+        </svg>
+        <figcaption>Figure 1. Architecture. After WAF come three columns, as in the simulator's route diagram: rule →
+          pool → server. Servers are drawn inside a frame per VM. Solid lines are real traffic; dashed lines show the
+          redirect and what the operator does.</figcaption>
+      </figure>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Part</th>
+            <th scope="col">Role</th>
+            <th scope="col">What it is</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Simulator</td>
+            <td>Shows the evaluation order of the rules, AND/OR, and where WAF sits. Generates the curl command that
+              sends the same request to the real gateway, or sends it directly. Test requests send many at once and
+              count where they land</td>
+            <td>Standalone HTML (evaluates in the browser)</td>
+          </tr>
+          <tr>
+            <td>Application Gateway</td>
+            <td>Port 80: listener → WAF → advanced routing map (<code>advancedRoutingMap1</code>) → backend pool or
+              redirect. Port 8080: <code>rule-canary</code> → <code>canaryMap</code> (weighted, pool-web 90% /
+              pool-canary 10%). Port 8090: <code>rule-priority</code> → <code>priorityMap</code> (priority-based). Port
+              8100: <code>rule-flag</code> → <code>flagMap</code> (feature flag). Ports 8110 / 8120 / 8130: Basic rules,
+              each with one pool of two servers (server selection). Port 8140: <code>rule-affinity</code> (Basic) →
+              <code>pool-affinity</code> with cookie-based affinity
+            </td>
+            <td>WAF_v2, capacity 1</td>
+          </tr>
+          <tr>
+            <td>Backend</td>
+            <td>Shows which server answered and the request headers it received</td>
+            <td>VM 1: nine Node.js processes (ports 8080–8083, 8085, 8086 / 8087 for server selection, and 8088 / 8089
+              for priority and the feature flag). VM 2: five (the canary on 8080, 8086 / 8087, and 8088 / 8089)</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">The processes of VM 1 are different ports on the same VM. The canary server
+        <code>srv-canary</code> (in pool-canary) is on VM 2: it answers differently from <code>srv-web</code> (in
+        pool-web, VM 1, port 8080) on the same port, so it needs its own IP address. Whether VM 2 could use a different
+        port instead has not been tested.
+      </p>
+    </section>
+
+    <section id="prereq">
+      <h2>2. Prerequisites <a class="hlink" href="#prereq" aria-label="Link to this heading">#</a></h2>
+      <ul>
+        <li>An Azure subscription and permission to create a resource group</li>
+        <li>Azure CLI (signed in with <code>az login</code>). This guide deploys with Bicep through
+          <code>deploy.sh</code> (Bicep comes with <code>az</code>). The advanced routing commands
+          (<code>az network application-gateway advanced-routing-set</code> / <code>advanced-routing-map</code>) are
+          available in Azure CLI 2.92.0 and later; section 5.1 uses them to read the condition sets and rules. Do not
+          change this gateway with the CLI (section 5.1)
+        </li>
+        <li>A bash environment (Azure Cloud Shell works). <code>deploy.sh</code> creates an SSH key
+          (<code>~/.ssh/id_ed25519.pub</code>) when there is none</li>
+        <li>A WAF_v2 Application Gateway is billed while it runs. Do the <a href="#cleanup">cleanup</a> after the demo
+        </li>
+      </ul>
+    </section>
+
+    <section id="backend">
+      <h2>3. How the backend is built <a class="hlink" href="#backend" aria-label="Link to this heading">#</a></h2>
+      <h3 id="backend-1">3.1 Design <a class="hlink" href="#backend-1" aria-label="Link to this heading">#</a></h3>
+      <ul>
+        <li><strong>You can see at a glance which server answered</strong>: the page shows the server name in large
+          type, in a different color per server. The name is also in the <code>x-backend-srv</code> response header, so
+          curl can check it</li>
+        <li><strong>It proves the request went through the gateway</strong>: the page lists every request header and
+          highlights the ones Application Gateway adds, such as <code>x-forwarded-for</code>,
+          <code>x-forwarded-proto</code>, <code>x-forwarded-port</code>, and <code>x-original-host</code>
+        </li>
+        <li><strong>One file, no dependencies</strong>: Node.js standard modules only. Servers differ only in
+          environment variables</li>
+        <li><strong>Health probe endpoint</strong>: <code>/healthz</code> returns 200</li>
+        <li><strong>Safe output</strong>: every received value is HTML-escaped before it is shown (no injection through
+          headers)</li>
+      </ul>
+
+      <h3 id="backend-2">3.2 Endpoints <a class="hlink" href="#backend-2" aria-label="Link to this heading">#</a></h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Path</th>
+            <th scope="col">Response</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>/healthz</code></td>
+            <td>200 <code>ok</code> (for the Application Gateway probe)</td>
+          </tr>
+          <tr>
+            <td>Any path</td>
+            <td>HTML: server name, instance, method, path, query, and the request headers</td>
+          </tr>
+          <tr>
+            <td>Any path with <code>?format=json</code> or <code>Accept: application/json</code></td>
+            <td>The same content as JSON</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 id="backend-3">3.3 Server definitions (<code>backend/pools.conf</code>) <a class="hlink" href="#backend-3"
+          aria-label="Link to this heading">#</a></h3>
+      <pre><code># name|port|label|color|delay_ms  (one Node.js process per line on the backend VM)
 srv-web|8080|Web (default)|#334155|0
 srv-partner|8081|Partner|#7c2d12|0
 srv-tenant|8082|Tenant|#0f766e|0
@@ -333,25 +724,86 @@ srv-slow|8086|Slow server (3 s)|#b91c1c|3000
 srv-rr-a|8087|Round Robin A|#0e7490|0
 srv-standby|8088|Standby (priority 2)|#475569|0
 srv-flag-off|8089|Feature flag off|#0369a1|0</code></pre>
-<p>The names and colors are the same as in the simulator's server list, so the simulator's "Response" panel and the real page look alike.</p>
-<p><code>pools.conf</code> defines the Node.js processes (the servers) on the VM and the ports they listen on. Ports 8090 and 8100 are listener ports of the Application Gateway; no backend process listens on them. Priority-based selection (8090) and the feature flag (8100) have their own servers on ports 8088 and 8089. VM 2 runs <code>srv-primary</code> (8088) and <code>srv-flag-on</code> (8089) from <code>backend/pools-canary.conf</code>. So stopping the primary affects port 8090 only.</p>
-<p>Pools and servers are named separately. A pool keeps the name of the gateway's backend pool, as the portal shows it (<code>pool-web</code>). A server is one Node.js process and starts with <code>srv-</code> (<code>srv-web</code>). The <code>x-backend-srv</code> response header carries the server name. The simulator shows both as "pool › server" (<code>pool-web › srv-web</code>).</p>
-<table><thead><tr><th scope="col">Gateway pool</th><th scope="col">Points at (VM and server)</th><th scope="col">Used for</th></tr></thead><tbody>
-<tr><td><code>pool-primary</code></td><td>The <code>srv-primary</code> server on VM 2 (192.168.1.11), port 8088</td><td>Priority 1 (Primary) on :8090</td></tr>
-<tr><td><code>pool-standby</code></td><td>The <code>srv-standby</code> server on VM 1 (192.168.1.10), port 8088</td><td>Priority 2 (Standby) and default on :8090</td></tr>
-<tr><td><code>pool-web</code></td><td>The <code>srv-web</code> server on VM 1, port 8080</td><td>Default on :80, 90% of the canary on :8080</td></tr>
-<tr><td><code>pool-canary</code></td><td>The <code>srv-canary</code> server on VM 2, port 8080</td><td>10% of the canary on :8080</td></tr>
-<tr><td><code>pool-flag-off</code></td><td>The <code>srv-flag-off</code> server on VM 1, port 8089</td><td>Flag off (default) on :8100</td></tr>
-<tr><td><code>pool-flag-on</code></td><td>The <code>srv-flag-on</code> server on VM 2, port 8089</td><td>Flag on (<code>X-Feature: new</code>) on :8100</td></tr>
-<tr><td><code>pool-rr</code></td><td>The <code>srv-rr-a</code> server on VM 1 and the <code>srv-rr-b</code> server on VM 2, port 8087</td><td>Round Robin on :8110 (two fast servers)</td></tr>
-<tr><td><code>pool-rr-slow</code></td><td>The <code>srv-slow</code> server on VM 1 (waits 3 s) and the <code>srv-fast</code> server on VM 2, port 8086</td><td>Round Robin with a slow server on :8120</td></tr>
-<tr><td><code>pool-lc</code></td><td>The same two servers as <code>pool-rr-slow</code></td><td>Least Connections on :8130 (<code>serverSelectionAlgorithm</code> on the pool)</td></tr>
-<tr><td><code>pool-affinity</code></td><td>The <code>srv-aff-a</code> server on VM 1 and the <code>srv-aff-b</code> server on VM 2 (port 8084)</td><td>Cookie-based affinity on :8140 (<code>hs-8084</code>)</td></tr>
-</tbody></table>
+      <p>The names and colors are the same as in the simulator's server list, so the simulator's "Response" panel and
+        the real page look alike.</p>
+      <p><code>pools.conf</code> defines the Node.js processes (the servers) on the VM and the ports they listen on.
+        Ports 8090 and 8100 are listener ports of the Application Gateway; no backend process listens on them.
+        Priority-based selection (8090) and the feature flag (8100) have their own servers on ports 8088 and 8089. VM 2
+        runs <code>srv-primary</code> (8088) and <code>srv-flag-on</code> (8089) from
+        <code>backend/pools-canary.conf</code>. So stopping the primary affects port 8090 only.
+      </p>
+      <p>Pools and servers are named separately. A pool keeps the name of the gateway's backend pool, as the portal
+        shows it (<code>pool-web</code>). A server is one Node.js process and starts with <code>srv-</code>
+        (<code>srv-web</code>). The <code>x-backend-srv</code> response header carries the server name. The simulator
+        shows both as "pool › server" (<code>pool-web › srv-web</code>).</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Gateway pool</th>
+            <th scope="col">Points at (VM and server)</th>
+            <th scope="col">Used for</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>pool-primary</code></td>
+            <td>The <code>srv-primary</code> server on VM 2 (192.168.1.11), port 8088</td>
+            <td>Priority 1 (Primary) on :8090</td>
+          </tr>
+          <tr>
+            <td><code>pool-standby</code></td>
+            <td>The <code>srv-standby</code> server on VM 1 (192.168.1.10), port 8088</td>
+            <td>Priority 2 (Standby) and default on :8090</td>
+          </tr>
+          <tr>
+            <td><code>pool-web</code></td>
+            <td>The <code>srv-web</code> server on VM 1, port 8080</td>
+            <td>Default on :80, 90% of the canary on :8080</td>
+          </tr>
+          <tr>
+            <td><code>pool-canary</code></td>
+            <td>The <code>srv-canary</code> server on VM 2, port 8080</td>
+            <td>10% of the canary on :8080</td>
+          </tr>
+          <tr>
+            <td><code>pool-flag-off</code></td>
+            <td>The <code>srv-flag-off</code> server on VM 1, port 8089</td>
+            <td>Flag off (default) on :8100</td>
+          </tr>
+          <tr>
+            <td><code>pool-flag-on</code></td>
+            <td>The <code>srv-flag-on</code> server on VM 2, port 8089</td>
+            <td>Flag on (<code>X-Feature: new</code>) on :8100</td>
+          </tr>
+          <tr>
+            <td><code>pool-rr</code></td>
+            <td>The <code>srv-rr-a</code> server on VM 1 and the <code>srv-rr-b</code> server on VM 2, port 8087</td>
+            <td>Round Robin on :8110 (two fast servers)</td>
+          </tr>
+          <tr>
+            <td><code>pool-rr-slow</code></td>
+            <td>The <code>srv-slow</code> server on VM 1 (waits 3 s) and the <code>srv-fast</code> server on VM 2, port
+              8086</td>
+            <td>Round Robin with a slow server on :8120</td>
+          </tr>
+          <tr>
+            <td><code>pool-lc</code></td>
+            <td>The same two servers as <code>pool-rr-slow</code></td>
+            <td>Least Connections on :8130 (<code>serverSelectionAlgorithm</code> on the pool)</td>
+          </tr>
+          <tr>
+            <td><code>pool-affinity</code></td>
+            <td>The <code>srv-aff-a</code> server on VM 1 and the <code>srv-aff-b</code> server on VM 2 (port 8084)</td>
+            <td>Cookie-based affinity on :8140 (<code>hs-8084</code>)</td>
+          </tr>
+        </tbody>
+      </table>
 
-<h3 id="backend-4">3.4 The server (<code>backend/server.js</code>) <a class="hlink" href="#backend-4" aria-label="Link to this heading">#</a></h3>
-<p>An excerpt of <code>backend/server.js</code>: reading the environment variables, CORS, and handling a request.</p>
-<pre><code>const SERVER_NAME = process.env.SERVER_NAME || "srv-web";
+      <h3 id="backend-4">3.4 The server (<code>backend/server.js</code>) <a class="hlink" href="#backend-4"
+          aria-label="Link to this heading">#</a></h3>
+      <p>An excerpt of <code>backend/server.js</code>: reading the environment variables, CORS, and handling a request.
+      </p>
+      <pre><code>const SERVER_NAME = process.env.SERVER_NAME || "srv-web";
 const SERVER_LABEL = process.env.SERVER_LABEL || SERVER_NAME;
 const SERVER_COLOR = /^#[0-9a-fA-F]{6}$/.test(process.env.SERVER_COLOR || "") ? process.env.SERVER_COLOR : "#334155";
 const PORT = Number(process.env.PORT || 8080);
@@ -396,51 +848,174 @@ http
       res.end(page(s));
     }, DELAY_MS);
   })</code></pre>
-<p>Try it locally:</p>
-<pre><code>SERVER_NAME=srv-tenant SERVER_LABEL="Tenant" SERVER_COLOR="#0f766e" PORT=8082 node backend/server.js
+      <p>Try it locally:</p>
+      <pre><code>SERVER_NAME=srv-tenant SERVER_LABEL="Tenant" SERVER_COLOR="#0f766e" PORT=8082 node backend/server.js
 curl -i -H "X-Tenant-Id: customer-1024" http://localhost:8082/app/dashboard</code></pre>
 
-<h3 id="backend-5">3.5 Putting it on the VMs (cloud-init + systemd) <a class="hlink" href="#backend-5" aria-label="Link to this heading">#</a></h3>
-<p><code>deploy/make-cloud-init.sh</code> generates one bootstrap file per VM (<code>deploy.sh</code> runs it). Its arguments are the input (server definitions) and the output file.</p><ul><li><code>cloud-init.yaml</code>: for VM 1. The nine processes of <code>backend/pools.conf</code> (ports 8080–8083, 8085–8089)</li><li><code>cloud-init-canary.yaml</code>: for VM 2 (canary). <code>srv-canary</code> (port 8080), <code>srv-fast</code> (8086), <code>srv-rr-b</code> (8087), <code>srv-primary</code> (8088), and <code>srv-flag-on</code> (8089) from <code>backend/pools-canary.conf</code></li></ul><p>Both do these three things.</p><ol>
-<li>Install Node.js 26 (the current LTS) from the NodeSource apt repository, and put <code>server.js</code> in <code>/opt/agw-demo/</code> (embedded as base64). The repository's signing key is embedded in the file (<code>deploy/nodesource-repo.gpg.key</code>), not downloaded at boot. Ubuntu's own <code>nodejs</code> package (Node.js 18, end of life) is pinned out, so if NodeSource cannot be reached, the install fails instead of falling back to it</li>
-<li>Create the template unit <code>agw-srv@.service</code> (<code>DynamicUser=yes</code> runs it without a dedicated user)</li>
-<li>Create <code>/etc/agw-demo/&lt;server&gt;.env</code> per server and run <code>systemctl enable --now agw-srv@&lt;server&gt;</code></li></ol>
-<pre><code>[Service]
+      <h3 id="backend-5">3.5 Putting it on the VMs (cloud-init + systemd) <a class="hlink" href="#backend-5"
+          aria-label="Link to this heading">#</a></h3>
+      <p><code>deploy/make-cloud-init.sh</code> generates one bootstrap file per VM (<code>deploy.sh</code> runs it).
+        Its arguments are the input (server definitions) and the output file.</p>
+      <ul>
+        <li><code>cloud-init.yaml</code>: for VM 1. The nine processes of <code>backend/pools.conf</code> (ports
+          8080–8083, 8085–8089)</li>
+        <li><code>cloud-init-canary.yaml</code>: for VM 2 (canary). <code>srv-canary</code> (port 8080),
+          <code>srv-fast</code> (8086), <code>srv-rr-b</code> (8087), <code>srv-primary</code> (8088), and
+          <code>srv-flag-on</code> (8089) from <code>backend/pools-canary.conf</code>
+        </li>
+      </ul>
+      <p>Both do these three things.</p>
+      <ol>
+        <li>Install Node.js 26 (the current LTS) from the NodeSource apt repository, and put <code>server.js</code> in
+          <code>/opt/agw-demo/</code> (embedded as base64). The repository's signing key is embedded in the file
+          (<code>deploy/nodesource-repo.gpg.key</code>), not downloaded at boot. Ubuntu's own <code>nodejs</code>
+          package (Node.js 18, end of life) is pinned out, so if NodeSource cannot be reached, the install fails instead
+          of falling back to it
+        </li>
+        <li>Create the template unit <code>agw-srv@.service</code> (<code>DynamicUser=yes</code> runs it without a
+          dedicated user)</li>
+        <li>Create <code>/etc/agw-demo/&lt;server&gt;.env</code> per server and run
+          <code>systemctl enable --now agw-srv@&lt;server&gt;</code>
+        </li>
+      </ol>
+      <pre><code>[Service]
 EnvironmentFile=/etc/agw-demo/%i.env
 ExecStart=/usr/bin/node /opt/agw-demo/server.js
 Restart=always
 DynamicUser=yes</code></pre>
-<p class="note">The backend VMs have no public IP. Outbound traffic (package downloads and so on) goes through a NAT gateway. Inbound traffic is denied by the NSG default rules, so the internet cannot reach the backends directly; only the Application Gateway can.</p>
-</section>
+      <p class="note">The backend VMs have no public IP. Outbound traffic (package downloads and so on) goes through a
+        NAT gateway. Inbound traffic is denied by the NSG default rules, so the internet cannot reach the backends
+        directly; only the Application Gateway can.</p>
+    </section>
 
-<section id="agw"><h2>4. Building the Application Gateway <a class="hlink" href="#agw" aria-label="Link to this heading">#</a></h2>
-<p>Everything is in <code>deploy/deploy.sh</code>. You do not create resources one by one with the CLI. <code>deploy.sh</code> deploys the template <code>deploy/main.bicep</code>, which creates the resources below in one go.</p>
-<pre><code>cd agw-advanced-routing-demo/deploy
+    <section id="agw">
+      <h2>4. Building the Application Gateway <a class="hlink" href="#agw" aria-label="Link to this heading">#</a></h2>
+      <p>Everything is in <code>deploy/deploy.sh</code>. You do not create resources one by one with the CLI.
+        <code>deploy.sh</code> deploys the template <code>deploy/main.bicep</code>, which creates the resources below in
+        one go.
+      </p>
+      <pre><code>cd agw-advanced-routing-demo/deploy
 ./deploy.sh      # about 15–20 minutes</code></pre>
 
-<h3 id="agw-1">4.1 Resources that are created <a class="hlink" href="#agw-1" aria-label="Link to this heading">#</a></h3>
-<table><thead><tr><th scope="col">Resource</th><th scope="col">Details</th></tr></thead><tbody>
-<tr><td>VNet / subnets</td><td><code>appgw</code> 192.168.0.0/24 (Application Gateway only), <code>backend</code> 192.168.1.0/24 (with an NSG)</td></tr>
-<tr><td>Backend VM 1</td><td>Static IP 192.168.1.10. Nine Node.js processes (ports 8080–8083, 8085–8089). cloud-init installs <code>server.js</code></td></tr>
-<tr><td>Canary VM 2</td><td>Static IP 192.168.1.11. Five Node.js processes (<code>srv-canary</code> 8080, <code>srv-fast</code> 8086, <code>srv-rr-b</code> 8087, <code>srv-primary</code> 8088, <code>srv-flag-on</code> 8089)</td></tr>
-<tr><td>WAF policy</td><td>Prevention, DRS 2.1. Custom rules <code>BlockDemoIp</code> (source IP) and <code>BlockDemoUA</code> (blocks requests whose User-Agent contains <code>agw-block-demo</code>)</td></tr>
-<tr><td>NAT gateway</td><td>Attached to the backend subnet (StandardV2, with its own StandardV2 public IP). Used for the VMs' outbound traffic (apt and so on). The VMs have no public IP and the subnet is private (no default outbound IP)</td></tr>
-<tr><td>Application Gateway (WAF_v2)</td><td>Listeners <code>listener-http</code> (:80), <code>listener-canary</code> (:8080), <code>listener-priority</code> (:8090), <code>listener-flag</code> (:8100). Rules <code>rule1</code> (Advanced, :80, map <code>advancedRoutingMap1</code>), <code>rule-canary</code> (Advanced, :8080, map <code>canaryMap</code>), <code>rule-priority</code> (Advanced, :8090, map <code>priorityMap</code>), <code>rule-flag</code> (Advanced, :8100, map <code>flagMap</code>)</td></tr>
-<tr><td>Probe, pools, backend settings</td><td>Probe <code>healthz</code>. Ten pools (<code>pool-web</code>, <code>pool-partner</code>, <code>pool-tenant</code>, <code>pool-api-v2</code>, <code>pool-canary</code>, <code>pool-mobile</code>, and <code>pool-primary</code> / <code>pool-standby</code> (8088) for priority-based selection and <code>pool-flag-on</code> / <code>pool-flag-off</code> (8089) for the feature flag), each with backend settings <code>hs-&lt;pool&gt;</code> on its own process</td></tr>
-<tr><td>Redirect</td><td><code>redirect-campaign</code>: 302 to <code>https://www.contoso.com/campaign</code>. The query string is kept</td></tr>
-<tr><td>Condition sets</td><td>Port 80: <code>cs-partner</code>, <code>cs-tenant</code>, <code>cs-apiv2</code>, <code>cs-campaign</code>, <code>cs-mobile</code>. Port 8080: <code>cs-canary-split</code>. Port 8090: <code>cs-priority-all</code>. Port 8100: <code>cs-flag-on</code></td></tr>
-<tr><td>Advanced routing map (port 80)</td><td><code>advancedRoutingMap1</code>. Default pool <code>pool-web</code>. Rules in priority order: partner (10), tenant (20), api-v2 (30), campaign (40), mobile (60)</td></tr>
-<tr><td>Canary (port 8080)</td><td>Map <code>canaryMap</code>, rule <code>canary-split</code> (path <code>^/</code>, every request): pool-web 90 : pool-canary 10 (<code>WeightedDistribution</code>). The map default is pool-canary</td></tr>
-<tr><td>Priority-based selection (port 8090)</td><td>Map <code>priorityMap</code>, rule <code>priority-split</code> (every path): <code>pool-primary</code> (VM 2, priority 1) → <code>pool-standby</code> (VM 1, priority 2), <code>PriorityAware</code>, minimum healthy percentage 60%. The default is <code>pool-standby</code></td></tr>
-<tr><td>Feature flag (port 8100)</td><td>Map <code>flagMap</code>, rule <code>flag-on</code> (priority 10, header <code>X-Feature</code> = <code>new</code>) → <code>pool-flag-on</code>. The default is <code>pool-flag-off</code></td></tr>
-<tr><td>Server selection (ports 8110 / 8120 / 8130)</td><td>Listeners <code>listener-rr</code> / <code>listener-rr-slow</code> / <code>listener-lc</code>, Basic rules <code>rule-rr</code> (500) / <code>rule-rr-slow</code> (600) / <code>rule-lc</code> (700) → pools <code>pool-rr</code> / <code>pool-rr-slow</code> / <code>pool-lc</code>, backend settings <code>hs-8087</code> / <code>hs-8086</code> (affinity off). Only <code>pool-lc</code> sets <code>serverSelectionAlgorithm: 'LeastConnections'</code></td></tr>
-<tr><td>Cookie affinity (port 8140)</td><td>Listener <code>listener-affinity</code>, Basic rule <code>rule-affinity</code> (800) → pool <code>pool-affinity</code> (<code>srv-aff-a</code> on VM 1, <code>srv-aff-b</code> on VM 2, port 8084), backend settings <code>hs-8084</code> with <code>cookieBasedAffinity: 'Enabled'</code> (the only setting with affinity on)</td></tr>
-</tbody></table>
-<figure class="diagram">
-<img src="https://learn.microsoft.com/azure/application-gateway/media/advanced-load-distribution/pool-selection.png" alt="Diagram showing that the pools of the matched rule are chosen by weighted distribution or by priority-based selection" style="inline-size:100%;block-size:auto;border:1px solid var(--line-soft);border-radius:16px;background:var(--card)">
-<figcaption>Figure 2. Pool selection (source: Microsoft Learn, "Advanced load balancing"). Weighted distribution splits traffic by ratio; priority-based selection uses the priority 1 pool only while it qualifies.</figcaption>
-</figure>
-<figure class="diagram"><pre><code>client --:8080--&gt; listener-canary --&gt; rule-canary (Advanced)
+      <h3 id="agw-1">4.1 Resources that are created <a class="hlink" href="#agw-1"
+          aria-label="Link to this heading">#</a></h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Resource</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>VNet / subnets</td>
+            <td><code>appgw</code> 192.168.0.0/24 (Application Gateway only), <code>backend</code> 192.168.1.0/24 (with
+              an NSG)</td>
+          </tr>
+          <tr>
+            <td>Backend VM 1</td>
+            <td>Static IP 192.168.1.10. Nine Node.js processes (ports 8080–8083, 8085–8089). cloud-init installs
+              <code>server.js</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Canary VM 2</td>
+            <td>Static IP 192.168.1.11. Five Node.js processes (<code>srv-canary</code> 8080, <code>srv-fast</code>
+              8086, <code>srv-rr-b</code> 8087, <code>srv-primary</code> 8088, <code>srv-flag-on</code> 8089)</td>
+          </tr>
+          <tr>
+            <td>WAF policy</td>
+            <td>Prevention, DRS 2.1. Custom rules <code>BlockDemoIp</code> (source IP) and <code>BlockDemoUA</code>
+              (blocks requests whose User-Agent contains <code>agw-block-demo</code>)</td>
+          </tr>
+          <tr>
+            <td>NAT gateway</td>
+            <td>Attached to the backend subnet (StandardV2, with its own StandardV2 public IP). Used for the VMs'
+              outbound traffic (apt and so on). The VMs have no public IP and the subnet is private (no default outbound
+              IP)</td>
+          </tr>
+          <tr>
+            <td>Application Gateway (WAF_v2)</td>
+            <td>Listeners <code>listener-http</code> (:80), <code>listener-canary</code> (:8080),
+              <code>listener-priority</code> (:8090), <code>listener-flag</code> (:8100). Rules <code>rule1</code>
+              (Advanced, :80, map <code>advancedRoutingMap1</code>), <code>rule-canary</code> (Advanced, :8080, map
+              <code>canaryMap</code>), <code>rule-priority</code> (Advanced, :8090, map <code>priorityMap</code>),
+              <code>rule-flag</code> (Advanced, :8100, map <code>flagMap</code>)
+            </td>
+          </tr>
+          <tr>
+            <td>Probe, pools, backend settings</td>
+            <td>Probe <code>healthz</code>. Ten pools (<code>pool-web</code>, <code>pool-partner</code>,
+              <code>pool-tenant</code>, <code>pool-api-v2</code>, <code>pool-canary</code>, <code>pool-mobile</code>,
+              and <code>pool-primary</code> / <code>pool-standby</code> (8088) for priority-based selection and
+              <code>pool-flag-on</code> / <code>pool-flag-off</code> (8089) for the feature flag), each with backend
+              settings <code>hs-&lt;pool&gt;</code> on its own process
+            </td>
+          </tr>
+          <tr>
+            <td>Redirect</td>
+            <td><code>redirect-campaign</code>: 302 to <code>https://www.contoso.com/campaign</code>. The query string
+              is kept</td>
+          </tr>
+          <tr>
+            <td>Condition sets</td>
+            <td>Port 80: <code>cs-partner</code>, <code>cs-tenant</code>, <code>cs-apiv2</code>,
+              <code>cs-campaign</code>, <code>cs-mobile</code>. Port 8080: <code>cs-canary-split</code>. Port 8090:
+              <code>cs-priority-all</code>. Port 8100: <code>cs-flag-on</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Advanced routing map (port 80)</td>
+            <td><code>advancedRoutingMap1</code>. Default pool <code>pool-web</code>. Rules in priority order: partner
+              (10), tenant (20), api-v2 (30), campaign (40), mobile (60)</td>
+          </tr>
+          <tr>
+            <td>Canary (port 8080)</td>
+            <td>Map <code>canaryMap</code>, rule <code>canary-split</code> (path <code>^/</code>, every request):
+              pool-web 90 : pool-canary 10 (<code>WeightedDistribution</code>). The map default is pool-canary</td>
+          </tr>
+          <tr>
+            <td>Priority-based selection (port 8090)</td>
+            <td>Map <code>priorityMap</code>, rule <code>priority-split</code> (every path): <code>pool-primary</code>
+              (VM 2, priority 1) → <code>pool-standby</code> (VM 1, priority 2), <code>PriorityAware</code>, minimum
+              healthy percentage 60%. The default is <code>pool-standby</code></td>
+          </tr>
+          <tr>
+            <td>Feature flag (port 8100)</td>
+            <td>Map <code>flagMap</code>, rule <code>flag-on</code> (priority 10, header <code>X-Feature</code> =
+              <code>new</code>) → <code>pool-flag-on</code>. The default is <code>pool-flag-off</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Server selection (ports 8110 / 8120 / 8130)</td>
+            <td>Listeners <code>listener-rr</code> / <code>listener-rr-slow</code> / <code>listener-lc</code>, Basic
+              rules <code>rule-rr</code> (500) / <code>rule-rr-slow</code> (600) / <code>rule-lc</code> (700) → pools
+              <code>pool-rr</code> / <code>pool-rr-slow</code> / <code>pool-lc</code>, backend settings
+              <code>hs-8087</code> / <code>hs-8086</code> (affinity off). Only <code>pool-lc</code> sets
+              <code>serverSelectionAlgorithm: 'LeastConnections'</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Cookie affinity (port 8140)</td>
+            <td>Listener <code>listener-affinity</code>, Basic rule <code>rule-affinity</code> (800) → pool
+              <code>pool-affinity</code> (<code>srv-aff-a</code> on VM 1, <code>srv-aff-b</code> on VM 2, port 8084),
+              backend settings <code>hs-8084</code> with <code>cookieBasedAffinity: 'Enabled'</code> (the only setting
+              with affinity on)
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <figure class="diagram">
+        <img
+          src="https://learn.microsoft.com/azure/application-gateway/media/advanced-load-distribution/pool-selection.png"
+          alt="Diagram showing that the pools of the matched rule are chosen by weighted distribution or by priority-based selection"
+          style="inline-size:100%;block-size:auto;border:1px solid var(--line-soft);border-radius:16px;background:var(--card)">
+        <figcaption>Figure 2. Pool selection (source: Microsoft Learn, "Advanced load balancing"). Weighted distribution
+          splits traffic by ratio; priority-based selection uses the priority 1 pool only while it qualifies.
+        </figcaption>
+      </figure>
+      <figure class="diagram">
+        <pre><code>client --:8080--&gt; listener-canary --&gt; rule-canary (Advanced)
                                     |
                                     v   map canaryMap
                           rule: canary-split  (path ^/ = every request)
@@ -452,9 +1027,10 @@ DynamicUser=yes</code></pre>
                       v                           v
              pool-web (VM1 :8080)        pool-canary (VM2 :8080)
              current version             new version</code></pre>
-<figcaption>Figure 3. The canary on port 8080.</figcaption>
-</figure>
-<figure class="diagram"><pre><code>client --:8090--&gt; listener-priority --&gt; rule-priority (Advanced)
+        <figcaption>Figure 3. The canary on port 8080.</figcaption>
+      </figure>
+      <figure class="diagram">
+        <pre><code>client --:8090--&gt; listener-priority --&gt; rule-priority (Advanced)
                                     |
                                     v   map priorityMap
                           rule: priority-split  (path ^/ = every request)
@@ -467,9 +1043,11 @@ DynamicUser=yes</code></pre>
              pool-primary (VM2 :8088)    pool-standby (VM1 :8088)
              used while healthy          used when the primary
                                          does not qualify</code></pre>
-<figcaption>Figure 4. Priority-based selection on port 8090 (when srv-primary stops, traffic switches to Standby).</figcaption>
-</figure>
-<figure class="diagram"><pre><code>client --:8100--&gt; listener-flag --&gt; rule-flag (Advanced)
+        <figcaption>Figure 4. Priority-based selection on port 8090 (when srv-primary stops, traffic switches to
+          Standby).</figcaption>
+      </figure>
+      <figure class="diagram">
+        <pre><code>client --:8100--&gt; listener-flag --&gt; rule-flag (Advanced)
                                     |
                                     v   map flagMap
                           rule: flag-on (header X-Feature = new)
@@ -481,16 +1059,19 @@ DynamicUser=yes</code></pre>
                  v                                     v
         pool-flag-on (VM2 :8089)            pool-flag-off (VM1 :8089)
         flag on                             flag off</code></pre>
-<figcaption>Figure 5. The feature flag on port 8100 (the header X-Feature turns it on).</figcaption>
-</figure>
+        <figcaption>Figure 5. The feature flag on port 8100 (the header X-Feature turns it on).</figcaption>
+      </figure>
 
-<p class="note">An advanced routing rule can be attached to a Basic listener only (multisite listeners are not supported). The four rules (<code>rule1</code>, <code>rule-canary</code>, <code>rule-priority</code>, <code>rule-flag</code>) are created as Advanced from the start, so there is no step that converts them later.</p>
+      <p class="note">An advanced routing rule can be attached to a Basic listener only (multisite listeners are not
+        supported). The four rules (<code>rule1</code>, <code>rule-canary</code>, <code>rule-priority</code>,
+        <code>rule-flag</code>) are created as Advanced from the start, so there is no step that converts them later.
+      </p>
 
-<h3 id="agw-2">4.2 Verification <a class="hlink" href="#agw-2" aria-label="Link to this heading">#</a></h3>
-<p>Use <code>deploy/test.sh</code> and <code>deploy/canary-check.sh</code>.</p>
-<pre><code>FRONTEND=&lt;frontend IP&gt; ./test.sh
+      <h3 id="agw-2">4.2 Verification <a class="hlink" href="#agw-2" aria-label="Link to this heading">#</a></h3>
+      <p>Use <code>deploy/test.sh</code> and <code>deploy/canary-check.sh</code>.</p>
+      <pre><code>FRONTEND=&lt;frontend IP&gt; ./test.sh
 FRONTEND=&lt;frontend IP&gt;:8080 ./canary-check.sh /app/home 100</code></pre>
-<pre><code>Default                HTTP 200  srv-web
+      <pre><code>Default                HTTP 200  srv-web
 Tenant                 HTTP 200  srv-tenant
 Partner                HTTP 200  srv-partner
 API v2                 HTTP 200  srv-api-v2
@@ -505,108 +1086,258 @@ Round Robin (:8110)    HTTP 200  srv-rr-a      ← or srv-rr-b
 RR slow (:8120)        HTTP 200  srv-fast      ← or srv-slow (3 s)
 Least conn (:8130)     HTTP 200  srv-fast      ← or srv-slow (3 s)
 Affinity (:8140)       HTTP 200  srv-aff-a     ← or srv-aff-b</code></pre>
-<p class="note">This is sample output of <code>test.sh</code>. Each line shows the server that answered (<code>x-backend-srv</code>). The Canary line is one request of the 90:10 split on port 8080, so it can be srv-web or srv-canary.</p>
-<p><code>test.sh</code> only lists the servers. To check, with expected results, the gateway behavior the simulator assumes (case, duplicate headers, path normalization, weight changes, cookie affinity, and so on), run <code>deploy/e2e.sh</code>. How to run it, and what it found on the real gateway with figures: <a href="agw-e2e-faq.html?lang=en">Real-gateway checks (e2e.sh) FAQ</a>.</p>
-<h4 id="agw-3">Priority-based selection (port 8090) <a class="hlink" href="#agw-3" aria-label="Link to this heading">#</a></h4>
-<p>Port 8090 prefers <code>pool-primary</code> (the server <code>srv-primary</code> on VM 2, port 8088) and switches to <code>pool-standby</code> (<code>srv-standby</code> on VM 1, port 8088) when the primary stops. <code>canary-check.sh</code> counts the <code>x-backend-srv</code> response header, which shows the server names.</p>
-<pre><code>FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # normal
+      <p class="note">This is sample output of <code>test.sh</code>. Each line shows the server that answered
+        (<code>x-backend-srv</code>). The Canary line is one request of the 90:10 split on port 8080, so it can be
+        srv-web or srv-canary.</p>
+      <p><code>test.sh</code> only lists the servers. To check, with expected results, the gateway behavior the
+        simulator assumes (case, duplicate headers, path normalization, weight changes, cookie affinity, and so on), run
+        <code>deploy/e2e.sh</code>. How to run it, and what it found on the real gateway with figures: <a
+          href="agw-e2e-faq.html?lang=en">Real-gateway checks (e2e.sh) FAQ</a>.
+      </p>
+      <h4 id="agw-3">Priority-based selection (port 8090) <a class="hlink" href="#agw-3"
+          aria-label="Link to this heading">#</a></h4>
+      <p>Port 8090 prefers <code>pool-primary</code> (the server <code>srv-primary</code> on VM 2, port 8088) and
+        switches to <code>pool-standby</code> (<code>srv-standby</code> on VM 1, port 8088) when the primary stops.
+        <code>canary-check.sh</code> counts the <code>x-backend-srv</code> response header, which shows the server
+        names.
+      </p>
+      <pre><code>FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # normal
 # stop srv-primary on VM 2, then wait 2–3 minutes
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"
 FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # stopped
 # start it again, then wait 2–3 minutes
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl start agw-srv@srv-primary"
 FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # restored</code></pre>
-<p>Expected (example):</p>
-<pre><code>normal     all 100 requests: srv-primary (VM 2)
+      <p>Expected (example):</p>
+      <pre><code>normal     all 100 requests: srv-primary (VM 2)
 stopped    all 100 requests: srv-standby (VM 1)
 restored   all 100 requests: srv-primary (VM 2)</code></pre>
-<p class="note">The switch takes about 2–3 minutes after the stop. Right after it, srv-primary can still answer. The stopped server serves port 8090 only, so the other ports keep working. Start it again after the check.</p>
-<h4 id="agw-4">Feature flag (port 8100) <a class="hlink" href="#agw-4" aria-label="Link to this heading">#</a></h4>
-<p>On port 8100, the client turns the flag on with a header. <code>flagMap</code> sends requests with the header <code>X-Feature: new</code> to <code>pool-flag-on</code> (<code>srv-flag-on</code>, VM 2 port 8089) and everything else to the default <code>pool-flag-off</code> (<code>srv-flag-off</code>, VM 1 port 8089). <code>x-backend-srv</code> shows the server names.</p>
-<pre><code>curl -s -D - -o /dev/null http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
+      <p class="note">The switch takes about 2–3 minutes after the stop. Right after it, srv-primary can still answer.
+        The stopped server serves port 8090 only, so the other ports keep working. Start it again after the check.</p>
+      <h4 id="agw-4">Feature flag (port 8100) <a class="hlink" href="#agw-4" aria-label="Link to this heading">#</a>
+      </h4>
+      <p>On port 8100, the client turns the flag on with a header. <code>flagMap</code> sends requests with the header
+        <code>X-Feature: new</code> to <code>pool-flag-on</code> (<code>srv-flag-on</code>, VM 2 port 8089) and
+        everything else to the default <code>pool-flag-off</code> (<code>srv-flag-off</code>, VM 1 port 8089).
+        <code>x-backend-srv</code> shows the server names.
+      </p>
+      <pre><code>curl -s -D - -o /dev/null http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
 curl -s -D - -o /dev/null -H "X-Feature: other" http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
 curl -s -D - -o /dev/null -H "X-Feature: new" http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
 curl -s -D - -o /dev/null -H "X-Feature: NEW" http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv</code></pre>
-<pre><code>no header         x-backend-srv: srv-flag-off  (flag off)
+      <pre><code>no header         x-backend-srv: srv-flag-off  (flag off)
 X-Feature: other  x-backend-srv: srv-flag-off  (flag off)
 X-Feature: new    x-backend-srv: srv-flag-on   (flag on)
 X-Feature: NEW    x-backend-srv: srv-flag-off  (flag off)</code></pre>
-<p class="note">Exact header values are case-sensitive: <code>X-Feature: NEW</code> and <code>New</code> do not match <code>new</code> and go to the default (checked on the real gateway on 2026-11-26). Regex conditions are different: they ignore case, because the gateway fills in <code>ignoreCase: true</code> when the template omits it. The tenant rule matches <code>/APP/home</code> and <code>X-Tenant-Id: CUSTOMER-1</code>, and the mobile rule matches a User-Agent with <code>IPHONE</code> (checked on 2026-11-30). With <code>ignoreCase: false</code> a regex condition is case-sensitive, and with <code>negate: true</code> it matches when the pattern does not, including requests without the header (checked on 2026-12-01). The simulator matches the same way.</p>
-<p class="note">Port 80 has no feature flag rule. Always use port 8100. This is not an A/B test: the client chooses, and there is no random split (a statistical A/B test is tracked in issue #27).</p>
-<h4 id="agw-5">Server selection (ports 8110 / 8120 / 8130) <a class="hlink" href="#agw-5" aria-label="Link to this heading">#</a></h4>
-<p>These three ports show how the gateway picks a server inside one pool, and what happens when one server is stuck (a hot spot). 8110 is Round Robin over two fast servers. 8120 is Round Robin over <code>srv-slow</code> (waits 3 s) and <code>srv-fast</code>, so about half of the requests wait. 8130 uses Least Connections over the same two servers, so new requests avoid the slow one. <code>x-backend-srv</code> shows the server that answered.</p>
-<pre><code>FRONTEND=&lt;frontend IP&gt;:8110 ./lb-check.sh /app/home 100 6
+      <p class="note">Exact header values are case-sensitive: <code>X-Feature: NEW</code> and <code>New</code> do not
+        match <code>new</code> and go to the default (checked on the real gateway on 2026-11-26). Regex conditions are
+        different: they ignore case, because the gateway fills in <code>ignoreCase: true</code> when the template omits
+        it. The tenant rule matches <code>/APP/home</code> and <code>X-Tenant-Id: CUSTOMER-1</code>, and the mobile rule
+        matches a User-Agent with <code>IPHONE</code> (checked on 2026-11-30). With <code>ignoreCase: false</code> a
+        regex condition is case-sensitive, and with <code>negate: true</code> it matches when the pattern does not,
+        including requests without the header (checked on 2026-12-01). The simulator matches the same way.</p>
+      <p class="note">Port 80 has no feature flag rule. Always use port 8100. This is not an A/B test: the client
+        chooses, and there is no random split (a statistical A/B test is tracked in issue #27).</p>
+      <h4 id="agw-5">Server selection (ports 8110 / 8120 / 8130) <a class="hlink" href="#agw-5"
+          aria-label="Link to this heading">#</a></h4>
+      <p>These three ports show how the gateway picks a server inside one pool, and what happens when one server is
+        stuck (a hot spot). 8110 is Round Robin over two fast servers. 8120 is Round Robin over <code>srv-slow</code>
+        (waits 3 s) and <code>srv-fast</code>, so about half of the requests wait. 8130 uses Least Connections over the
+        same two servers, so new requests avoid the slow one. <code>x-backend-srv</code> shows the server that answered.
+      </p>
+      <pre><code>FRONTEND=&lt;frontend IP&gt;:8110 ./lb-check.sh /app/home 100 6
 FRONTEND=&lt;frontend IP&gt;:8120 ./lb-check.sh /app/home 100 6
 FRONTEND=&lt;frontend IP&gt;:8130 ./lb-check.sh /app/home 100 6</code></pre>
-<table><thead><tr><th scope="col">Port</th><th scope="col">Distribution (100 requests, 6 at a time)</th><th scope="col">Total time</th></tr></thead><tbody>
-<tr><td>8110</td><td><code>srv-rr-a</code> and <code>srv-rr-b</code> about half each</td><td>Short</td></tr>
-<tr><td>8120</td><td><code>srv-slow</code> and <code>srv-fast</code> about half each</td><td>Long: about 25 s or more</td></tr>
-<tr><td>8130</td><td><code>srv-slow</code> 10 or fewer</td><td>Much shorter than 8120</td></tr>
-</tbody></table>
-<p class="note">Least Connections only differs from Round Robin while the slow server still holds earlier requests, so <code>lb-check.sh</code> and the simulator's test requests keep 6 requests open at a time (<code>canary-check.sh</code> sends one at a time and cannot show it). Test one port at a time: 8120 and 8130 share the same two servers. The 3 s delay is shorter than the probe timeout (20 s), so the slow server stays healthy; a server that stops answering is removed by the probe with either algorithm. Least Connections is not applied while cookie-based affinity is on, so <code>hs-8086</code> keeps it off.</p>
-<h4 id="agw-affinity">Cookie affinity (port 8140) <a class="hlink" href="#agw-affinity" aria-label="Link to this heading">#</a></h4>
-<p>Port 8140 has a Basic rule <code>rule-affinity</code> (priority 800) on listener <code>listener-affinity</code>, sending requests to <code>pool-affinity</code>: <code>srv-aff-a</code> (VM 1) and <code>srv-aff-b</code> (VM 2), both on port 8084. Its backend settings <code>hs-8084</code> are the only ones with <code>cookieBasedAffinity: 'Enabled'</code>. Without a cookie, Round Robin alternates between the two servers. The first answer sets the affinity cookie (<code>ApplicationGatewayAffinity</code>), and a client that sends it back reaches the same server every time.</p>
-<pre><code>curl -s -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home | grep -i x-backend-srv                 # alternates
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Port</th>
+            <th scope="col">Distribution (100 requests, 6 at a time)</th>
+            <th scope="col">Total time</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>8110</td>
+            <td><code>srv-rr-a</code> and <code>srv-rr-b</code> about half each</td>
+            <td>Short</td>
+          </tr>
+          <tr>
+            <td>8120</td>
+            <td><code>srv-slow</code> and <code>srv-fast</code> about half each</td>
+            <td>Long: about 25 s or more</td>
+          </tr>
+          <tr>
+            <td>8130</td>
+            <td><code>srv-slow</code> 10 or fewer</td>
+            <td>Much shorter than 8120</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">Least Connections only differs from Round Robin while the slow server still holds earlier
+        requests, so <code>lb-check.sh</code> and the simulator's test requests keep 6 requests open at a time
+        (<code>canary-check.sh</code> sends one at a time and cannot show it). Test one port at a time: 8120 and 8130
+        share the same two servers. The 3 s delay is shorter than the probe timeout (20 s), so the slow server stays
+        healthy; a server that stops answering is removed by the probe with either algorithm. Least Connections is not
+        applied while cookie-based affinity is on, so <code>hs-8086</code> keeps it off.</p>
+      <h4 id="agw-affinity">Cookie affinity (port 8140) <a class="hlink" href="#agw-affinity"
+          aria-label="Link to this heading">#</a></h4>
+      <p>Port 8140 has a Basic rule <code>rule-affinity</code> (priority 800) on listener
+        <code>listener-affinity</code>, sending requests to <code>pool-affinity</code>: <code>srv-aff-a</code> (VM 1)
+        and <code>srv-aff-b</code> (VM 2), both on port 8084. Its backend settings <code>hs-8084</code> are the only
+        ones with <code>cookieBasedAffinity: 'Enabled'</code>. Without a cookie, Round Robin alternates between the two
+        servers. The first answer sets the affinity cookie (<code>ApplicationGatewayAffinity</code>), and a client that
+        sends it back reaches the same server every time.
+      </p>
+      <pre><code>curl -s -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home | grep -i x-backend-srv                 # alternates
 curl -s -c jar -b jar -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home | grep -i x-backend-srv   # repeat: the same server</code></pre>
-<p class="note">The simulator's test requests come from the browser, which cannot send the cookie, so on 8140 they spread over both servers. Show the stickiness with curl, or run <code>deploy/e2e.sh</code> (checks C3–C5; see the <a href="agw-e2e-faq.html?lang=en#affinity">FAQ</a>).</p>
-<h3 id="agw-6">4.3 Creating a header-based rule by hand in the portal (the tutorial) <a class="hlink" href="#agw-6" aria-label="Link to this heading">#</a></h3>
-<p>These are the steps of the Microsoft Learn <a href="https://learn.microsoft.com/en-us/azure/application-gateway/configure-advanced-routing-rule">Tutorial: Configure header-based routing with Application Gateway Advanced Rules in the Azure portal</a>. This demo does not need them, because <code>deploy.sh</code> creates everything. Use them to try the portal.</p>
-<p class="note">The portal's "Create application gateway" experience cannot configure an Advanced rule. Create the gateway with a Basic rule, then change the Basic rule to Advanced.</p>
-<p><strong>Before you start</strong>: an Application Gateway with a Basic rule, a listener, and a default backend pool and settings. A second backend pool for v2 and its backend settings.</p>
-<ol>
-<li>Open <strong>Rules</strong> on the gateway and select the Basic rule.</li>
-<li><strong>Listener</strong> tab: for an existing Basic rule the fields are prefilled: the rule name (for example <code>rule1</code>), the existing listener, and the <strong>Rule priority</strong> (lower numbers are evaluated first).</li>
-<li><strong>Routing</strong> tab: first set <strong>Rule type</strong> to <strong>Advanced</strong>. Then enter the <strong>Advanced rule name</strong> (for example <code>V2-app-routing</code>) and the <strong>Advanced rule priority</strong>. The Advanced rule priority orders the rules inside the map and is separate from the Rule priority.</li>
-<li><strong>Conditions</strong>: select <strong>+ Add conditions</strong> and create a condition set.
-  <ul>
-    <li>Condition set name: <code>V2-app-condition</code> (the name of the condition set, not the header name)</li>
-    <li>Condition type: HTTP header / Header type: Custom / Custom header: <code>X-App-Version</code> / Match type: Static / Value: <code>v2</code></li>
-  </ul>
-  Selecting <strong>Add Conditions</strong> does not save anything yet.</li>
-<li><strong>Targets</strong>: select <strong>+ Add Targets</strong>. Target type: Backend pool / Backend pool: the v2 pool / Backend settings: the v2 settings.</li>
-<li><strong>Default targets</strong>: check that <code>Target</code> and <code>Backend Settings</code> have the values of the Basic rule (the default destination).</li>
-<li><strong>Review</strong> → <strong>Save</strong>.</li>
-</ol>
-<h4 id="agw-7">Test <a class="hlink" href="#agw-7" aria-label="Link to this heading">#</a></h4>
-<pre><code>curl http://&lt;FRONTEND-IP&gt;/                              # default pool
+      <p class="note">The simulator's test requests come from the browser, which cannot send the cookie, so on 8140 they
+        spread over both servers. Show the stickiness with curl, or run <code>deploy/e2e.sh</code> (checks C3–C5; see
+        the <a href="agw-e2e-faq.html?lang=en#affinity">FAQ</a>).</p>
+      <h3 id="agw-6">4.3 Creating a header-based rule by hand in the portal (the tutorial) <a class="hlink"
+          href="#agw-6" aria-label="Link to this heading">#</a></h3>
+      <p>These are the steps of the Microsoft Learn <a
+          href="https://learn.microsoft.com/en-us/azure/application-gateway/configure-advanced-routing-rule">Tutorial:
+          Configure header-based routing with Application Gateway Advanced Rules in the Azure portal</a>. This demo does
+        not need them, because <code>deploy.sh</code> creates everything. Use them to try the portal.</p>
+      <p class="note">The portal's "Create application gateway" experience cannot configure an Advanced rule. Create the
+        gateway with a Basic rule, then change the Basic rule to Advanced.</p>
+      <p><strong>Before you start</strong>: an Application Gateway with a Basic rule, a listener, and a default backend
+        pool and settings. A second backend pool for v2 and its backend settings.</p>
+      <ol>
+        <li>Open <strong>Rules</strong> on the gateway and select the Basic rule.</li>
+        <li><strong>Listener</strong> tab: for an existing Basic rule the fields are prefilled: the rule name (for
+          example <code>rule1</code>), the existing listener, and the <strong>Rule priority</strong> (lower numbers are
+          evaluated first).</li>
+        <li><strong>Routing</strong> tab: first set <strong>Rule type</strong> to <strong>Advanced</strong>. Then enter
+          the <strong>Advanced rule name</strong> (for example <code>V2-app-routing</code>) and the <strong>Advanced
+            rule priority</strong>. The Advanced rule priority orders the rules inside the map and is separate from the
+          Rule priority.</li>
+        <li><strong>Conditions</strong>: select <strong>+ Add conditions</strong> and create a condition set.
+          <ul>
+            <li>Condition set name: <code>V2-app-condition</code> (the name of the condition set, not the header name)
+            </li>
+            <li>Condition type: HTTP header / Header type: Custom / Custom header: <code>X-App-Version</code> / Match
+              type: Static / Value: <code>v2</code></li>
+          </ul>
+          Selecting <strong>Add Conditions</strong> does not save anything yet.
+        </li>
+        <li><strong>Targets</strong>: select <strong>+ Add Targets</strong>. Target type: Backend pool / Backend pool:
+          the v2 pool / Backend settings: the v2 settings.</li>
+        <li><strong>Default targets</strong>: check that <code>Target</code> and <code>Backend Settings</code> have the
+          values of the Basic rule (the default destination).</li>
+        <li><strong>Review</strong> → <strong>Save</strong>.</li>
+      </ol>
+      <h4 id="agw-7">Test <a class="hlink" href="#agw-7" aria-label="Link to this heading">#</a></h4>
+      <pre><code>curl http://&lt;FRONTEND-IP&gt;/                              # default pool
 curl -H "X-App-Version: v2" http://&lt;FRONTEND-IP&gt;/      # v2 pool
 curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # default pool</code></pre>
-<h4 id="agw-8">Mistakes that actually happened <a class="hlink" href="#agw-8" aria-label="Link to this heading">#</a></h4>
-<ul>
-  <li><strong>Typing the condition set name into the header name field makes the rule never match</strong>: when the header name is <code>V2-app-condition</code>, <code>X-App-Version: v2</code> does not match and the request goes to the default destination. The header name must be <code>X-App-Version</code>.</li>
-  <li><strong>Editing an existing rule changes its behavior</strong>: renaming <code>partner</code> to <code>V2-app-routing</code> and adding the <code>X-App-Version: v2</code> condition (AND) means a request with only <code>X-Partner-Id</code> no longer reaches <code>pool-partner</code>.</li>
-  <li><strong>Portal edits disappear on redeploy</strong>: rules defined in <code>deploy/main.bicep</code> go back to their definition when <code>deploy.sh</code> runs.</li>
-</ul>
-</section>
+      <h4 id="agw-8">Mistakes that actually happened <a class="hlink" href="#agw-8"
+          aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li><strong>Typing the condition set name into the header name field makes the rule never match</strong>: when
+          the header name is <code>V2-app-condition</code>, <code>X-App-Version: v2</code> does not match and the
+          request goes to the default destination. The header name must be <code>X-App-Version</code>.</li>
+        <li><strong>Editing an existing rule changes its behavior</strong>: renaming <code>partner</code> to
+          <code>V2-app-routing</code> and adding the <code>X-App-Version: v2</code> condition (AND) means a request with
+          only <code>X-Partner-Id</code> no longer reaches <code>pool-partner</code>.
+        </li>
+        <li><strong>Portal edits disappear on redeploy</strong>: rules defined in <code>deploy/main.bicep</code> go back
+          to their definition when <code>deploy.sh</code> runs.</li>
+      </ul>
+    </section>
 
-<section id="front"><h2>5. Using the simulator as the front end <a class="hlink" href="#front" aria-label="Link to this heading">#</a></h2>
-<h3 id="front-1">5.1 Offline (works right away) <a class="hlink" href="#front-1" aria-label="Link to this heading">#</a></h3><ol>
-<li>Pick a scenario in the simulator and select [Send request] → explain the route diagram, the match / no match per rule, and the simulated response</li>
-<li>Copy "Send the same request with curl", replace <code>&lt;FRONTEND-IP&gt;</code> with the real IP, and run it</li>
-<li>Show that the real <code>x-backend-srv</code> header, or the color and server name of the page opened in a browser, equals the server in the simulator's "Response" (pool › server)</li></ol>
-<p>The simulator's rules and the rules that <code>deploy.sh</code> creates are the same definitions. When you change a rule, compare the simulator's [JSON] view with <code>deploy/main.bicep</code> and change both. To check the real gateway, use the advanced routing commands of Azure CLI 2.92.0 or later: list the maps, list the rules of a map, and show a condition set. The portal's [Rules] page shows the same settings.</p>
-<pre><code>RG=rg-agw-advrouting-demo
+    <section id="front">
+      <h2>5. Using the simulator as the front end <a class="hlink" href="#front" aria-label="Link to this heading">#</a>
+      </h2>
+      <h3 id="front-1">5.1 Offline (works right away) <a class="hlink" href="#front-1"
+          aria-label="Link to this heading">#</a></h3>
+      <ol>
+        <li>Pick a scenario in the simulator and select [Send request] → explain the route diagram, the match / no match
+          per rule, and the simulated response</li>
+        <li>Copy "Send the same request with curl", replace <code>&lt;FRONTEND-IP&gt;</code> with the real IP, and run
+          it</li>
+        <li>Show that the real <code>x-backend-srv</code> header, or the color and server name of the page opened in a
+          browser, equals the server in the simulator's "Response" (pool › server)</li>
+      </ol>
+      <p>The simulator's rules and the rules that <code>deploy.sh</code> creates are the same definitions. When you
+        change a rule, compare the simulator's [JSON] view with <code>deploy/main.bicep</code> and change both. To check
+        the real gateway, use the advanced routing commands of Azure CLI 2.92.0 or later: list the maps, list the rules
+        of a map, and show a condition set. The portal's [Rules] page shows the same settings.</p>
+      <pre><code>RG=rg-agw-advrouting-demo
 AGW=$(az network application-gateway list -g $RG --query "[0].name" -o tsv)
 az network application-gateway advanced-routing-map list -g $RG --gateway-name $AGW -o table
 az network application-gateway advanced-routing-map rule list -g $RG --gateway-name $AGW --map-name advancedRoutingMap1 -o table
 az network application-gateway advanced-routing-set show -g $RG --gateway-name $AGW -n cs-tenant</code></pre>
-<p>These commands read the condition sets and the rules. They do not show the pool weights, the priority pools, or the server selection (Least Connections), because Azure CLI 2.93.0 uses an API version older than 2026-03-01, which has no such properties. Do not use the CLI's <code>update</code> or <code>create</code> commands on this gateway: on 2026-11-30, a no-op <code>advanced-routing-map rule update</code> (same priority) removed every multi-pool setting on the gateway, and port 8080 sent every request to <code>srv-canary</code> until <code>deploy.sh</code> ran again (#148). To change the gateway, run <code>deploy.sh</code>. To read the load-balancing settings, call API 2026-03-01 with <code>az rest</code>, as <code>e2e.sh</code> does (why: <a href="agw-e2e-faq.html?lang=en#cli">FAQ</a>):</p>
-<pre><code>ID=$(az network application-gateway show -g $RG -n $AGW --query id -o tsv)
+      <p>These commands read the condition sets and the rules. They do not show the pool weights, the priority pools, or
+        the server selection (Least Connections), because Azure CLI 2.93.0 uses an API version older than 2026-03-01,
+        which has no such properties. Do not use the CLI's <code>update</code> or <code>create</code> commands on this
+        gateway: on 2026-11-30, a no-op <code>advanced-routing-map rule update</code> (same priority) removed every
+        multi-pool setting on the gateway, and port 8080 sent every request to <code>srv-canary</code> until
+        <code>deploy.sh</code> ran again (#148). To change the gateway, run <code>deploy.sh</code>. To read the
+        load-balancing settings, call API 2026-03-01 with <code>az rest</code>, as <code>e2e.sh</code> does (why: <a
+          href="agw-e2e-faq.html?lang=en#cli">FAQ</a>):
+      </p>
+      <pre><code>ID=$(az network application-gateway show -g $RG -n $AGW --query id -o tsv)
 az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.advancedRoutingMaps"
 az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.backendAddressPools[].{name:name, serverSelection:properties.serverSelectionAlgorithm}"</code></pre>
 
-<h3 id="front-2">5.2 Sending from the simulator to the real gateway (browser limits) <a class="hlink" href="#front-2" aria-label="Link to this heading">#</a></h3>
-<p>The standalone page <a href="../agw-routing-simulator.html?lang=en"><code>agw-routing-simulator.html</code></a> simulates offline while "Gateway URL" at the top is empty. With a URL, it sends the request to the real gateway and shows the prediction next to the real response (and whether they match). Opened as a local file (file://), it can also send to an http gateway. The browser sets these limits.</p>
-<table><thead><tr><th scope="col">Limit</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead><tbody>
-<tr><td>HTTPS (when the page is served over https)</td><td>A fetch from an https page to an http gateway is blocked as mixed content</td><td>Open the standalone HTML locally (file://). To use it from an https page, add an HTTPS listener</td></tr>
-<tr><td>CORS</td><td>A cross-origin fetch with custom headers (X-Tenant-Id and so on) triggers a preflight (OPTIONS)</td><td>server.js answers OPTIONS on every server and returns <code>Access-Control-Allow-Origin</code> / <code>-Allow-Headers</code> / <code>-Expose-Headers: x-backend-srv</code>. The OPTIONS request is routed by the gateway too, so every server must do the same</td></tr>
-<tr><td>User-Agent cannot be changed</td><td>A browser fetch cannot set User-Agent</td><td>Show the mobile rule on a real phone or with <code>curl -A</code></td></tr>
-<tr><td>Client IP is the real IP</td><td>A request from the browser comes from the device's real IP</td><td>In live mode the prediction uses the source IP the gateway sees. Show WAF with the User-Agent rule (agw-block-demo) and <code>curl -A</code></td></tr>
-<tr><td>Redirects cannot be read</td><td>fetch follows redirects, and with <code>redirect: "manual"</code> the Location header is not readable</td><td>The simulator only reports that a redirect happened</td></tr>
-<tr><td>The WAF 403 cannot be read</td><td>The WAF response has no CORS headers, so fetch fails with a network error</td><td>The simulator reports "possibly blocked"; check the 403 with curl</td></tr>
-</tbody></table>
-<p>server.js has this CORS support built in (environment variable <code>ALLOW_ORIGIN</code>, default <code>*</code>; an empty string turns it off).</p>
-<pre><code>const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN === undefined ? "*" : process.env.ALLOW_ORIGIN;
+      <h3 id="front-2">5.2 Sending from the simulator to the real gateway (browser limits) <a class="hlink"
+          href="#front-2" aria-label="Link to this heading">#</a></h3>
+      <p>The standalone page <a href="../agw-routing-simulator.html?lang=en"><code>agw-routing-simulator.html</code></a>
+        simulates offline while "Gateway URL" at the top is empty. With a URL, it sends the request to the real gateway
+        and shows the prediction next to the real response (and whether they match). Opened as a local file (file://),
+        it can also send to an http gateway. The browser sets these limits.</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Limit</th>
+            <th scope="col">Cause</th>
+            <th scope="col">What to do</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>HTTPS (when the page is served over https)</td>
+            <td>A fetch from an https page to an http gateway is blocked as mixed content</td>
+            <td>Open the standalone HTML locally (file://). To use it from an https page, add an HTTPS listener</td>
+          </tr>
+          <tr>
+            <td>CORS</td>
+            <td>A cross-origin fetch with custom headers (X-Tenant-Id and so on) triggers a preflight (OPTIONS)</td>
+            <td>server.js answers OPTIONS on every server and returns <code>Access-Control-Allow-Origin</code> /
+              <code>-Allow-Headers</code> / <code>-Expose-Headers: x-backend-srv</code>. The OPTIONS request is routed
+              by the gateway too, so every server must do the same
+            </td>
+          </tr>
+          <tr>
+            <td>User-Agent cannot be changed</td>
+            <td>A browser fetch cannot set User-Agent</td>
+            <td>Show the mobile rule on a real phone or with <code>curl -A</code></td>
+          </tr>
+          <tr>
+            <td>Client IP is the real IP</td>
+            <td>A request from the browser comes from the device's real IP</td>
+            <td>In live mode the prediction uses the source IP the gateway sees. Show WAF with the User-Agent rule
+              (agw-block-demo) and <code>curl -A</code></td>
+          </tr>
+          <tr>
+            <td>Redirects cannot be read</td>
+            <td>fetch follows redirects, and with <code>redirect: "manual"</code> the Location header is not readable
+            </td>
+            <td>The simulator only reports that a redirect happened</td>
+          </tr>
+          <tr>
+            <td>The WAF 403 cannot be read</td>
+            <td>The WAF response has no CORS headers, so fetch fails with a network error</td>
+            <td>The simulator reports "possibly blocked"; check the 403 with curl</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>server.js has this CORS support built in (environment variable <code>ALLOW_ORIGIN</code>, default
+        <code>*</code>; an empty string turns it off).
+      </p>
+      <pre><code>const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN === undefined ? "*" : process.env.ALLOW_ORIGIN;
 function cors(res) {
   if (!ALLOW_ORIGIN) return;
   res.setHeader("access-control-allow-origin", ALLOW_ORIGIN);
@@ -619,72 +1350,271 @@ function cors(res) {
 cors(res);
 if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-method"]) { res.writeHead(204); return res.end(); }</code></pre>
 
-<h3 id="front-3">5.3 Test requests (many requests at once) <a class="hlink" href="#front-3" aria-label="Link to this heading">#</a></h3>
-<p>"Send test requests" sends the selected request to its port the given number of times (100 by default), keeping 6 open at a time, and shows under "Real response" which pool › server answered each one, the average time per pool › server, and the total time. Use it for the ports where one request says little: the canary (8080), priority-based selection (8090), and server selection (8110 / 8120 / 8130). Each request is the one in the form (method, path, query, and headers), the same as "Send request"; headers a browser does not let a page set, such as <code>User-Agent</code>, are left out. Both buttons recompute the prediction from the form. Ports 8080, 8090, and 8110–8130 do not route by header, method, path, or query, and the prediction says so on those ports. Pressing the button again cancels the requests not yet sent. A request with no answer within 10 seconds counts as failed.</p>
-</section>
+      <h3 id="front-3">5.3 Test requests (many requests at once) <a class="hlink" href="#front-3"
+          aria-label="Link to this heading">#</a></h3>
+      <p>"Send test requests" sends the selected request to its port the given number of times (100 by default), keeping
+        6 open at a time, and shows under "Real response" which pool › server answered each one, the average time per
+        pool › server, and the total time. Use it for the ports where one request says little: the canary (8080),
+        priority-based selection (8090), and server selection (8110 / 8120 / 8130). Each request is the one in the form
+        (method, path, query, and headers), the same as "Send request"; headers a browser does not let a page set, such
+        as <code>User-Agent</code>, are left out. Both buttons recompute the prediction from the form. Ports 8080, 8090,
+        and 8110–8130 do not route by header, method, path, or query, and the prediction says so on those ports.
+        Pressing the button again cancels the requests not yet sent. A request with no answer within 10 seconds counts
+        as failed.</p>
+    </section>
 
-<section id="demo"><h2>6. Running the demo (example: 15 minutes) <a class="hlink" href="#demo" aria-label="Link to this heading">#</a></h2>
-<table><thead><tr><th scope="col">#</th><th scope="col">What to show</th><th scope="col">Simulator</th><th scope="col">Real gateway</th></tr></thead><tbody>
-<tr><td>1</td><td>The structure and the flow (listener → WAF → map → pool)</td><td>Route diagram</td><td>The portal's [Rules] page (<code>rule1</code> is Advanced, map <code>advancedRoutingMap1</code>)</td></tr>
-<tr><td>2</td><td>Multi-tenant: header regular expression AND path</td><td>"Tenant" → remove X-Tenant-Id and send again</td><td><code>test.sh</code> / curl: srv-tenant ⇔ default (srv-web)</td></tr>
-<tr><td>3</td><td>Priority: the first matching rule wins</td><td>Add both the partner and the tenant header</td><td>curl with the same headers → srv-partner</td></tr>
-<tr><td>4</td><td>API versioning and URL decoding</td><td>"Encoded path"</td><td><code>/api%2Forders</code> also reaches srv-api-v2</td></tr>
-<tr><td>5</td><td>Redirect</td><td>"Campaign" → 302</td><td><code>curl -i</code>: 302 and Location (the query string is kept)</td></tr>
-<tr><td>6</td><td>WAF runs before routing</td><td>"WAF block" → no rule is evaluated, 403</td><td><code>curl -i -A agw-block-demo http://&lt;IP&gt;/app/home</code> → 403 (the User-Agent WAF rule)</td></tr>
-<tr><td>7</td><td>Routing by User-Agent</td><td>"Mobile" → pool-mobile (a browser cannot send User-Agent, so the real response is the default pool-web)</td><td><code>curl -i -A "Mozilla/5.0 (iPhone; ...)" http://&lt;IP&gt;/app/home</code> → srv-mobile</td></tr>
-<tr><td>8</td><td>Canary (port 8080)</td><td>"Canary (port 8080)" → the weighted prediction (90:10)</td><td><code>FRONTEND=&lt;IP&gt;:8080 ./canary-check.sh /app/home 100</code> → about 90 srv-web, 10 srv-canary (measured: 91 / 9)</td></tr>
-<tr><td>9</td><td>Priority-based selection (port 8090)</td><td>"Priority (port 8090)" → Primary (VM 2) while healthy, Standby (VM 1) when stopped</td><td><code>FRONTEND=&lt;IP&gt;:8090 ./canary-check.sh /app/home 100</code> → srv-primary (VM 2) normally. Stop <code>agw-srv@srv-primary</code> on VM 2 and after 2–3 minutes it is srv-standby (VM 1). Only port 8090 is affected. Start it again afterwards</td></tr>
-<tr><td>10</td><td>Feature flag (off / on)</td><td>"Feature flag (off)" and "Feature flag (on)" → off is pool-flag-off (VM 1), on is pool-flag-on (VM 2)</td><td><code>curl -H "X-Feature: new" http://&lt;IP&gt;:8100/</code> → srv-flag-on. No header or another value → srv-flag-off</td></tr>
-<tr><td>11</td><td>Server selection (ports 8110 / 8120 / 8130)</td><td>"Round Robin (port 8110)", "Round Robin with a slow server (port 8120)", "Least Connections (port 8130)" → test requests show the count and average time per server, and the total time</td><td><code>FRONTEND=&lt;IP&gt;:8130 ./lb-check.sh /app/home 100 6</code> → srv-slow 10 or fewer. On 8120 about half, and a much longer total time</td></tr>
-<tr><td>12</td><td>Cookie affinity (port 8140)</td><td>"Cookie affinity (port 8140)" → the prediction explains the affinity cookie. Test requests from the browser cannot send it, so they spread over both servers</td><td><code>curl -s -c jar -b jar -o /dev/null -D - http://&lt;IP&gt;:8140/app/home</code> repeated → the same <code>x-backend-srv</code> every time; without <code>-b jar</code> it alternates</td></tr>
-</tbody></table>
-<p class="note">The canary sends every request on port 8080 to pool-web 90% / pool-canary 10% (advanced rule <code>canary-split</code>). With few requests the counts drift from the expected values, so check with 100 or more.</p>
-</section>
+    <section id="demo">
+      <h2>6. Running the demo (example: 15 minutes) <a class="hlink" href="#demo"
+          aria-label="Link to this heading">#</a></h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">What to show</th>
+            <th scope="col">Simulator</th>
+            <th scope="col">Real gateway</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td>The structure and the flow (listener → WAF → map → pool)</td>
+            <td>Route diagram</td>
+            <td>The portal's [Rules] page (<code>rule1</code> is Advanced, map <code>advancedRoutingMap1</code>)</td>
+          </tr>
+          <tr>
+            <td>2</td>
+            <td>Multi-tenant: header regular expression AND path</td>
+            <td>"Tenant" → remove X-Tenant-Id and send again</td>
+            <td><code>test.sh</code> / curl: srv-tenant ⇔ default (srv-web)</td>
+          </tr>
+          <tr>
+            <td>3</td>
+            <td>Priority: the first matching rule wins</td>
+            <td>Add both the partner and the tenant header</td>
+            <td>curl with the same headers → srv-partner</td>
+          </tr>
+          <tr>
+            <td>4</td>
+            <td>API versioning and URL decoding</td>
+            <td>"Encoded path"</td>
+            <td><code>/api%2Forders</code> also reaches srv-api-v2</td>
+          </tr>
+          <tr>
+            <td>5</td>
+            <td>Redirect</td>
+            <td>"Campaign" → 302</td>
+            <td><code>curl -i</code>: 302 and Location (the query string is kept)</td>
+          </tr>
+          <tr>
+            <td>6</td>
+            <td>WAF runs before routing</td>
+            <td>"WAF block" → no rule is evaluated, 403</td>
+            <td><code>curl -i -A agw-block-demo http://&lt;IP&gt;/app/home</code> → 403 (the User-Agent WAF rule)</td>
+          </tr>
+          <tr>
+            <td>7</td>
+            <td>Routing by User-Agent</td>
+            <td>"Mobile" → pool-mobile (a browser cannot send User-Agent, so the real response is the default pool-web)
+            </td>
+            <td><code>curl -i -A "Mozilla/5.0 (iPhone; ...)" http://&lt;IP&gt;/app/home</code> → srv-mobile</td>
+          </tr>
+          <tr>
+            <td>8</td>
+            <td>Canary (port 8080)</td>
+            <td>"Canary (port 8080)" → the weighted prediction (90:10)</td>
+            <td><code>FRONTEND=&lt;IP&gt;:8080 ./canary-check.sh /app/home 100</code> → about 90 srv-web, 10 srv-canary
+              (measured: 91 / 9)</td>
+          </tr>
+          <tr>
+            <td>9</td>
+            <td>Priority-based selection (port 8090)</td>
+            <td>"Priority (port 8090)" → Primary (VM 2) while healthy, Standby (VM 1) when stopped</td>
+            <td><code>FRONTEND=&lt;IP&gt;:8090 ./canary-check.sh /app/home 100</code> → srv-primary (VM 2) normally.
+              Stop <code>agw-srv@srv-primary</code> on VM 2 and after 2–3 minutes it is srv-standby (VM 1). Only port
+              8090 is affected. Start it again afterwards</td>
+          </tr>
+          <tr>
+            <td>10</td>
+            <td>Feature flag (off / on)</td>
+            <td>"Feature flag (off)" and "Feature flag (on)" → off is pool-flag-off (VM 1), on is pool-flag-on (VM 2)
+            </td>
+            <td><code>curl -H "X-Feature: new" http://&lt;IP&gt;:8100/</code> → srv-flag-on. No header or another value
+              → srv-flag-off</td>
+          </tr>
+          <tr>
+            <td>11</td>
+            <td>Server selection (ports 8110 / 8120 / 8130)</td>
+            <td>"Round Robin (port 8110)", "Round Robin with a slow server (port 8120)", "Least Connections (port 8130)"
+              → test requests show the count and average time per server, and the total time</td>
+            <td><code>FRONTEND=&lt;IP&gt;:8130 ./lb-check.sh /app/home 100 6</code> → srv-slow 10 or fewer. On 8120
+              about half, and a much longer total time</td>
+          </tr>
+          <tr>
+            <td>12</td>
+            <td>Cookie affinity (port 8140)</td>
+            <td>"Cookie affinity (port 8140)" → the prediction explains the affinity cookie. Test requests from the
+              browser cannot send it, so they spread over both servers</td>
+            <td><code>curl -s -c jar -b jar -o /dev/null -D - http://&lt;IP&gt;:8140/app/home</code> repeated → the same
+              <code>x-backend-srv</code> every time; without <code>-b jar</code> it alternates
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">The canary sends every request on port 8080 to pool-web 90% / pool-canary 10% (advanced rule
+        <code>canary-split</code>). With few requests the counts drift from the expected values, so check with 100 or
+        more.
+      </p>
+    </section>
 
-<section id="trouble"><h2>7. Troubleshooting <a class="hlink" href="#trouble" aria-label="Link to this heading">#</a></h2>
-<p>Check with <code>deploy/test.sh</code> and <code>deploy/canary-check.sh</code>. To find a cause, read the output of <code>deploy.sh</code>.</p>
-<table><thead><tr><th scope="col">Symptom</th><th scope="col">What to check</th></tr></thead><tbody>
-<tr><td><code>test.sh</code> returns 502</td><td>The backends are not healthy yet. Right after a deployment, cloud-init (package download and start) takes a few minutes. Wait and run <code>./test.sh</code> again. If it stays, run <code>deploy.sh</code> again (the VMs are not recreated unless their bootstrap data changed)</td></tr>
-<tr><td><code>deploy.sh</code> fails in preflight validation</td><td>Read the <code>message</code> of <code>InnerErrors</code> in the output. Example: <code>ApplicationGatewayAdvancedRoutingRuleMustReference</code> means an advanced rule needs a <code>backendAddressPool</code> (or <code>backendAddressPoolsAndSettings</code>). <code>ApplicationGatewayAdvancedRoutingMapMustSpecifyAdvancedRoutingRules</code> means a map has no rule</td></tr>
-<tr><td><code>deploy.sh</code> fails with <code>PropertyChangeNotAllowed</code> (<code>osProfile.customData</code>)</td><td>The bootstrap data (cloud-init) of an existing VM changed, for example after editing <code>backend/server.js</code> or a server definition. Recreate the VM: delete VM 1 or VM 2 (or the resource group), then run <code>deploy.sh</code> again</td></tr>
-<tr><td>The port 80 results of <code>test.sh</code> are not what you expect</td><td>Is <code>rule1</code> Advanced (as right after the deployment)? The conditions and priorities are in <code>advancedRoutingConditionSets</code> and <code>advancedRoutingMaps</code> of <code>deploy/main.bicep</code></td></tr>
-<tr><td>Port 8080 is not 90:10</td><td>With few requests the counts drift. Check 100 or more with <code>./canary-check.sh /app/home 100</code>. Check the weights of rule <code>canary-split</code> in map <code>canaryMap</code> (a portal edit goes back to the definition on <code>deploy.sh</code>)</td></tr>
-<tr><td>Port 8080 is all srv-canary</td><td>Rule <code>canary-split</code> does not match (the path condition of condition set <code>cs-canary-split</code>), so only the map default (pool-canary) is used</td></tr>
-<tr><td>A POST without a body returns 403</td><td>Known issue: a DRS managed rule blocks a bodyless POST (a POST with a body, GET, and PUT pass). The rule ID has not been identified. The tests use GET</td></tr>
-<tr><td>A regular expression does not match</td><td>Does it use syntax RE2 does not support (lookahead, backreferences)? When the simulator and the real gateway differ, the real gateway is right</td></tr>
-<tr><td>The simulator and the real gateway differ</td><td>(1) A browser cannot send User-Agent (check "Mobile" and "WAF block" with <code>curl -A</code>). (2) The source IP is the one the gateway sees (<code>X-Forwarded-For</code>). (3) Compare the rule definitions (the simulator's JSON and <code>deploy/main.bicep</code>)</td></tr>
-</tbody></table>
-</section>
+    <section id="trouble">
+      <h2>7. Troubleshooting <a class="hlink" href="#trouble" aria-label="Link to this heading">#</a></h2>
+      <p>Check with <code>deploy/test.sh</code> and <code>deploy/canary-check.sh</code>. To find a cause, read the
+        output of <code>deploy.sh</code>.</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Symptom</th>
+            <th scope="col">What to check</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>test.sh</code> returns 502</td>
+            <td>The backends are not healthy yet. Right after a deployment, cloud-init (package download and start)
+              takes a few minutes. Wait and run <code>./test.sh</code> again. If it stays, run <code>deploy.sh</code>
+              again (the VMs are not recreated unless their bootstrap data changed)</td>
+          </tr>
+          <tr>
+            <td><code>deploy.sh</code> fails in preflight validation</td>
+            <td>Read the <code>message</code> of <code>InnerErrors</code> in the output. Example:
+              <code>ApplicationGatewayAdvancedRoutingRuleMustReference</code> means an advanced rule needs a
+              <code>backendAddressPool</code> (or <code>backendAddressPoolsAndSettings</code>).
+              <code>ApplicationGatewayAdvancedRoutingMapMustSpecifyAdvancedRoutingRules</code> means a map has no rule
+            </td>
+          </tr>
+          <tr>
+            <td><code>deploy.sh</code> fails with <code>PropertyChangeNotAllowed</code>
+              (<code>osProfile.customData</code>)</td>
+            <td>The bootstrap data (cloud-init) of an existing VM changed, for example after editing
+              <code>backend/server.js</code> or a server definition. Recreate the VM: delete VM 1 or VM 2 (or the
+              resource group), then run <code>deploy.sh</code> again
+            </td>
+          </tr>
+          <tr>
+            <td>The port 80 results of <code>test.sh</code> are not what you expect</td>
+            <td>Is <code>rule1</code> Advanced (as right after the deployment)? The conditions and priorities are in
+              <code>advancedRoutingConditionSets</code> and <code>advancedRoutingMaps</code> of
+              <code>deploy/main.bicep</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Port 8080 is not 90:10</td>
+            <td>With few requests the counts drift. Check 100 or more with <code>./canary-check.sh /app/home 100</code>.
+              Check the weights of rule <code>canary-split</code> in map <code>canaryMap</code> (a portal edit goes back
+              to the definition on <code>deploy.sh</code>)</td>
+          </tr>
+          <tr>
+            <td>Port 8080 is all srv-canary</td>
+            <td>Rule <code>canary-split</code> does not match (the path condition of condition set
+              <code>cs-canary-split</code>), so only the map default (pool-canary) is used
+            </td>
+          </tr>
+          <tr>
+            <td>A POST without a body returns 403</td>
+            <td>Known issue: a DRS managed rule blocks a bodyless POST (a POST with a body, GET, and PUT pass). The rule
+              ID has not been identified. The tests use GET</td>
+          </tr>
+          <tr>
+            <td>A regular expression does not match</td>
+            <td>Does it use syntax RE2 does not support (lookahead, backreferences)? When the simulator and the real
+              gateway differ, the real gateway is right</td>
+          </tr>
+          <tr>
+            <td>The simulator and the real gateway differ</td>
+            <td>(1) A browser cannot send User-Agent (check "Mobile" and "WAF block" with <code>curl -A</code>). (2) The
+              source IP is the one the gateway sees (<code>X-Forwarded-For</code>). (3) Compare the rule definitions
+              (the simulator's JSON and <code>deploy/main.bicep</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
 
-<section id="notes"><h2>8. Limits and notes <a class="hlink" href="#notes" aria-label="Link to this heading">#</a></h2><ul>
-<li>Advanced rules are a preview feature. They cannot be used with multisite listeners or the L4 (TCP/TLS) proxy</li>
-<li>Multiple pools (weighted or priority-based) work on the v2 SKUs (Standard_v2 / WAF_v2), in Basic rules, Advanced rules, and the default action of an Advanced routing map. Each place takes up to five pools and one method. This demo sets them on the :8080 and :8090 Advanced routing maps</li>
-<li>Weighted distribution does not look at pool health. If the selected pool has no healthy server, the request fails. To switch pools by health, use priority-based selection</li>
-<li>Limits: 100 maps per gateway, 10,000 condition sets per gateway, 100 rules per map, 5 conditions per condition set, 5 values per condition, 128 characters per value or regular expression</li>
-<li>A WAF policy is associated with a gateway or a listener. A WAF policy per rule is not supported</li>
-<li>The simulator approximates the rules with the browser's regular expression engine, which is not exactly RE2</li></ul>
-</section>
+    <section id="notes">
+      <h2>8. Limits and notes <a class="hlink" href="#notes" aria-label="Link to this heading">#</a></h2>
+      <ul>
+        <li>Advanced rules are a preview feature. They cannot be used with multisite listeners or the L4 (TCP/TLS) proxy
+        </li>
+        <li>Multiple pools (weighted or priority-based) work on the v2 SKUs (Standard_v2 / WAF_v2), in Basic rules,
+          Advanced rules, and the default action of an Advanced routing map. Each place takes up to five pools and one
+          method. This demo sets them on the :8080 and :8090 Advanced routing maps</li>
+        <li>Weighted distribution does not look at pool health. If the selected pool has no healthy server, the request
+          fails. To switch pools by health, use priority-based selection</li>
+        <li>Limits: 100 maps per gateway, 10,000 condition sets per gateway, 100 rules per map, 5 conditions per
+          condition set, 5 values per condition, 128 characters per value or regular expression</li>
+        <li>A WAF policy is associated with a gateway or a listener. A WAF policy per rule is not supported</li>
+        <li>The simulator approximates the rules with the browser's regular expression engine, which is not exactly RE2
+        </li>
+      </ul>
+    </section>
 
-<section id="cleanup"><h2>9. Cleanup <a class="hlink" href="#cleanup" aria-label="Link to this heading">#</a></h2>
-<p>After the demo, delete the whole resource group: the gateway (WAF_v2) and the backend VMs are billed while they run. <code>deploy/cleanup.sh</code> lists the resources, asks for the group name, and deletes the group in the background.</p>
-<pre><code>cd deploy
+    <section id="cleanup">
+      <h2>9. Cleanup <a class="hlink" href="#cleanup" aria-label="Link to this heading">#</a></h2>
+      <p>After the demo, delete the whole resource group: the gateway (WAF_v2) and the backend VMs are billed while they
+        run. <code>deploy/cleanup.sh</code> lists the resources, asks for the group name, and deletes the group in the
+        background.</p>
+      <pre><code>cd deploy
 ./cleanup.sh             # asks for the group name, then deletes
 ./cleanup.sh --dry-run   # lists the resources only
 ./cleanup.sh --yes       # no prompt
 az group exists -n rg-agw-advrouting-demo   # false when the deletion is done</code></pre>
-</section>
-<section id="refs"><h2>10. References <a class="hlink" href="#refs" aria-label="Link to this heading">#</a></h2>
-<p>The official Microsoft Learn pages behind this guide. When this guide and a page disagree, the page is right; preview features change.</p>
-<ul>
-<li><a href="https://learn.microsoft.com/azure/application-gateway/advanced-rules">Advanced routing rules on Azure Application Gateway (Preview)</a>: hierarchy (map, rules, condition sets, conditions), condition types, limits, and RE2 regular expressions (sections 1, 4, and 8)</li>
-<li><a href="https://learn.microsoft.com/azure/application-gateway/advanced-load-balancing">Advanced load balancing on Azure Application Gateway (Preview)</a>: weighted and priority-based pool selection, Round Robin / Weighted Round Robin / Least Connections, the limits (up to five pools, v2 SKUs, Basic and Advanced rules and a map's default action), and that weighted distribution does not look at pool health (sections 4.2 and 8)</li>
-<li><a href="https://learn.microsoft.com/azure/application-gateway/configuration-http-settings">Azure Application Gateway backend settings configuration</a>: cookie-based affinity (Least Connections is not applied while it is on) and Dedicated Backend Connection</li>
-<li><a href="https://learn.microsoft.com/azure/templates/microsoft.network/applicationgateways">Microsoft.Network/applicationGateways (Bicep / ARM template reference)</a>: properties used in <code>deploy/main.bicep</code>, such as <code>cookieBasedAffinity</code> and <code>dedicatedBackendConnection</code></li>
-<li><a href="https://learn.microsoft.com/azure/application-gateway/configure-advanced-routing-rule">Tutorial: Configure header-based routing with the Azure portal</a>: creating an advanced rule by hand in the portal (section 4.3)</li>
-<li><a href="https://learn.microsoft.com/cli/azure/network/application-gateway/advanced-routing-map?view=azure-cli-latest">az network application-gateway advanced-routing-map</a>: list and manage advanced routing maps (section 5.1)</li>
-<li><a href="https://learn.microsoft.com/cli/azure/network/application-gateway/advanced-routing-map/rule?view=azure-cli-latest">az network application-gateway advanced-routing-map rule</a>: list and manage the rules of a map (section 5.1)</li>
-<li><a href="https://learn.microsoft.com/cli/azure/network/application-gateway/advanced-routing-set?view=azure-cli-latest">az network application-gateway advanced-routing-set</a>: show and manage condition sets (section 5.1)</li>
-<li><a href="https://learn.microsoft.com/cli/azure/release-notes-azure-cli?view=azure-cli-latest#november-03,-2026">Azure CLI release notes (November 03, 2026, version 2.92.0)</a>: the advanced routing commands were added in Azure CLI 2.92.0 (section 2)</li>
-<li><a href="https://learn.microsoft.com/troubleshoot/azure/application-gateway/application-gateway-backend-health-troubleshooting#backend-health-status-unhealthy">Troubleshoot backend health issues in Azure Application Gateway</a>: 502 responses and unhealthy backends (section 7)</li></ul>
-</section>
-</main></body></html>
+    </section>
+    <section id="refs">
+      <h2>10. References <a class="hlink" href="#refs" aria-label="Link to this heading">#</a></h2>
+      <p>The official Microsoft Learn pages behind this guide. When this guide and a page disagree, the page is right;
+        preview features change.</p>
+      <ul>
+        <li><a href="https://learn.microsoft.com/azure/application-gateway/advanced-rules">Advanced routing rules on
+            Azure Application Gateway (Preview)</a>: hierarchy (map, rules, condition sets, conditions), condition
+          types, limits, and RE2 regular expressions (sections 1, 4, and 8)</li>
+        <li><a href="https://learn.microsoft.com/azure/application-gateway/advanced-load-balancing">Advanced load
+            balancing on Azure Application Gateway (Preview)</a>: weighted and priority-based pool selection, Round
+          Robin / Weighted Round Robin / Least Connections, the limits (up to five pools, v2 SKUs, Basic and Advanced
+          rules and a map's default action), and that weighted distribution does not look at pool health (sections 4.2
+          and 8)</li>
+        <li><a href="https://learn.microsoft.com/azure/application-gateway/configuration-http-settings">Azure
+            Application Gateway backend settings configuration</a>: cookie-based affinity (Least Connections is not
+          applied while it is on) and Dedicated Backend Connection</li>
+        <li><a
+            href="https://learn.microsoft.com/azure/templates/microsoft.network/applicationgateways">Microsoft.Network/applicationGateways
+            (Bicep / ARM template reference)</a>: properties used in <code>deploy/main.bicep</code>, such as
+          <code>cookieBasedAffinity</code> and <code>dedicatedBackendConnection</code>
+        </li>
+        <li><a href="https://learn.microsoft.com/azure/application-gateway/configure-advanced-routing-rule">Tutorial:
+            Configure header-based routing with the Azure portal</a>: creating an advanced rule by hand in the portal
+          (section 4.3)</li>
+        <li><a
+            href="https://learn.microsoft.com/cli/azure/network/application-gateway/advanced-routing-map?view=azure-cli-latest">az
+            network application-gateway advanced-routing-map</a>: list and manage advanced routing maps (section 5.1)
+        </li>
+        <li><a
+            href="https://learn.microsoft.com/cli/azure/network/application-gateway/advanced-routing-map/rule?view=azure-cli-latest">az
+            network application-gateway advanced-routing-map rule</a>: list and manage the rules of a map (section 5.1)
+        </li>
+        <li><a
+            href="https://learn.microsoft.com/cli/azure/network/application-gateway/advanced-routing-set?view=azure-cli-latest">az
+            network application-gateway advanced-routing-set</a>: show and manage condition sets (section 5.1)</li>
+        <li><a
+            href="https://learn.microsoft.com/cli/azure/release-notes-azure-cli?view=azure-cli-latest#november-03,-2026">Azure
+            CLI release notes (November 03, 2026, version 2.92.0)</a>: the advanced routing commands were added in Azure
+          CLI 2.92.0 (section 2)</li>
+        <li><a
+            href="https://learn.microsoft.com/troubleshoot/azure/application-gateway/application-gateway-backend-health-troubleshooting#backend-health-status-unhealthy">Troubleshoot
+            backend health issues in Azure Application Gateway</a>: 502 responses and unhealthy backends (section 7)
+        </li>
+      </ul>
+    </section>
+  </main>
+</body>
+
+</html>
