@@ -1,6 +1,6 @@
 # Microsoft Ignite 2026: Azure Application Gateway announcements
 
-English | [日本語](agw-ignite-2026-announcements_ja.md) / [Web version](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements.html) / Related: [Demo environment build guide](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide.html)
+English | [日本語](agw-ignite-2026-announcements_ja.md) / [Web version](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements.html) / Related: [Demo environment build guide](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide.html), [Real-gateway checks (e2e.sh) FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html)
 
 As of November 26, 2026. Scope: the five 2026 items in Azure Updates with product "Application Gateway" and tag "Microsoft Ignite" (all public previews published on November 17, 2026, with Update Types "Microsoft Ignite" and "Feature").
 

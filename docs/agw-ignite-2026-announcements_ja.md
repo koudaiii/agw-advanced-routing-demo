@@ -1,6 +1,6 @@
 # Microsoft Ignite 2026：Azure Application Gateway の発表まとめ
 
-[English](agw-ignite-2026-announcements.md) | 日本語 ／ [Web 版](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements_ja.html) ／ 関連：[デモ環境の構築ガイド](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide_ja.html)
+[English](agw-ignite-2026-announcements.md) | 日本語 ／ [Web 版](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements_ja.html) ／ 関連：[デモ環境の構築ガイド](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide_ja.html)、[実機確認 (e2e.sh) の FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html)
 
 2026年11月26日時点 ／ 対象：Azure Updates で製品「Application Gateway」、タグ「Microsoft Ignite」に該当する 2026 年の 5 件（すべて 2026年11月17日公開のパブリック プレビューで、Update Types に Microsoft Ignite と Feature を含む）
 
