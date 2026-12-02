@@ -9,6 +9,7 @@ var q=new URLSearchParams(location.search).get("lang"),chosen=q==="ja"||q==="en"
 var want=chosen?q:((navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en");
 if(want!==me)location.replace(other+(chosen?"?lang="+q:"")+location.hash)})();
 </script>
+<script src="e2e-figures.js" defer></script>
 <title>実機確認 (e2e.sh) の FAQ</title>
 <style>
 /* Blog theme (colors and typefaces of the Jekyll blog-theme) */
@@ -49,6 +50,15 @@ p code,li code{overflow-wrap:anywhere}
 thead th{border-block-end:1px solid var(--line);font-weight:600;color:var(--logo)}
 .note{background:var(--note);border-inline-start:3px solid var(--note-line);padding:10px 16px;border-radius:0 12px 12px 0;font-size:14px}
 .table-wrap{overflow-x:auto}
+/* Figures drawn by e2e-figures.js (route in the simulator's style, then request / expected / actual) */
+.e2e-fig{margin:22px 0}
+.fig-scroll{overflow-x:auto;background:var(--card,#fffdf8);border:1px solid var(--line-soft);border-radius:16px}
+.fig-svg{display:block;inline-size:100%;block-size:auto;min-inline-size:720px}
+.fig-svg text:not([font-family]){font-family:var(--sans)}
+.fig-table td.req{font-family:ui-monospace,SFMono-Regular,Consolas,"BIZ UDGothic",monospace;font-size:13px}
+.fig-table td{overflow-wrap:anywhere}
+.fig-table tr.mark td{background:var(--note)}
+.e2e-fig figcaption{font-size:13px;color:var(--muted)}
 @media (max-width:600px){
   main{padding-inline:16px}
   nav ol{columns:1}
@@ -150,6 +160,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="restore"><h2>D はゲートウェイを変えるのか、元に戻るのか <a class="hlink" href="#restore" aria-label="この見出しへのリンク">#</a></h2>
 <p>D は、実機のゲートウェイの <code>canaryMap</code> / <code>canary-split</code> の重みだけを書き換えます。<code>main.bicep</code> は 90:10 のままで、スクリプトの終了時 (途中で失敗した場合も) に 90:10 へ戻します。戻せなかった場合はそう表示するので、<code>deploy.sh</code> を再実行して構成を Bicep の状態に戻してください。</p>
+<figure class="e2e-fig" data-fig="restore"></figure>
 <p>ゲートウェイの API には、ルールだけを更新する入り口がありません。マップとルールはゲートウェイ リソースの一部なので、D は次の手順で更新します。</p>
 <ol>
 <li><code>az rest</code> で、API 2026-03-01 を指定してゲートウェイ全体を GET する</li>
@@ -162,6 +173,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="inflight"><h2>更新中に、処理中の要求や張っている接続はどうなるか <a class="hlink" href="#inflight" aria-label="この見出しへのリンク">#</a></h2>
 <p>D の監視は要求のたびに新しい接続を張るので、すでに張っている接続のことはわかりません。E (<code>INFLIGHT=1</code>) は、張りっぱなしの接続 (keep-alive) 10 本で 10 件ずつ、合わせて 100 件を送りながら、重みを 70:30 に変えて 90:10 に戻します。応答が終わる前に更新が進むよう、カナリアの 2 つのプールに、応答が遅いサーバーを 1 台ずつ一時的に足します。応答にかかる時間は <code>SLOW_DELAY_MS</code> で決まります (既定は 3,000 ミリ秒)。</p>
+<figure class="e2e-fig" data-fig="inflight"></figure>
 <p>プールに登録できるのはアドレスだけで、ポートはプールの HTTP 設定 (<code>hs-pool-web</code>、8080 番) で決まります。そこで E は、VM 1 と VM 2 の既存の NIC に 2 つめのプライベート IP を足し、その IP の 8080 番を、一時的に起動する遅いサーバーへ転送します (VM 1 は <code>srv-slow-web</code>、VM 2 は <code>srv-slow-canary</code>。どちらも 8095 番)。8120 番と 8130 番のデモで使う既存の <code>srv-slow</code> には手を入れません。終了時には、プール、VM の転送、NIC の IP を順に消します。<code>pool-web</code> は 80 番の既定のプールでもあるので、E の間は 80 番の既定の要求も半分ほどが 3 秒かかります。NIC に IP を足している間、既存の通信 (8080 番と 80 番) は 1 件も失敗しませんでした。</p>
 <p>2026-11-30 に 3 回実行した結果は次のとおりです。1 回目は手作業、2 回目と 3 回目は E として実行しました。3 回目は、応答に 15 秒かかるようにしました (<code>SLOW_DELAY_MS=15000</code>)。</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">更新の時点での接続</th><th scope="col">1 回目 (3 秒)</th><th scope="col">2 回目 (3 秒)</th><th scope="col">3 回目 (15 秒)</th></tr></thead><tbody>
@@ -178,6 +190,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="affinity"><h2>F は、重み付けと Cookie アフィニティの何を確かめるか <a class="hlink" href="#affinity" aria-label="この見出しへのリンク">#</a></h2>
 <p>Learn の高度な負荷分散のページには、Cookie アフィニティを有効にすると、重み付けのプール選択ではプール用の Cookie (<code>ApplicationGatewayPoolAffinity</code>) で既存のセッションが固定され、重みの変更は新しいセッションにだけ効く、と書かれています。例外は重み 0 で、そのプールの Cookie は無効になり、クライアントは残りの重みで振り分け直されます。F (<code>POOL_AFFINITY=1</code>) は、この両方をカナリアで確かめます。</p>
+<figure class="e2e-fig" data-fig="affinity"></figure>
 <ol>
 <li>重みを読み、90:10 でなければ、何も変えずに F0 を FAIL として止まる</li>
 <li><code>canary-split</code> の 2 つのプールが使うバックエンド設定 <code>hs-pool-web</code> で、<code>cookieBasedAffinity</code> を有効にする (D、E と同じく <code>az rest</code> と If-Match)</li>
@@ -198,17 +211,13 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="matcher"><h2>G は、ignoreCase と negate の何を確かめるか <a class="hlink" href="#matcher" aria-label="この見出しへのリンク">#</a></h2>
 <p>デモの正規表現の条件は <code>ignoreCase</code> と <code>negate</code> を書いておらず、ゲートウェイが <code>ignoreCase: true</code> と <code>negate: false</code> を補います。SDK のリファレンスは 2 つのオプションを一文ずつ説明しているだけで、ヘッダーが無い要求が否定の条件に一致するかは書いていません。G (<code>MATCHER=1</code>) は、ポート 80 のマップにルールを 4 つ一時的に足し、それぞれ専用のパスに限ったうえで要求を送ります。一致した要求は <code>srv-api-v2</code> に、一致しなかった要求は既定の <code>srv-web</code> に届きます。</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">パスと条件</th><th scope="col">一致</th><th scope="col">不一致</th></tr></thead><tbody>
-<tr><td><code>/g-case</code>: ヘッダー <code>X-G</code> ~ <code>^abc$</code>、<code>ignoreCase: false</code></td><td><code>abc</code></td><td><code>ABC</code></td></tr>
-<tr><td><code>/g-neg</code>: ヘッダー <code>X-G</code> ~ <code>^abc$</code>、<code>negate: true</code></td><td><code>xyz</code>、<code>X-G</code> なし</td><td><code>abc</code>、<code>ABC</code></td></tr>
-<tr><td><code>/g-negcs</code>: ヘッダー <code>X-G</code> ~ <code>^abc$</code>、<code>negate: true</code>、<code>ignoreCase: false</code></td><td><code>ABC</code></td><td><code>abc</code></td></tr>
-<tr><td><code>/g-negq</code>: クエリ <code>g</code> ~ <code>^abc$</code>、<code>negate: true</code></td><td><code>g=xyz</code>、<code>g</code> なし</td><td><code>g=abc</code></td></tr>
-</tbody></table></div>
+<figure class="e2e-fig" data-fig="matcher"></figure>
 <p>2026-12-01 の結果 (テザリング経由) は表のとおりです。<code>ignoreCase: false</code> を指定すると、大文字と小文字を区別します。<code>negate: true</code> を指定すると、パターンに一致しないときに条件が成り立ち、ヘッダーやクエリの名前が無い要求も一致します。<code>negate</code> は <code>ignoreCase</code> を適用した結果を反転します。そのため <code>ABC</code> は、<code>/g-neg</code> では (区別しないのでパターンに一致し) 不一致になり、<code>/g-negcs</code> では一致します。G は最後にルールを消し (G9)、途中で失敗したときも D〜F と同じ終了時の処理で消します。G のルールがすでにあって G0 が FAIL になったときは、前回の実行が消す前に止まっています。<code>deploy.sh</code> を再実行してください。</p>
 </section>
 
 <section id="cli"><h2>重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h2>
 <p>Azure CLI 2.93.0 の <code>az network application-gateway</code> 系のコマンドは、どれも API バージョン 2026-01-01 以前を使います。高度な負荷分散に必要な 2026-03-01 より古く、CLI のスキーマには重み、優先度のプール、<code>serverSelectionAlgorithm</code> がありません。CLI の更新コマンドも、内部ではゲートウェイ全体を GET して PUT し直すので、スキーマにない設定は PUT の内容から落ちます。</p>
+<figure class="e2e-fig" data-fig="cli"></figure>
 <p>2026-11-30 に実機で、同じ値を書き戻すだけの更新 (<code>advanced-routing-map rule update ... --priority 10</code>) を試しました。更新したのはカナリアのルール 1 つでしたが、ゲートウェイ全体の複数プールの設定 (カナリアの重み、優先度ベースのプールと最低正常率、<code>pool-lc</code> の Least Connections) がすべて消えました。その後、8080 番の要求はすべて <code>srv-canary</code> に送られ、<code>deploy.sh</code> を再実行するまで戻りませんでした。</p>
 <p class="note">このデモのゲートウェイを CLI で変更するわけにはいきません。CLI の <code>show</code> や <code>list</code> でも、重みや優先度のプールは表示されません。構成全体を読むときは、<code>az rest --method get --url ".../applicationGateways/&lt;名前&gt;?api-version=2026-03-01"</code> を使います。</p>
 </section>

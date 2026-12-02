@@ -9,6 +9,7 @@ var q=new URLSearchParams(location.search).get("lang"),chosen=q==="ja"||q==="en"
 var want=chosen?q:((navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en");
 if(want!==me)location.replace(other+(chosen?"?lang="+q:"")+location.hash)})();
 </script>
+<script src="e2e-figures.js" defer></script>
 <title>Real-gateway checks (e2e.sh) FAQ</title>
 <style>
 /* Blog theme (colors and typefaces of the Jekyll blog-theme) */
@@ -49,6 +50,15 @@ p code,li code{overflow-wrap:anywhere}
 thead th{border-block-end:1px solid var(--line);font-weight:600;color:var(--logo)}
 .note{background:var(--note);border-inline-start:3px solid var(--note-line);padding:10px 16px;border-radius:0 12px 12px 0;font-size:14px}
 .table-wrap{overflow-x:auto}
+/* Figures drawn by e2e-figures.js (route in the simulator's style, then request / expected / actual) */
+.e2e-fig{margin:22px 0}
+.fig-scroll{overflow-x:auto;background:var(--card,#fffdf8);border:1px solid var(--line-soft);border-radius:16px}
+.fig-svg{display:block;inline-size:100%;block-size:auto;min-inline-size:720px}
+.fig-svg text:not([font-family]){font-family:var(--sans)}
+.fig-table td.req{font-family:ui-monospace,SFMono-Regular,Consolas,"BIZ UDGothic",monospace;font-size:13px}
+.fig-table td{overflow-wrap:anywhere}
+.fig-table tr.mark td{background:var(--note)}
+.e2e-fig figcaption{font-size:13px;color:var(--muted)}
 @media (max-width:600px){
   main{padding-inline:16px}
   nav ol{columns:1}
@@ -150,6 +160,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="restore"><h2>Does D change the gateway, and does it restore it? <a class="hlink" href="#restore" aria-label="Link to this heading">#</a></h2>
 <p>D changes only the weights of <code>canaryMap</code> / <code>canary-split</code> on the live gateway. <code>main.bicep</code> stays at 90:10, and the script sets 90:10 again when it exits, also after a failure. If it cannot, it says so; run <code>deploy.sh</code> again to bring the configuration back to the template.</p>
+<figure class="e2e-fig" data-fig="restore"></figure>
 <p>The gateway API has no endpoint for a single rule. Maps and rules are part of the gateway resource, so D updates it like this:</p>
 <ol>
 <li>GET the whole gateway with <code>az rest</code> at API 2026-03-01.</li>
@@ -162,6 +173,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="inflight"><h2>What happens to in-flight requests and open connections during an update? <a class="hlink" href="#inflight" aria-label="Link to this heading">#</a></h2>
 <p>D's monitor opens a new connection per request, so it says nothing about connections that are already open. E (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change to 70:30 and back to 90:10. So that responses are still on their way while the update runs, it adds a slow server to each canary pool for the duration. <code>SLOW_DELAY_MS</code> sets how long it takes (default 3,000 ms).</p>
+<figure class="e2e-fig" data-fig="inflight"></figure>
 <p>A pool member is an address only; its port comes from the pool's HTTP settings (<code>hs-pool-web</code>, 8080). So E adds a second private IP to the existing NICs of VM 1 and VM 2 and redirects port 8080 of that IP to a temporary slow server (<code>srv-slow-web</code> on VM 1, <code>srv-slow-canary</code> on VM 2, both on port 8095). The existing <code>srv-slow</code> used by ports 8120 and 8130 is left alone. At the end it removes the pool members, the redirects, and the extra IPs, in that order. <code>pool-web</code> is also port 80's default pool, so during E half of port 80's default requests take 3 seconds too. While the IPs were added to the NICs, no existing request (ports 8080 and 80) failed.</p>
 <p>Three runs on November 30, 2026: the first by hand, the second and third as E. The third used 15-second responses (<code>SLOW_DELAY_MS=15000</code>).</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">Connection at the update</th><th scope="col">Run 1 (3 s)</th><th scope="col">Run 2 (3 s)</th><th scope="col">Run 3 (15 s)</th></tr></thead><tbody>
@@ -178,6 +190,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="affinity"><h2>What does F check about weighted selection and cookie affinity? <a class="hlink" href="#affinity" aria-label="Link to this heading">#</a></h2>
 <p>Learn's advanced load balancing page says that with cookie-based affinity on, weighted pool selection issues a pool cookie (<code>ApplicationGatewayPoolAffinity</code>) that keeps an existing session on its pool, so a weight change affects new sessions only. A weight of 0 is the exception: it invalidates that pool's cookie, and its clients are reassigned by the remaining weights. F (<code>POOL_AFFINITY=1</code>) checks both on the canary:</p>
+<figure class="e2e-fig" data-fig="affinity"></figure>
 <ol>
 <li>It reads the weights; if they are not 90:10, it stops with F0 FAIL and changes nothing.</li>
 <li>It turns <code>cookieBasedAffinity</code> on for <code>hs-pool-web</code>, the backend settings both <code>canary-split</code> pools use (<code>az rest</code>, If-Match, as in D and E).</li>
@@ -198,17 +211,13 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 
 <section id="matcher"><h2>What does G check about ignoreCase and negate? <a class="hlink" href="#matcher" aria-label="Link to this heading">#</a></h2>
 <p>The demo's regex conditions leave out <code>ignoreCase</code> and <code>negate</code>, and the gateway fills in <code>ignoreCase: true</code> and <code>negate: false</code>. The SDK reference describes the two options in one sentence each and does not say whether a request without the header matches a negated condition. G (<code>MATCHER=1</code>) adds four rules to port 80's map for a while, each limited to its own path, and sends requests to them. A match goes to <code>srv-api-v2</code>; no match falls to the default <code>srv-web</code>.</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">Path and condition</th><th scope="col">Matched</th><th scope="col">Not matched</th></tr></thead><tbody>
-<tr><td><code>/g-case</code>: Header <code>X-G</code> ~ <code>^abc$</code>, <code>ignoreCase: false</code></td><td><code>abc</code></td><td><code>ABC</code></td></tr>
-<tr><td><code>/g-neg</code>: Header <code>X-G</code> ~ <code>^abc$</code>, <code>negate: true</code></td><td><code>xyz</code>, no <code>X-G</code></td><td><code>abc</code>, <code>ABC</code></td></tr>
-<tr><td><code>/g-negcs</code>: Header <code>X-G</code> ~ <code>^abc$</code>, <code>negate: true</code>, <code>ignoreCase: false</code></td><td><code>ABC</code></td><td><code>abc</code></td></tr>
-<tr><td><code>/g-negq</code>: QueryString <code>g</code> ~ <code>^abc$</code>, <code>negate: true</code></td><td><code>g=xyz</code>, no <code>g</code></td><td><code>g=abc</code></td></tr>
-</tbody></table></div>
+<figure class="e2e-fig" data-fig="matcher"></figure>
 <p>Results on 2026-12-01 (over phone tethering), as in the table: with <code>ignoreCase: false</code> the condition is case-sensitive. With <code>negate: true</code> it matches when the pattern does not, and a request without the header or query name matches too. <code>negate</code> turns around the result after <code>ignoreCase</code>: <code>ABC</code> is not matched by <code>/g-neg</code> (case ignored, so the pattern matches) but is matched by <code>/g-negcs</code>. G removes the rules at the end (G9), also after a failure, through the same exit handler as D–F. If G0 fails because G's rules are already there, an earlier run was cut off before it could remove them; run <code>deploy.sh</code> again.</p>
 </section>
 
 <section id="cli"><h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h2>
 <p>Every <code>az network application-gateway</code> command in Azure CLI 2.93.0 uses API version 2026-01-01 or older. That is older than the 2026-03-01 that advanced load balancing needs, and the CLI's schema has no weights, priority pools, or <code>serverSelectionAlgorithm</code>. The CLI's update commands also GET the whole gateway and PUT it back, so settings missing from the schema are dropped from the PUT.</p>
+<figure class="e2e-fig" data-fig="cli"></figure>
 <p>On November 30, 2026, a no-op update on the real gateway (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule, yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to <code>srv-canary</code> until <code>deploy.sh</code> ran again.</p>
 <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code> commands do not show the weights or priority pools either. To read the whole configuration, use <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.</p>
 </section>

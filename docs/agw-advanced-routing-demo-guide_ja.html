@@ -505,6 +505,7 @@ RR slow (:8120)        HTTP 200  srv-fast      ← または srv-slow (3 秒)
 Least conn (:8130)     HTTP 200  srv-fast      ← または srv-slow (3 秒)
 Affinity (:8140)       HTTP 200  srv-aff-a     ← または srv-aff-b</code></pre>
 <p class="note">上は <code>test.sh</code> の出力の例です。各行には、応答したサーバー (<code>x-backend-srv</code>) が出ます。Canary の行は、8080 番の振り分け (90:10) の 1 回分なので、srv-web と srv-canary のどちらにもなります。</p>
+<p><code>test.sh</code> は応答したサーバーを並べるだけです。シミュレーターが前提にしているゲートウェイの挙動 (大文字と小文字、重複したヘッダー、パスの正規化、重みの変更、Cookie アフィニティなど) を期待値つきで確かめるときは、<code>deploy/e2e.sh</code> を実行します。実行のしかたと、実機で確かめた結果 (図つき) は <a href="agw-e2e-faq_ja.html?lang=ja">実機確認 (e2e.sh) の FAQ</a> にあります。</p>
 <h4 id="agw-3">優先度ベース (ポート 8090) の確認 <a class="hlink" href="#agw-3" aria-label="この見出しへのリンク">#</a></h4>
 <p>8090 番は、<code>pool-primary</code> (VM 2 の <code>srv-primary</code>、8088 番) を優先し、止まると <code>pool-standby</code> (VM 1 の <code>srv-standby</code>、8088 番) に切り替わります。<code>canary-check.sh</code> は応答ヘッダーの <code>x-backend-srv</code> を数え、サーバー名で表示します。</p>
 <pre><code>FRONTEND=&lt;フロントエンド IP&gt;:8090 ./canary-check.sh /app/home 100   # 正常時
@@ -546,7 +547,7 @@ FRONTEND=&lt;フロントエンド IP&gt;:8130 ./lb-check.sh /app/home 100 6</co
 <p>ポート 8140 では、リスナー <code>listener-affinity</code> の Basic のルール <code>rule-affinity</code> (優先度 800) が、<code>pool-affinity</code> に送ります。プールには、VM 1 の <code>srv-aff-a</code> と VM 2 の <code>srv-aff-b</code> (どちらも 8084 番) が入っています。バックエンド設定 <code>hs-8084</code> は、<code>cookieBasedAffinity: 'Enabled'</code> にしている唯一の設定です。Cookie を持たない要求は、Round Robin で 2 台に交互に届きます。最初の応答でゲートウェイがアフィニティの Cookie (<code>ApplicationGatewayAffinity</code>) を発行し、それを送り返すクライアントは毎回同じサーバーに届きます。</p>
 <pre><code>curl -s -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv                 # 交互に届く
 curl -s -c jar -b jar -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv   # 繰り返すと毎回同じサーバー</code></pre>
-<p class="note">シミュレーターのテスト要求はブラウザーから送るため Cookie を送れず、8140 番では 2 台に分かれて届きます。固定されることは、curl か <code>deploy/e2e.sh</code> (C3〜C5) で見せてください。</p>
+<p class="note">シミュレーターのテスト要求はブラウザーから送るため Cookie を送れず、8140 番では 2 台に分かれて届きます。固定されることは、curl か <code>deploy/e2e.sh</code> (C3〜C5。<a href="agw-e2e-faq_ja.html?lang=ja#affinity">FAQ</a> を参照) で見せてください。</p>
 <h3 id="agw-6">4.3 ポータルでヘッダーベースのルールを手動で作る (チュートリアルの手順) <a class="hlink" href="#agw-6" aria-label="この見出しへのリンク">#</a></h3>
 <p>Microsoft Learn の <a href="https://learn.microsoft.com/ja-jp/azure/application-gateway/configure-advanced-routing-rule">チュートリアル: Azure ポータルで Application Gateway の Advanced Rules を使ってヘッダーベースのルーティングを設定する</a> の手順です。このデモは <code>deploy.sh</code> が作るため、通常は不要です。ポータルの操作を確かめるときに使います。</p>
 <p class="note">ポータルの「アプリケーション ゲートウェイの作成」では Advanced ルールを設定できません。基本ルールで作成した後に、基本ルールを Advanced に変更します。</p>
@@ -588,7 +589,7 @@ AGW=$(az network application-gateway list -g $RG --query "[0].name" -o tsv)
 az network application-gateway advanced-routing-map list -g $RG --gateway-name $AGW -o table
 az network application-gateway advanced-routing-map rule list -g $RG --gateway-name $AGW --map-name advancedRoutingMap1 -o table
 az network application-gateway advanced-routing-set show -g $RG --gateway-name $AGW -n cs-tenant</code></pre>
-<p>これらのコマンドで読めるのは、条件セットとルールです。プールの重み、優先度ベースのプール、サーバーの選び方 (Least Connections) は表示されません。Azure CLI 2.93.0 が使う API バージョンは 2026-03-01 より古く、これらの項目を持たないからです。このゲートウェイに CLI の <code>update</code> や <code>create</code> のコマンドは使わないでください。2026-11-30 に、値を変えない <code>advanced-routing-map rule update</code> (同じ優先度) を実行しただけで、ゲートウェイの複数プールの設定がすべて消え、<code>deploy.sh</code> を再実行するまで 8080 番の要求はすべて <code>srv-canary</code> に送られました (#148)。ゲートウェイを変えるときは <code>deploy.sh</code> を実行します。負荷分散の設定を読むときは、<code>e2e.sh</code> と同じく API 2026-03-01 を <code>az rest</code> で呼びます。</p>
+<p>これらのコマンドで読めるのは、条件セットとルールです。プールの重み、優先度ベースのプール、サーバーの選び方 (Least Connections) は表示されません。Azure CLI 2.93.0 が使う API バージョンは 2026-03-01 より古く、これらの項目を持たないからです。このゲートウェイに CLI の <code>update</code> や <code>create</code> のコマンドは使わないでください。2026-11-30 に、値を変えない <code>advanced-routing-map rule update</code> (同じ優先度) を実行しただけで、ゲートウェイの複数プールの設定がすべて消え、<code>deploy.sh</code> を再実行するまで 8080 番の要求はすべて <code>srv-canary</code> に送られました (#148)。ゲートウェイを変えるときは <code>deploy.sh</code> を実行します。負荷分散の設定を読むときは、<code>e2e.sh</code> と同じく API 2026-03-01 を <code>az rest</code> で呼びます (理由は <a href="agw-e2e-faq_ja.html?lang=ja#cli">FAQ</a> を参照)。</p>
 <pre><code>ID=$(az network application-gateway show -g $RG -n $AGW --query id -o tsv)
 az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.advancedRoutingMaps"
 az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.backendAddressPools[].{name:name, serverSelection:properties.serverSelectionAlgorithm}"</code></pre>

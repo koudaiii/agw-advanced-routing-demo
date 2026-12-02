@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the GitHub Pages site: the two guide pages, the two Ignite 2026 summary pages, and the two
-# real-gateway check (e2e.sh) FAQ pages,
+# real-gateway check (e2e.sh) FAQ pages with the script that draws their figures,
 # with the English guide also as index.html.
 # The simulator is not published (it can send many requests to any URL), so links to it
 # are rewritten to its page in the repository, where readers can download it.
@@ -18,6 +18,9 @@ done
 
 # The top page is the English guide itself. Its language script sends Japanese browsers to the Japanese guide.
 cp "$out/agw-advanced-routing-demo-guide.html" "$out/index.html"
+
+# The FAQ pages draw their figures with this script.
+cp docs/e2e-figures.js "$out/e2e-figures.js"
 
 # Fail if the site would publish the simulator or a link outside the site.
 if find "$out" -name 'agw-routing-simulator*' | grep -q .; then echo "simulator must not be published" >&2; exit 1; fi

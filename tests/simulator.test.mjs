@@ -752,6 +752,45 @@ for (const file of ["agw-advanced-routing-demo-guide.html", "agw-advanced-routin
   });
 }
 
+// The e2e FAQ draws its figures (docs/e2e-figures.js): a route in the simulator's style, the checked route colored,
+// and a request / expected / actual table under it.
+const FAQ = (f) => pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "docs", f)).href;
+async function figures(file, lang) {
+  await cdp("Page.navigate", { url: `${FAQ(file)}?lang=${lang}` });
+  await sleep(800);
+  return evaluate(`[...document.querySelectorAll("figure.e2e-fig")].map((f) => ({
+    id: f.dataset.fig, title: f.querySelector("svg title")?.textContent || "",
+    hit: f.querySelectorAll('[data-hit="true"]').length, temp: f.querySelectorAll("[data-temp]").length,
+    removed: f.querySelectorAll("[data-removed]").length, rows: f.querySelectorAll("tbody tr").length,
+    fill: f.querySelector('[data-hit="true"][data-kind="srv"] rect')?.getAttribute("fill") }))`);
+}
+for (const [file, lang] of [["agw-e2e-faq.html", "en"], ["agw-e2e-faq_ja.html", "ja"]]) {
+  test(`the FAQ draws the G figure (${lang})`, { skip }, async () => {
+    const g = (await figures(file, lang)).find((f) => f.id === "matcher");
+    assert.ok(g, "no matcher figure");
+    assert.equal(g.temp, 4);
+    assert.equal(g.rows, 11);
+    assert.equal(g.fill, "#1d4ed8");
+    assert.ok(g.hit >= 4);
+    assert.match(g.title, lang === "ja" ? /[ぁ-んァ-ン一-龠]/ : /^[\x00-\x7F]+$/);
+  });
+  test(`the FAQ draws five figures in page order (${lang})`, { skip }, async () => {
+    const f = await figures(file, lang);
+    assert.deepEqual(f.map((x) => x.id), ["restore", "inflight", "affinity", "matcher", "cli"]);
+    for (const x of f) assert.ok(x.title && x.hit > 0 && x.rows > 0, x.id);
+    const by = Object.fromEntries(f.map((x) => [x.id, x]));
+    assert.equal(by.inflight.temp, 2);
+    assert.equal(by.affinity.temp, 1);
+    assert.equal(by.cli.removed, 3);
+    assert.equal(by.restore.rows, 4);
+    assert.equal(by.affinity.rows, 3);
+  });
+}
+test("en and ja figures have the same rows", { skip }, async () => {
+  const en = await figures("agw-e2e-faq.html", "en"), ja = await figures("agw-e2e-faq_ja.html", "ja");
+  assert.deepEqual(en.map((x) => [x.id, x.rows, x.hit]), ja.map((x) => [x.id, x.rows, x.hit]));
+});
+
 for (const [lang, re] of [["en", /pool-web › srv-web 90% \/ pool-canary › srv-canary 10%/], ["ja", /pool-web › srv-web 90% \/ pool-canary › srv-canary 10%/]]) {
   test(`the weighted prediction names pool › server (${lang})`, { skip }, async () => {
     await open(lang);
