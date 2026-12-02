@@ -45,3 +45,31 @@ for (const pair of pairs) {
     assert.deepEqual(ja, en);
   });
 }
+
+// Every file the Pages build publishes from docs/ must trigger the Pages workflow, or a change to it never reaches
+// the site (the e2e FAQ and its figure script were missing from the filter).
+test("the Pages workflow runs when any published docs file changes", () => {
+  const build = readFileSync(new URL("../.github/pages/build.sh", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
+  const loop = build.match(/for f in ([\s\S]*?); do/)[1].split(/[\s\\]+/).filter(Boolean).map((f) => `docs/${f}`);
+  const copied = [...build.matchAll(/^cp (docs\/\S+)/gm)].map((m) => m[1]);
+  const paths = [...workflow.matchAll(/^\s+- (\S+)$/gm)].map((m) => m[1]);
+  for (const f of [...loop, ...copied]) assert.ok(paths.includes(f), `${f} is published but not in pages.yml paths`);
+});
+
+// The figure specs (docs/e2e-figures.js) must not claim more than the FAQ says.
+function figureSpecs() {
+  const src = readFileSync(new URL("../docs/e2e-figures.js", import.meta.url), "utf8");
+  const window = {}, document = { readyState: "complete", querySelectorAll: () => [], documentElement: { lang: "en" } };
+  new Function("window", "document", src)(window, document);
+  return window.E2EFigures.specs;
+}
+test("the E time axis has no 20 s timeout counted from the PUT", () => {
+  const labels = figureSpecs().inflight.axis.marks.map((m) => `${m.t} ${m.label.en} ${m.label.ja}`);
+  assert.ok(!labels.some((l) => /timeout|タイムアウト/.test(l)), labels.join(" / "));
+});
+test("the D figure's 0:100 row expects only what D2 checks", () => {
+  const row = figureSpecs().restore.table.rows.find((r) => r[0] === "0:100");
+  assert.match(row[1].en, /±10 points/);
+  assert.match(row[1].ja, /±10 ポイント/);
+});

@@ -100,7 +100,7 @@
       rows: [
         ["70:30", { en: "srv-web about 70% (±10 points), no failure", ja: "srv-web が約 70% (±10 ポイント)、失敗なし" }, { en: "PASS, 0 failed", ja: "PASS、失敗 0 件" }],
         ["50:50", { en: "srv-web about 50% (±10 points), no failure", ja: "srv-web が約 50% (±10 ポイント)、失敗なし" }, { en: "PASS, 0 failed", ja: "PASS、失敗 0 件" }],
-        ["0:100", { en: "srv-canary only, no failure", ja: "srv-canary だけ、失敗なし" }, { en: "PASS, 0 failed", ja: "PASS、失敗 0 件" }],
+        ["0:100", { en: "srv-web about 0% (±10 points), no failure", ja: "srv-web が約 0% (±10 ポイント)、失敗なし" }, { en: "PASS, 0 failed", ja: "PASS、失敗 0 件" }],
         ["90:10", { en: "back to the template (D3)", ja: "テンプレートの値に戻る (D3)" }, { en: "PASS", ja: "PASS" }],
       ],
     },
@@ -131,7 +131,6 @@
       { t: 0, label: { en: "PUT starts", ja: "PUT 開始" } },
       { t: 12, label: { en: "idle connections closed", ja: "待機中の接続を閉じる" }, color: ERR },
       { t: 18, label: { en: "last in-flight response", ja: "処理中の最後の応答" }, color: C.slow },
-      { t: 20, label: { en: "request timeout", ja: "要求タイムアウト" }, color: MUTED, row: 1 },
     ] },
     table: {
       head: head({ en: "Connection at the update", ja: "更新の時点での接続" }, H.exp, { en: "Actual (2026-11-30, three runs)", ja: "実際 (2026-11-30、3 回)" }),
