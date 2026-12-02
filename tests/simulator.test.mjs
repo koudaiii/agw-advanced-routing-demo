@@ -774,7 +774,22 @@ for (const [file, lang] of [["agw-e2e-faq.html", "en"], ["agw-e2e-faq_ja.html", 
     assert.ok(g.hit >= 4);
     assert.match(g.title, lang === "ja" ? /[ぁ-んァ-ン一-龠]/ : /^[\x00-\x7F]+$/);
   });
+  test(`the FAQ draws five figures in page order (${lang})`, { skip }, async () => {
+    const f = await figures(file, lang);
+    assert.deepEqual(f.map((x) => x.id), ["restore", "inflight", "affinity", "matcher", "cli"]);
+    for (const x of f) assert.ok(x.title && x.hit > 0 && x.rows > 0, x.id);
+    const by = Object.fromEntries(f.map((x) => [x.id, x]));
+    assert.equal(by.inflight.temp, 2);
+    assert.equal(by.affinity.temp, 1);
+    assert.equal(by.cli.removed, 3);
+    assert.equal(by.restore.rows, 4);
+    assert.equal(by.affinity.rows, 3);
+  });
 }
+test("en and ja figures have the same rows", { skip }, async () => {
+  const en = await figures("agw-e2e-faq.html", "en"), ja = await figures("agw-e2e-faq_ja.html", "ja");
+  assert.deepEqual(en.map((x) => [x.id, x.rows, x.hit]), ja.map((x) => [x.id, x.rows, x.hit]));
+});
 
 for (const [lang, re] of [["en", /pool-web › srv-web 90% \/ pool-canary › srv-canary 10%/], ["ja", /pool-web › srv-web 90% \/ pool-canary › srv-canary 10%/]]) {
   test(`the weighted prediction names pool › server (${lang})`, { skip }, async () => {
