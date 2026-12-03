@@ -617,16 +617,13 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </div>
       <h4 id="checks-a-results">Results (2026-11-30) <a class="hlink" href="#checks-a-results" aria-label="Link to this heading">#</a></h4>
       <ul>
-        <li>Regex conditions (<code>propertyValueMatcher</code>) ignore case. When the template omits them, the gateway fills in <code>ignoreCase: true</code> and <code>negate: false</code>. <code>/APP/home</code>, <code>X-Tenant-Id: CUSTOMER-1</code>, and a User-Agent with <code>IPHONE</code> match</li>
-        <li>A list of values (<code>propertyValues</code>) is case-sensitive: <code>Fabrikam</code>, <code>X-Feature: NEW</code>, <code>campaign=SUMMER</code>, and <code>Campaign=summer</code> do not match</li>
-        <li>A duplicate header matches if any copy matches, in either order. A comma-joined value (<code>other, fabrikam</code>) does not. Spaces around a value are trimmed</li>
-        <li><code>/app/../api/orders</code> is blocked by WAF (403). <code>/api/./orders</code> is normalized before matching and matches</li>
-        <li>With a duplicate query name, any value matches. An encoded value (<code>sum%6Der</code>) is decoded before matching. The redirect keeps the query string as sent</li>
+        <li>Every check printed PASS, as the table expects</li>
+        <li>Not in the table: when the template omits <code>ignoreCase</code> and <code>negate</code>, the gateway fills in <code>ignoreCase: true</code> and <code>negate: false</code></li>
       </ul>
       <h3 id="checks-b">B: WAF <a class="hlink" href="#checks-b" aria-label="Link to this heading">#</a></h3>
       <h4 id="checks-b-results">Results (2026-11-30) <a class="hlink" href="#checks-b-results" aria-label="Link to this heading">#</a></h4>
       <ul>
-        <li>The User-Agent rule (<code>BlockDemoUA</code>) returns 403 on every listener</li>
+        <li>The User-Agent rule (<code>BlockDemoUA</code>) returned 403 on all eight listeners</li>
       </ul>
       <h3 id="checks-c">C: Counts <a class="hlink" href="#checks-c" aria-label="Link to this heading">#</a></h3>
       <h4 id="checks-c-steps">Steps <a class="hlink" href="#checks-c-steps" aria-label="Link to this heading">#</a></h4>
@@ -1006,9 +1003,7 @@ AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.s
       </p>
       <h4 id="checks-f-results">Results (2026-12-01) <a class="hlink" href="#checks-f-results" aria-label="Link to this heading">#</a></h4>
       <ul>
-        <li>With <code>ignoreCase: false</code>, a regex condition is case-sensitive</li>
-        <li>With <code>negate: true</code>, the condition holds when the pattern does not match, and also when the header or query name is missing</li>
-        <li><code>negate</code> inverts the result after <code>ignoreCase</code> is applied (see <a href="#matcher">the F section</a>)</li>
+        <li>Every check printed PASS, as the table expects</li>
       </ul>
     </section>
 

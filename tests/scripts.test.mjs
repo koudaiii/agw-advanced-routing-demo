@@ -239,6 +239,19 @@ for (const [f, res] of [["docs/agw-e2e-faq.html", "Results"], ["docs/agw-e2e-faq
   });
 }
 
+// Results do not repeat the steps table: a group whose checks all passed says so in one item.
+for (const f of ["docs/agw-e2e-faq.html", "docs/agw-e2e-faq_ja.html"]) {
+  test(`${f}: results for A and F do not restate the steps table`, () => {
+    const doc = readFileSync(new URL(f, root), "utf8");
+    for (const k of ["a", "f"]) {
+      const m = doc.match(new RegExp(`<h4 id="checks-${k}-results">[\\s\\S]*?<ul>([\\s\\S]*?)</ul>`));
+      const items = [...m[1].matchAll(/<li>/g)];
+      assert.ok(items.length <= 2, `${k}: ${items.length} items`);
+      assert.match(m[1], /PASS/, k);
+    }
+  });
+}
+
 test("e2e.sh and the FAQ say confirmed OBSERVE results go into the FAQ, not the README", () => {
   for (const f of ["deploy/e2e.sh", "docs/agw-e2e-faq.html", "docs/agw-e2e-faq_ja.html"]) {
     const src = readFileSync(new URL(f, root), "utf8");

@@ -609,16 +609,13 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </div>
       <h4 id="checks-a-results">結果 (2026-11-30) <a class="hlink" href="#checks-a-results" aria-label="この見出しへのリンク">#</a></h4>
       <ul>
-        <li>正規表現の条件 (<code>propertyValueMatcher</code>) は、大文字と小文字を区別しない。テンプレートで省略すると、ゲートウェイが <code>ignoreCase: true</code> と <code>negate: false</code> を補う。<code>/APP/home</code>、<code>X-Tenant-Id: CUSTOMER-1</code>、<code>IPHONE</code> を含む User-Agent も一致する</li>
-        <li>値のリスト (<code>propertyValues</code>) は区別する。<code>Fabrikam</code>、<code>X-Feature: NEW</code>、<code>campaign=SUMMER</code>、<code>Campaign=summer</code> は一致しない</li>
-        <li>同じヘッダーが複数あるときは、どれか 1 つが一致すれば一致する (順番は関係ない)。カンマでまとめた値 (<code>other, fabrikam</code>) は一致しない。値の前後の空白は取り除かれる</li>
-        <li><code>/app/../api/orders</code> は WAF に遮断される (403)。<code>/api/./orders</code> は正規化されてから照合され、一致する</li>
-        <li>同じ名前のクエリが複数あるときは、どれかの値が一致すれば一致する。エンコードされた値 (<code>sum%6Der</code>) は、デコードしてから照合される。リダイレクトは、送られたクエリ文字列をそのまま引き継ぐ</li>
+        <li>すべての項目が PASS し、表の期待する結果どおりだった</li>
+        <li>表にない点として、テンプレートで <code>ignoreCase</code> と <code>negate</code> を省略すると、ゲートウェイが <code>ignoreCase: true</code> と <code>negate: false</code> を補っていた</li>
       </ul>
       <h3 id="checks-b">B: WAF <a class="hlink" href="#checks-b" aria-label="この見出しへのリンク">#</a></h3>
       <h4 id="checks-b-results">結果 (2026-11-30) <a class="hlink" href="#checks-b-results" aria-label="この見出しへのリンク">#</a></h4>
       <ul>
-        <li>User-Agent のルール (<code>BlockDemoUA</code>) は、すべてのリスナーで 403 を返す</li>
+        <li>User-Agent のルール (<code>BlockDemoUA</code>) は、8 つのリスナーすべてで 403 を返した</li>
       </ul>
       <h3 id="checks-c">C: 件数 <a class="hlink" href="#checks-c" aria-label="この見出しへのリンク">#</a></h3>
       <h4 id="checks-c-steps">手順 <a class="hlink" href="#checks-c-steps" aria-label="この見出しへのリンク">#</a></h4>
@@ -961,9 +958,7 @@ AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:3
         になったときは、前回の実行が消す前に止まっています。<code>deploy.sh</code> を再実行してください。</p>
       <h4 id="checks-f-results">結果 (2026-12-01) <a class="hlink" href="#checks-f-results" aria-label="この見出しへのリンク">#</a></h4>
       <ul>
-        <li><code>ignoreCase: false</code> を指定すると、正規表現の条件も大文字と小文字を区別する</li>
-        <li><code>negate: true</code> を指定すると、パターンに一致しないときに条件が成り立つ。ヘッダーやクエリの名前が無い要求も一致する</li>
-        <li><code>negate</code> は、<code>ignoreCase</code> を適用した結果を反転する (<a href="#matcher">F の項目</a>を参照)</li>
+        <li>すべての項目が PASS し、表の期待する結果どおりだった</li>
       </ul>
     </section>
 
