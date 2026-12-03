@@ -109,7 +109,7 @@ AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # also F: r
 ```
 
 - D, E, and F change the gateway for a while through `az rest` (needs `az login` and python3) and put it back at the end, also after a failure.
-- Run D-G over phone tethering or from Azure. On some home networks about 1 in 10 new connections times out, which fails these checks for reasons unrelated to the gateway. Check the client IP the gateway sees (`x-forwarded-for` in the backend's JSON) to confirm the network in use.
+- Run D-F over phone tethering or from Azure. On some home networks about 1 in 10 new connections times out, which fails these checks for reasons unrelated to the gateway. Check the client IP the gateway sees (`x-forwarded-for` in the backend's JSON) to confirm the network in use.
 
 ## 4. Live demo
 

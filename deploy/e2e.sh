@@ -6,7 +6,7 @@
 #
 # Each check prints PASS / FAIL against the expected result, or OBSERVE when the behavior has not been
 # confirmed yet (OBSERVE never fails the run). Once an OBSERVE result is confirmed on the real gateway,
-# record it in the README with the date and turn it into an expect_* check.
+# record it in the e2e FAQ (docs/agw-e2e-faq*.html) under its group with the date and turn it into an expect_* check.
 #
 # Usage:
 #   AGW_PUBLIC_IP=<gateway public IP> ./e2e.sh   # N (pool selection count) defaults to 100
@@ -102,12 +102,9 @@ expect_count() { # id, label, server, min, max, port, path, curl args...
 # A CLI update on 2026-11-30 removed every multi-pool setting on the gateway (#148).
 # Needs az login and python3.
 #
-# The monitor runs where this script runs, so the client's own network path counts too. On 2026-11-30
-# one Mac on a home network saw about 1 in 10 TCP connections time out on every port (80, 8080, 8110)
-# with no change at all; the same Mac over phone tethering, and VM 1 in Azure, saw 0 of 400. The drops
-# were on that home network path (router or ISP), not in the gateway or on the Mac, and they make D1
-# fail for reasons unrelated to the weight change. Run D from Azure (Cloud Shell or a VM) for a clean
-# result; on that day, a monitor on VM 1 saw 0 failures in 2,240 requests per port over all four steps.
+# The monitor runs where this script runs, so the client's own network path counts too: a path that drops
+# connections fails D1 for reasons unrelated to the weight change. Run D from Azure (Cloud Shell or a VM)
+# for a clean result.
 RG="${RG:-rg-agw-advrouting-demo}"
 AGW="${AGW:-agwdemo-agw}"
 API_VERSION="${API_VERSION:-2026-03-01}"
