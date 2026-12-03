@@ -344,18 +344,6 @@
         <code>test.sh</code>)</p>
     </header>
 
-    <nav aria-label="目次">
-      <h2 id="contents">目次 <a class="hlink" href="#contents" aria-label="この見出しへのリンク">#</a></h2>
-      <ol>
-        <li><a href="#restore">D の要求の確認は、ゲートウェイを変えるのか、元に戻るのか</a></li>
-        <li><a href="#inflight">D の接続の確認で、処理中の要求や張っている接続はどうなるか</a></li>
-        <li><a href="#affinity">E は、重み付けと Cookie アフィニティの何を確かめるか</a></li>
-        <li><a href="#matcher">F は、ignoreCase と negate の何を確かめるか</a></li>
-        <li><a href="#cli">重みを Azure CLI で変えないのはなぜか</a></li>
-        <li><a href="#azure">D を Azure 内から実行するには</a></li>
-      </ol>
-    </nav>
-
     <section id="checks">
       <h2>確認したいこと <a class="hlink" href="#checks" aria-label="この見出しへのリンク">#</a></h2>
       <div class="table-wrap">
@@ -373,82 +361,41 @@
               <td>A</td>
               <td>高度なルールの照合で、要求が期待どおりのサーバーに届くか (ポート 80 と 8100)</td>
               <td>正規表現は大文字と小文字を区別せず、値のリストは区別する</td>
-              <td><a href="#checks-a">手順</a>、<a href="#results-a">結果</a></td>
+              <td><a href="#checks-a">手順と結果</a></td>
             </tr>
             <tr>
               <td>B</td>
               <td>WAF の User-Agent のルール (<code>BlockDemoUA</code>) が、8 つのリスナーすべてで 403 を返すか</td>
               <td>すべてのリスナーで 403 を返す</td>
-              <td><a href="#results-b">結果</a></td>
+              <td><a href="#checks-b">手順と結果</a></td>
             </tr>
             <tr>
               <td>C</td>
               <td>件数による確認で、比率やアフィニティが設定どおりか (ポート 8090、8080、8140)</td>
               <td>比率もアフィニティも設定どおり</td>
-              <td><a href="#checks-c">手順</a>、<a href="#results-c">結果</a></td>
+              <td><a href="#checks-c">手順と結果</a></td>
             </tr>
             <tr>
               <td>D</td>
               <td>カナリアの重みを変えても、新しい要求も処理中の接続も切れないか</td>
               <td>リクエストは落ちないが、待機中のコネクションは閉じられる</td>
-              <td><a href="#checks-d">手順</a>、<a href="#results-d">結果</a></td>
+              <td><a href="#checks-d">手順と結果</a></td>
             </tr>
             <tr>
               <td>E</td>
               <td>Cookie アフィニティを有効にしたカナリアで、重みを変えると Cookie を持つクライアントがどうなるか</td>
               <td>Cookie を持つクライアントは、重みが 0 になるまで移らない</td>
-              <td><a href="#affinity">説明</a>、<a href="#results-e">結果</a></td>
+              <td><a href="#checks-e">手順と結果</a></td>
             </tr>
             <tr>
               <td>F</td>
               <td>正規表現の条件のオプション <code>ignoreCase</code> と <code>negate</code> が、どう判定されるか</td>
               <td><code>negate</code> は <code>ignoreCase</code> の判定のあとで結果を反転する</td>
-              <td><a href="#checks-f">手順</a>、<a href="#results-f">結果</a></td>
+              <td><a href="#checks-f">手順と結果</a></td>
             </tr>
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section id="results">
-      <h2>確認した結果 <a class="hlink" href="#results" aria-label="この見出しへのリンク">#</a></h2>
-      <h3 id="results-a">A: 高度なルールの照合 (2026-11-30) <a class="hlink" href="#results-a" aria-label="この見出しへのリンク">#</a></h3>
-      <ul>
-        <li>正規表現の条件 (<code>propertyValueMatcher</code>) は、大文字と小文字を区別しない。テンプレートで省略すると、ゲートウェイが <code>ignoreCase: true</code> と <code>negate: false</code> を補う。<code>/APP/home</code>、<code>X-Tenant-Id: CUSTOMER-1</code>、<code>IPHONE</code> を含む User-Agent も一致する</li>
-        <li>値のリスト (<code>propertyValues</code>) は区別する。<code>Fabrikam</code>、<code>X-Feature: NEW</code>、<code>campaign=SUMMER</code>、<code>Campaign=summer</code> は一致しない</li>
-        <li>同じヘッダーが複数あるときは、どれか 1 つが一致すれば一致する (順番は関係ない)。カンマでまとめた値 (<code>other, fabrikam</code>) は一致しない。値の前後の空白は取り除かれる</li>
-        <li><code>/app/../api/orders</code> は WAF に遮断される (403)。<code>/api/./orders</code> は正規化されてから照合され、一致する</li>
-        <li>同じ名前のクエリが複数あるときは、どれかの値が一致すれば一致する。エンコードされた値 (<code>sum%6Der</code>) は、デコードしてから照合される。リダイレクトは、送られたクエリ文字列をそのまま引き継ぐ</li>
-      </ul>
-      <h3 id="results-b">B: WAF (2026-11-30) <a class="hlink" href="#results-b" aria-label="この見出しへのリンク">#</a></h3>
-      <ul>
-        <li>User-Agent のルール (<code>BlockDemoUA</code>) は、すべてのリスナーで 403 を返す</li>
-      </ul>
-      <h3 id="results-c">C: 件数 (2026-11-30、2026-12-01) <a class="hlink" href="#results-c" aria-label="この見出しへのリンク">#</a></h3>
-      <ul>
-        <li>8090 はすべて <code>srv-primary</code>、8080 は約 90% が <code>srv-web</code> に届いた</li>
-        <li>8140 で Cookie なしの 100 件は <code>srv-aff-a</code> に 51 件、<code>srv-aff-b</code> に 49 件届き、Cookie を送り返した 100 件はすべて 1 台に届いた</li>
-        <li>ゲートウェイが発行する Cookie は <code>ApplicationGatewayAffinity=&lt;32 桁の 16 進数&gt;; Path=/</code> だけ (HTTP では <code>Secure</code> なし)。発行された値を送り返すと、別のゲートウェイ インスタンスを通っても同じサーバーに届き、<code>Set-Cookie</code> は付かない。ゲートウェイが発行していない値は Cookie なしと同じに扱われる。Cookie は、そのままバックエンドにも渡される</li>
-      </ul>
-      <h3 id="results-d">D: カナリアの重みの変更 (2026-11-30) <a class="hlink" href="#results-d" aria-label="この見出しへのリンク">#</a></h3>
-      <ul>
-        <li>70:30 → 50:50 → 0:100 → 90:10 と変えても、要求は 1 件も落ちなかった。VM 1 から 8080 番と 80 番にそれぞれ 2,240 件を送り、失敗は 0 件</li>
-        <li>更新は 1 回 24〜56 秒で、比率は更新が終わる前に切り替わった</li>
-        <li>処理中の要求は切られない。返している途中の応答は最後まで返り、<code>Connection: close</code> が付く。15 秒かかる応答も最後まで返った</li>
-        <li>待機中の keep-alive の接続は予告なく閉じられる。送り直さないクライアントでは、次の要求が 1 件エラーになる (<a href="#inflight">処理中の要求と接続</a>を参照)</li>
-      </ul>
-      <h3 id="results-e">E: 重み付けと Cookie アフィニティ (2026-12-01) <a class="hlink" href="#results-e" aria-label="この見出しへのリンク">#</a></h3>
-      <ul>
-        <li><code>hs-pool-web</code> でアフィニティを有効にすると、クライアントは <code>ApplicationGatewayPoolAffinity</code> も受け取る</li>
-        <li>10:90 に変えた後も、Cookie を持つクライアントは <code>srv-web</code> のまま (100 件中 100 件)。Cookie なしの要求は 90% が <code>srv-canary</code> に届いた</li>
-        <li>0:100 に変えると、Cookie を持つクライアントも <code>srv-canary</code> に移った (100 件中 100 件)。重み 0 でプール用の Cookie は無効になる (<a href="#affinity">E の項目</a>を参照)</li>
-      </ul>
-      <h3 id="results-f">F: ignoreCase と negate (2026-12-01) <a class="hlink" href="#results-f" aria-label="この見出しへのリンク">#</a></h3>
-      <ul>
-        <li><code>ignoreCase: false</code> を指定すると、正規表現の条件も大文字と小文字を区別する</li>
-        <li><code>negate: true</code> を指定すると、パターンに一致しないときに条件が成り立つ。ヘッダーやクエリの名前が無い要求も一致する</li>
-        <li><code>negate</code> は、<code>ignoreCase</code> を適用した結果を反転する (<a href="#matcher">F の項目</a>を参照)</li>
-      </ul>
     </section>
 
     <section id="run">
@@ -541,7 +488,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       <p>実際の値は、応答の <code>x-backend-srv</code> ヘッダーがあれば <code>srv=サーバー名</code>、リダイレクトなら
         <code>loc=Location</code>、どちらもなければ <code>code=HTTP コード</code> の形です。件数を数える確認 (C、D2) では、応答がなかった要求を
         <code>code=ERR</code> として数えます。</p>
-      <h3 id="checks-a">A の手順 <a class="hlink" href="#checks-a" aria-label="この見出しへのリンク">#</a></h3>
+      <h3 id="checks-a">A: 高度なルールの照合 <a class="hlink" href="#checks-a" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="checks-a-steps">手順 <a class="hlink" href="#checks-a-steps" aria-label="この見出しへのリンク">#</a></h4>
       <p>ポートの記載がない要求は、ポート 80 に送ります。</p>
       <div class="table-wrap">
         <table>
@@ -659,7 +607,21 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <h3 id="checks-c">C の手順 <a class="hlink" href="#checks-c" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="checks-a-results">結果 (2026-11-30) <a class="hlink" href="#checks-a-results" aria-label="この見出しへのリンク">#</a></h4>
+      <ul>
+        <li>正規表現の条件 (<code>propertyValueMatcher</code>) は、大文字と小文字を区別しない。テンプレートで省略すると、ゲートウェイが <code>ignoreCase: true</code> と <code>negate: false</code> を補う。<code>/APP/home</code>、<code>X-Tenant-Id: CUSTOMER-1</code>、<code>IPHONE</code> を含む User-Agent も一致する</li>
+        <li>値のリスト (<code>propertyValues</code>) は区別する。<code>Fabrikam</code>、<code>X-Feature: NEW</code>、<code>campaign=SUMMER</code>、<code>Campaign=summer</code> は一致しない</li>
+        <li>同じヘッダーが複数あるときは、どれか 1 つが一致すれば一致する (順番は関係ない)。カンマでまとめた値 (<code>other, fabrikam</code>) は一致しない。値の前後の空白は取り除かれる</li>
+        <li><code>/app/../api/orders</code> は WAF に遮断される (403)。<code>/api/./orders</code> は正規化されてから照合され、一致する</li>
+        <li>同じ名前のクエリが複数あるときは、どれかの値が一致すれば一致する。エンコードされた値 (<code>sum%6Der</code>) は、デコードしてから照合される。リダイレクトは、送られたクエリ文字列をそのまま引き継ぐ</li>
+      </ul>
+      <h3 id="checks-b">B: WAF <a class="hlink" href="#checks-b" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="checks-b-results">結果 (2026-11-30) <a class="hlink" href="#checks-b-results" aria-label="この見出しへのリンク">#</a></h4>
+      <ul>
+        <li>User-Agent のルール (<code>BlockDemoUA</code>) は、すべてのリスナーで 403 を返す</li>
+      </ul>
+      <h3 id="checks-c">C: 件数 <a class="hlink" href="#checks-c" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="checks-c-steps">手順 <a class="hlink" href="#checks-c-steps" aria-label="この見出しへのリンク">#</a></h4>
       <p>N の既定は 100 です。</p>
       <div class="table-wrap">
         <table>
@@ -705,7 +667,14 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <h3 id="checks-d">D の手順 <a class="hlink" href="#checks-d" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="checks-c-results">結果 (2026-11-30、2026-12-01) <a class="hlink" href="#checks-c-results" aria-label="この見出しへのリンク">#</a></h4>
+      <ul>
+        <li>8090 はすべて <code>srv-primary</code>、8080 は約 90% が <code>srv-web</code> に届いた</li>
+        <li>8140 で Cookie なしの 100 件は <code>srv-aff-a</code> に 51 件、<code>srv-aff-b</code> に 49 件届き、Cookie を送り返した 100 件はすべて 1 台に届いた</li>
+        <li>ゲートウェイが発行する Cookie は <code>ApplicationGatewayAffinity=&lt;32 桁の 16 進数&gt;; Path=/</code> だけ (HTTP では <code>Secure</code> なし)。発行された値を送り返すと、別のゲートウェイ インスタンスを通っても同じサーバーに届き、<code>Set-Cookie</code> は付かない。ゲートウェイが発行していない値は Cookie なしと同じに扱われる。Cookie は、そのままバックエンドにも渡される</li>
+      </ul>
+      <h3 id="checks-d">D: カナリアの重みの変更 <a class="hlink" href="#checks-d" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="checks-d-steps">手順 <a class="hlink" href="#checks-d-steps" aria-label="この見出しへのリンク">#</a></h4>
       <p>要求の確認 (D1〜D3) は <code>CANARY_STEPS</code> を指定したとき、接続の確認 (D0、D4〜D7) は <code>INFLIGHT=1</code> のときだけ実行します。「要求」は重みを変えている間に新しく届く要求、「接続」は重みを変えた時点で処理中の要求と張りっぱなしの接続です。</p>
       <div class="table-wrap">
         <table>
@@ -778,56 +747,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <h3 id="checks-f">F の手順 <a class="hlink" href="#checks-f" aria-label="この見出しへのリンク">#</a></h3>
-      <p><code>MATCHER=1</code> のときだけ実行します。ポート 80 に一時的なルールを 4 つ足し、一致すれば <code>srv-api-v2</code>、しなければ <code>srv-web</code> が応答します。</p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">項目</th>
-              <th scope="col">確かめる点</th>
-              <th scope="col">送る要求</th>
-              <th scope="col">期待する結果</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>F1a, F1b</td>
-              <td><code>ignoreCase: false</code></td>
-              <td><code>/g-case</code> に <code>X-G: abc</code>、<code>X-G: ABC</code></td>
-              <td><code>abc</code> だけ一致する (<code>srv-api-v2</code>)。<code>ABC</code> は <code>srv-web</code></td>
-            </tr>
-            <tr>
-              <td>F2a〜F2d</td>
-              <td><code>negate: true</code></td>
-              <td><code>/g-neg</code> に <code>X-G: xyz</code>、<code>abc</code>、<code>ABC</code>、ヘッダーなし</td>
-              <td><code>xyz</code> とヘッダーなしが一致する。<code>abc</code> と <code>ABC</code> は一致しない (既定で大文字と小文字を区別しないため)</td>
-            </tr>
-            <tr>
-              <td>F3a, F3b</td>
-              <td>両方の組み合わせ</td>
-              <td><code>/g-negcs</code> に <code>X-G: ABC</code>、<code>X-G: abc</code></td>
-              <td><code>ABC</code> が一致し、<code>abc</code> は一致しない。<code>negate</code> は <code>ignoreCase</code> の判定のあとにかかる</td>
-            </tr>
-            <tr>
-              <td>F4a〜F4c</td>
-              <td>クエリの <code>negate</code></td>
-              <td><code>/g-negq?g=xyz</code>、<code>?g=abc</code>、クエリなし</td>
-              <td><code>xyz</code> とクエリなしが一致し、<code>abc</code> は一致しない</td>
-            </tr>
-            <tr>
-              <td>F9</td>
-              <td>後片付け</td>
-              <td>一時的なルールを消したあと、ゲートウェイを読む</td>
-              <td>F のルールと条件セットが残っていない</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="restore">
-      <h2>D の要求の確認は、ゲートウェイを変えるのか、元に戻るのか <a class="hlink" href="#restore" aria-label="この見出しへのリンク">#</a></h2>
+      <h4 id="restore">要求の確認で、ゲートウェイをどう変えて元に戻すか <a class="hlink" href="#restore" aria-label="この見出しへのリンク">#</a></h4>
       <p>D は、実機のゲートウェイの <code>canaryMap</code> / <code>canary-split</code> の重みだけを書き換えます。<code>main.bicep</code> は 90:10
         のままで、スクリプトの終了時 (途中で失敗した場合も) に 90:10 へ戻します。戻せなかった場合はそう表示するので、<code>deploy.sh</code> を再実行して構成を Bicep の状態に戻してください。
       </p>
@@ -844,10 +764,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </ol>
       <p>D の前に重みを読み、<code>canary-split</code> に <code>pool-web</code> と <code>pool-canary</code> が見つからなければ、何も変えずに D0 を
         FAIL として止まります。</p>
-    </section>
-
-    <section id="inflight">
-      <h2>D の接続の確認で、処理中の要求や張っている接続はどうなるか <a class="hlink" href="#inflight" aria-label="この見出しへのリンク">#</a></h2>
+      <h4 id="inflight">接続の確認で、処理中の要求や張っている接続はどうなるか <a class="hlink" href="#inflight" aria-label="この見出しへのリンク">#</a></h4>
       <p>D の要求の確認の監視は、要求のたびに新しい接続を張るので、すでに張っている接続のことはわかりません。D の接続の確認 (<code>INFLIGHT=1</code>) は、張りっぱなしの接続 (keep-alive) 10 本で 10
         件ずつ、合わせて 100 件を送りながら、重みを 70:30 に変えて 90:10 に戻します。応答が終わる前に更新が進むよう、カナリアの 2 つのプールに、応答が遅いサーバーを 1
         台ずつ一時的に足します。応答にかかる時間は <code>SLOW_DELAY_MS</code> で決まります (既定は 3,000 ミリ秒)。</p>
@@ -898,10 +815,34 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       <p>このため、重みの変更でサービスが止まる時間はありません。ただし、更新の時点で待機していた接続は閉じられるので、閉じられた接続を使い回して送り直さないクライアントでは、その接続で送った次の要求が 1
         件エラーになります。ブラウザーや多くの HTTP ライブラリは、GET のように何度送っても結果が変わらない要求なら自動で送り直すことが多いので、利用者には見えない可能性が高いと考えられます。この点は、D で使った
         Python の <code>http.client</code> (送り直さない) でしか確かめていません。</p>
-    </section>
-
-    <section id="affinity">
-      <h2>E は、重み付けと Cookie アフィニティの何を確かめるか <a class="hlink" href="#affinity" aria-label="この見出しへのリンク">#</a></h2>
+      <h4 id="cli">重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h4>
+      <p>Azure CLI 2.93.0 の <code>az network application-gateway</code> 系のコマンドは、どれも API バージョン 2026-01-01
+        以前を使います。高度な負荷分散に必要な 2026-03-01 より古く、CLI のスキーマには重み、優先度のプール、<code>serverSelectionAlgorithm</code> がありません。CLI
+        の更新コマンドも、内部ではゲートウェイ全体を GET して PUT し直すので、スキーマにない設定は PUT の内容から落ちます。</p>
+      <figure class="e2e-fig" data-fig="cli"></figure>
+      <p>2026-11-30 に実機で、同じ値を書き戻すだけの更新 (<code>advanced-routing-map rule update ... --priority 10</code>)
+        を試しました。更新したのはカナリアのルール 1 つでしたが、ゲートウェイ全体の複数プールの設定 (カナリアの重み、優先度ベースのプールと最低正常率、<code>pool-lc</code> の Least
+        Connections) がすべて消えました。その後、8080 番の要求はすべて <code>srv-canary</code> に送られ、<code>deploy.sh</code> を再実行するまで戻りませんでした。
+      </p>
+      <p class="note">このデモのゲートウェイを CLI で変更するわけにはいきません。CLI の <code>show</code> や <code>list</code>
+        でも、重みや優先度のプールは表示されません。構成全体を読むときは、<code>az rest --method get --url ".../applicationGateways/&lt;名前&gt;?api-version=2026-03-01"</code>
+        を使います。</p>
+      <h4 id="azure">Azure 内から実行するには <a class="hlink" href="#azure" aria-label="この見出しへのリンク">#</a></h4>
+      <p>いちばん簡単なのは Azure Cloud Shell (Bash) です。<code>az login</code> 済みで python3 と curl もあるので、リポジトリを取得してそのまま実行できます。</p>
+      <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
+cd agw-advanced-routing-demo/deploy
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
+      <p>Cloud Shell のセッションは、操作がないまましばらくたつと切れます。D は 20〜40 分かかるので、実行中はときどきターミナルを操作してください。途中で切れた場合は、重みが 90:10
+        に戻っていない可能性があります。もう一度 <code>CANARY_STEPS="90:10"</code> で実行するか、<code>deploy.sh</code> を再実行してください。</p>
+      <h4 id="checks-d-results">結果 (2026-11-30) <a class="hlink" href="#checks-d-results" aria-label="この見出しへのリンク">#</a></h4>
+      <ul>
+        <li>70:30 → 50:50 → 0:100 → 90:10 と変えても、要求は 1 件も落ちなかった。VM 1 から 8080 番と 80 番にそれぞれ 2,240 件を送り、失敗は 0 件</li>
+        <li>更新は 1 回 24〜56 秒で、比率は更新が終わる前に切り替わった</li>
+        <li>処理中の要求は切られない。返している途中の応答は最後まで返り、<code>Connection: close</code> が付く。15 秒かかる応答も最後まで返った</li>
+        <li>待機中の keep-alive の接続は予告なく閉じられる。送り直さないクライアントでは、次の要求が 1 件エラーになる (<a href="#inflight">処理中の要求と接続</a>を参照)</li>
+      </ul>
+      <h3 id="checks-e">E: 重み付けと Cookie アフィニティ <a class="hlink" href="#checks-e" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="affinity">手順 <a class="hlink" href="#affinity" aria-label="この見出しへのリンク">#</a></h4>
       <p>Learn の高度な負荷分散のページには、Cookie アフィニティを有効にすると、重み付けのプール選択ではプール用の Cookie
         (<code>ApplicationGatewayPoolAffinity</code>) で既存のセッションが固定され、重みの変更は新しいセッションにだけ反映される、と書かれています。例外は重み 0 で、そのプールの
         Cookie は無効になり、クライアントは残りの重みで振り分け直されます。E (<code>POOL_AFFINITY=1</code>) は、この両方をカナリアで確かめます。</p>
@@ -954,10 +895,60 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section id="matcher">
-      <h2>F は、ignoreCase と negate の何を確かめるか <a class="hlink" href="#matcher" aria-label="この見出しへのリンク">#</a></h2>
+      <h4 id="checks-e-results">結果 (2026-12-01) <a class="hlink" href="#checks-e-results" aria-label="この見出しへのリンク">#</a></h4>
+      <ul>
+        <li><code>hs-pool-web</code> でアフィニティを有効にすると、クライアントは <code>ApplicationGatewayPoolAffinity</code> も受け取る</li>
+        <li>10:90 に変えた後も、Cookie を持つクライアントは <code>srv-web</code> のまま (100 件中 100 件)。Cookie なしの要求は 90% が <code>srv-canary</code> に届いた</li>
+        <li>0:100 に変えると、Cookie を持つクライアントも <code>srv-canary</code> に移った (100 件中 100 件)。重み 0 でプール用の Cookie は無効になる (<a href="#affinity">E の項目</a>を参照)</li>
+      </ul>
+      <h3 id="checks-f">F: ignoreCase と negate <a class="hlink" href="#checks-f" aria-label="この見出しへのリンク">#</a></h3>
+      <h4 id="checks-f-steps">手順 <a class="hlink" href="#checks-f-steps" aria-label="この見出しへのリンク">#</a></h4>
+      <p><code>MATCHER=1</code> のときだけ実行します。ポート 80 に一時的なルールを 4 つ足し、一致すれば <code>srv-api-v2</code>、しなければ <code>srv-web</code> が応答します。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">項目</th>
+              <th scope="col">確かめる点</th>
+              <th scope="col">送る要求</th>
+              <th scope="col">期待する結果</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>F1a, F1b</td>
+              <td><code>ignoreCase: false</code></td>
+              <td><code>/g-case</code> に <code>X-G: abc</code>、<code>X-G: ABC</code></td>
+              <td><code>abc</code> だけ一致する (<code>srv-api-v2</code>)。<code>ABC</code> は <code>srv-web</code></td>
+            </tr>
+            <tr>
+              <td>F2a〜F2d</td>
+              <td><code>negate: true</code></td>
+              <td><code>/g-neg</code> に <code>X-G: xyz</code>、<code>abc</code>、<code>ABC</code>、ヘッダーなし</td>
+              <td><code>xyz</code> とヘッダーなしが一致する。<code>abc</code> と <code>ABC</code> は一致しない (既定で大文字と小文字を区別しないため)</td>
+            </tr>
+            <tr>
+              <td>F3a, F3b</td>
+              <td>両方の組み合わせ</td>
+              <td><code>/g-negcs</code> に <code>X-G: ABC</code>、<code>X-G: abc</code></td>
+              <td><code>ABC</code> が一致し、<code>abc</code> は一致しない。<code>negate</code> は <code>ignoreCase</code> の判定のあとにかかる</td>
+            </tr>
+            <tr>
+              <td>F4a〜F4c</td>
+              <td>クエリの <code>negate</code></td>
+              <td><code>/g-negq?g=xyz</code>、<code>?g=abc</code>、クエリなし</td>
+              <td><code>xyz</code> とクエリなしが一致し、<code>abc</code> は一致しない</td>
+            </tr>
+            <tr>
+              <td>F9</td>
+              <td>後片付け</td>
+              <td>一時的なルールを消したあと、ゲートウェイを読む</td>
+              <td>F のルールと条件セットが残っていない</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h4 id="matcher">ignoreCase と negate の何を確かめるか <a class="hlink" href="#matcher" aria-label="この見出しへのリンク">#</a></h4>
       <p>デモの正規表現の条件は <code>ignoreCase</code> と <code>negate</code> を書いておらず、ゲートウェイが <code>ignoreCase: true</code> と
         <code>negate: false</code> を補います。SDK のリファレンスは 2 つのオプションを一文ずつ説明しているだけで、ヘッダーが無い要求が否定の条件に一致するかは書いていません。F
         (<code>MATCHER=1</code>) は、ポート 80 のマップにルールを 4 つ一時的に足し、それぞれ専用のパスに限ったうえで要求を送ります。一致した要求は <code>srv-api-v2</code>
@@ -968,31 +959,12 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         を適用した結果を反転します。そのため <code>ABC</code> は、<code>/g-neg</code> では (区別しないのでパターンに一致し) 不一致になり、<code>/g-negcs</code>
         では一致します。F は最後にルールを消し (F9)、途中で失敗したときも D〜E と同じ終了時の処理で消します。F のルールがすでにあって F0 が FAIL
         になったときは、前回の実行が消す前に止まっています。<code>deploy.sh</code> を再実行してください。</p>
-    </section>
-
-    <section id="cli">
-      <h2>重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h2>
-      <p>Azure CLI 2.93.0 の <code>az network application-gateway</code> 系のコマンドは、どれも API バージョン 2026-01-01
-        以前を使います。高度な負荷分散に必要な 2026-03-01 より古く、CLI のスキーマには重み、優先度のプール、<code>serverSelectionAlgorithm</code> がありません。CLI
-        の更新コマンドも、内部ではゲートウェイ全体を GET して PUT し直すので、スキーマにない設定は PUT の内容から落ちます。</p>
-      <figure class="e2e-fig" data-fig="cli"></figure>
-      <p>2026-11-30 に実機で、同じ値を書き戻すだけの更新 (<code>advanced-routing-map rule update ... --priority 10</code>)
-        を試しました。更新したのはカナリアのルール 1 つでしたが、ゲートウェイ全体の複数プールの設定 (カナリアの重み、優先度ベースのプールと最低正常率、<code>pool-lc</code> の Least
-        Connections) がすべて消えました。その後、8080 番の要求はすべて <code>srv-canary</code> に送られ、<code>deploy.sh</code> を再実行するまで戻りませんでした。
-      </p>
-      <p class="note">このデモのゲートウェイを CLI で変更するわけにはいきません。CLI の <code>show</code> や <code>list</code>
-        でも、重みや優先度のプールは表示されません。構成全体を読むときは、<code>az rest --method get --url ".../applicationGateways/&lt;名前&gt;?api-version=2026-03-01"</code>
-        を使います。</p>
-    </section>
-
-    <section id="azure">
-      <h2>D を Azure 内から実行するには <a class="hlink" href="#azure" aria-label="この見出しへのリンク">#</a></h2>
-      <p>いちばん簡単なのは Azure Cloud Shell (Bash) です。<code>az login</code> 済みで python3 と curl もあるので、リポジトリを取得してそのまま実行できます。</p>
-      <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
-cd agw-advanced-routing-demo/deploy
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
-      <p>Cloud Shell のセッションは、操作がないまましばらくたつと切れます。D は 20〜40 分かかるので、実行中はときどきターミナルを操作してください。途中で切れた場合は、重みが 90:10
-        に戻っていない可能性があります。もう一度 <code>CANARY_STEPS="90:10"</code> で実行するか、<code>deploy.sh</code> を再実行してください。</p>
+      <h4 id="checks-f-results">結果 (2026-12-01) <a class="hlink" href="#checks-f-results" aria-label="この見出しへのリンク">#</a></h4>
+      <ul>
+        <li><code>ignoreCase: false</code> を指定すると、正規表現の条件も大文字と小文字を区別する</li>
+        <li><code>negate: true</code> を指定すると、パターンに一致しないときに条件が成り立つ。ヘッダーやクエリの名前が無い要求も一致する</li>
+        <li><code>negate</code> は、<code>ignoreCase</code> を適用した結果を反転する (<a href="#matcher">F の項目</a>を参照)</li>
+      </ul>
     </section>
 
 

@@ -347,18 +347,6 @@
         (building the environment, and <code>test.sh</code>)</p>
     </header>
 
-    <nav aria-label="Contents">
-      <h2 id="contents">Contents <a class="hlink" href="#contents" aria-label="Link to this heading">#</a></h2>
-      <ol>
-        <li><a href="#restore">Do D's request checks change the gateway, and restore it?</a></li>
-        <li><a href="#inflight">D's connection checks: what happens to in-flight requests and open connections?</a></li>
-        <li><a href="#affinity">What does E check about weighted selection and cookie affinity?</a></li>
-        <li><a href="#matcher">What does F check about ignoreCase and negate?</a></li>
-        <li><a href="#cli">Why not change the weights with the Azure CLI?</a></li>
-        <li><a href="#azure">How do I run D from inside Azure?</a></li>
-      </ol>
-    </nav>
-
     <section id="checks">
       <h2>What we want to confirm <a class="hlink" href="#checks" aria-label="Link to this heading">#</a></h2>
       <div class="table-wrap">
@@ -376,82 +364,41 @@
               <td>A</td>
               <td>Advanced rule matching: each request reaches the expected server (ports 80 and 8100)</td>
               <td>Regex conditions ignore case; value lists do not</td>
-              <td><a href="#checks-a">Steps</a>, <a href="#results-a">Results</a></td>
+              <td><a href="#checks-a">Steps and results</a></td>
             </tr>
             <tr>
               <td>B</td>
               <td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all eight listeners</td>
               <td>403 on every listener</td>
-              <td><a href="#results-b">Results</a></td>
+              <td><a href="#checks-b">Steps and results</a></td>
             </tr>
             <tr>
               <td>C</td>
               <td>Counted checks: splits and affinity behave as configured (ports 8090, 8080, 8140)</td>
               <td>Splits and affinity match the configuration</td>
-              <td><a href="#checks-c">Steps</a>, <a href="#results-c">Results</a></td>
+              <td><a href="#checks-c">Steps and results</a></td>
             </tr>
             <tr>
               <td>D</td>
               <td>Changing the canary weights cuts neither new requests nor connections in progress</td>
               <td>No request is dropped, but idle connections are closed</td>
-              <td><a href="#checks-d">Steps</a>, <a href="#results-d">Results</a></td>
+              <td><a href="#checks-d">Steps and results</a></td>
             </tr>
             <tr>
               <td>E</td>
               <td>With cookie affinity on the canary, what a weight change does to clients that hold the cookie</td>
               <td>Clients with the cookie stay until the weight is 0</td>
-              <td><a href="#affinity">Details</a>, <a href="#results-e">Results</a></td>
+              <td><a href="#checks-e">Steps and results</a></td>
             </tr>
             <tr>
               <td>F</td>
               <td>How the regex condition options <code>ignoreCase</code> and <code>negate</code> decide a match</td>
               <td><code>negate</code> inverts the result after <code>ignoreCase</code></td>
-              <td><a href="#checks-f">Steps</a>, <a href="#results-f">Results</a></td>
+              <td><a href="#checks-f">Steps and results</a></td>
             </tr>
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section id="results">
-      <h2>What was confirmed <a class="hlink" href="#results" aria-label="Link to this heading">#</a></h2>
-      <h3 id="results-a">A: Advanced rule matching (2026-11-30) <a class="hlink" href="#results-a" aria-label="Link to this heading">#</a></h3>
-      <ul>
-        <li>Regex conditions (<code>propertyValueMatcher</code>) ignore case. When the template omits them, the gateway fills in <code>ignoreCase: true</code> and <code>negate: false</code>. <code>/APP/home</code>, <code>X-Tenant-Id: CUSTOMER-1</code>, and a User-Agent with <code>IPHONE</code> match</li>
-        <li>A list of values (<code>propertyValues</code>) is case-sensitive: <code>Fabrikam</code>, <code>X-Feature: NEW</code>, <code>campaign=SUMMER</code>, and <code>Campaign=summer</code> do not match</li>
-        <li>A duplicate header matches if any copy matches, in either order. A comma-joined value (<code>other, fabrikam</code>) does not. Spaces around a value are trimmed</li>
-        <li><code>/app/../api/orders</code> is blocked by WAF (403). <code>/api/./orders</code> is normalized before matching and matches</li>
-        <li>With a duplicate query name, any value matches. An encoded value (<code>sum%6Der</code>) is decoded before matching. The redirect keeps the query string as sent</li>
-      </ul>
-      <h3 id="results-b">B: WAF (2026-11-30) <a class="hlink" href="#results-b" aria-label="Link to this heading">#</a></h3>
-      <ul>
-        <li>The User-Agent rule (<code>BlockDemoUA</code>) returns 403 on every listener</li>
-      </ul>
-      <h3 id="results-c">C: Counts (2026-11-30, 2026-12-01) <a class="hlink" href="#results-c" aria-label="Link to this heading">#</a></h3>
-      <ul>
-        <li>Port 8090 went all to <code>srv-primary</code>; port 8080 sent about 90% to <code>srv-web</code></li>
-        <li>On port 8140, 100 requests without a cookie went 51 to <code>srv-aff-a</code> and 49 to <code>srv-aff-b</code>; 100 requests sending the cookie back all reached one server</li>
-        <li>The gateway sets only <code>ApplicationGatewayAffinity=&lt;32 hex digits&gt;; Path=/</code> (no <code>Secure</code> over HTTP). Sending the issued value back reaches the same server, also through another gateway instance, with no <code>Set-Cookie</code>. A value the gateway did not issue is treated like no cookie. The cookie is forwarded to the backend unchanged</li>
-      </ul>
-      <h3 id="results-d">D: Changing the canary weights (2026-11-30) <a class="hlink" href="#results-d" aria-label="Link to this heading">#</a></h3>
-      <ul>
-        <li>70:30 → 50:50 → 0:100 → 90:10 dropped no request: 2,240 requests each to ports 8080 and 80 from VM 1, 0 failures</li>
-        <li>Each update took 24–56 s, and the split changed before the update finished</li>
-        <li>In-flight requests are not cut. Responses on their way finish and carry <code>Connection: close</code>. Responses that took 15 s also finished</li>
-        <li>Idle keep-alive connections are closed without notice, so a client that does not retry gets one error on its next request (see <a href="#inflight">in-flight requests and connections</a>)</li>
-      </ul>
-      <h3 id="results-e">E: Weights and cookie affinity (2026-12-01) <a class="hlink" href="#results-e" aria-label="Link to this heading">#</a></h3>
-      <ul>
-        <li>With affinity on for <code>hs-pool-web</code>, a client gets <code>ApplicationGatewayPoolAffinity</code> as well</li>
-        <li>After 10:90, a client with the cookie stayed on <code>srv-web</code> (100 of 100); requests without a cookie went 90% to <code>srv-canary</code></li>
-        <li>After 0:100, the client with the cookie moved to <code>srv-canary</code> too (100 of 100). Weight 0 invalidates the pool cookie (see <a href="#affinity">the E section</a>)</li>
-      </ul>
-      <h3 id="results-f">F: ignoreCase and negate (2026-12-01) <a class="hlink" href="#results-f" aria-label="Link to this heading">#</a></h3>
-      <ul>
-        <li>With <code>ignoreCase: false</code>, a regex condition is case-sensitive</li>
-        <li>With <code>negate: true</code>, the condition holds when the pattern does not match, and also when the header or query name is missing</li>
-        <li><code>negate</code> inverts the result after <code>ignoreCase</code> is applied (see <a href="#matcher">the F section</a>)</li>
-      </ul>
     </section>
 
     <section id="run">
@@ -549,7 +496,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         <code>loc=&lt;Location&gt;</code> for a redirect, and <code>code=&lt;HTTP code&gt;</code> otherwise. The
         counting checks (C, D2) count a request with no response as <code>code=ERR</code>.
       </p>
-      <h3 id="checks-a">Steps for A <a class="hlink" href="#checks-a" aria-label="Link to this heading">#</a></h3>
+      <h3 id="checks-a">A: Advanced rule matching <a class="hlink" href="#checks-a" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-a-steps">Steps <a class="hlink" href="#checks-a-steps" aria-label="Link to this heading">#</a></h4>
       <p>Requests go to port 80 unless a port is given.</p>
       <div class="table-wrap">
         <table>
@@ -667,7 +615,21 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <h3 id="checks-c">Steps for C <a class="hlink" href="#checks-c" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-a-results">Results (2026-11-30) <a class="hlink" href="#checks-a-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>Regex conditions (<code>propertyValueMatcher</code>) ignore case. When the template omits them, the gateway fills in <code>ignoreCase: true</code> and <code>negate: false</code>. <code>/APP/home</code>, <code>X-Tenant-Id: CUSTOMER-1</code>, and a User-Agent with <code>IPHONE</code> match</li>
+        <li>A list of values (<code>propertyValues</code>) is case-sensitive: <code>Fabrikam</code>, <code>X-Feature: NEW</code>, <code>campaign=SUMMER</code>, and <code>Campaign=summer</code> do not match</li>
+        <li>A duplicate header matches if any copy matches, in either order. A comma-joined value (<code>other, fabrikam</code>) does not. Spaces around a value are trimmed</li>
+        <li><code>/app/../api/orders</code> is blocked by WAF (403). <code>/api/./orders</code> is normalized before matching and matches</li>
+        <li>With a duplicate query name, any value matches. An encoded value (<code>sum%6Der</code>) is decoded before matching. The redirect keeps the query string as sent</li>
+      </ul>
+      <h3 id="checks-b">B: WAF <a class="hlink" href="#checks-b" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-b-results">Results (2026-11-30) <a class="hlink" href="#checks-b-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>The User-Agent rule (<code>BlockDemoUA</code>) returns 403 on every listener</li>
+      </ul>
+      <h3 id="checks-c">C: Counts <a class="hlink" href="#checks-c" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-c-steps">Steps <a class="hlink" href="#checks-c-steps" aria-label="Link to this heading">#</a></h4>
       <p>N defaults to 100.</p>
       <div class="table-wrap">
         <table>
@@ -713,7 +675,14 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <h3 id="checks-d">Steps for D <a class="hlink" href="#checks-d" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-c-results">Results (2026-11-30, 2026-12-01) <a class="hlink" href="#checks-c-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>Port 8090 went all to <code>srv-primary</code>; port 8080 sent about 90% to <code>srv-web</code></li>
+        <li>On port 8140, 100 requests without a cookie went 51 to <code>srv-aff-a</code> and 49 to <code>srv-aff-b</code>; 100 requests sending the cookie back all reached one server</li>
+        <li>The gateway sets only <code>ApplicationGatewayAffinity=&lt;32 hex digits&gt;; Path=/</code> (no <code>Secure</code> over HTTP). Sending the issued value back reaches the same server, also through another gateway instance, with no <code>Set-Cookie</code>. A value the gateway did not issue is treated like no cookie. The cookie is forwarded to the backend unchanged</li>
+      </ul>
+      <h3 id="checks-d">D: Changing the canary weights <a class="hlink" href="#checks-d" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-d-steps">Steps <a class="hlink" href="#checks-d-steps" aria-label="Link to this heading">#</a></h4>
       <p>The request checks (D1–D3) run only when <code>CANARY_STEPS</code> is set; the connection checks (D0, D4–D7) only with <code>INFLIGHT=1</code>. "Requests" are new requests that arrive while the weights change; "Connections" are requests in progress and keep-alive connections open at the moment of the change.</p>
       <div class="table-wrap">
         <table>
@@ -786,57 +755,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <h3 id="checks-f">Steps for F <a class="hlink" href="#checks-f" aria-label="Link to this heading">#</a></h3>
-      <p>Runs only with <code>MATCHER=1</code>. It adds four temporary rules on port 80; a match reaches <code>srv-api-v2</code>, no match reaches <code>srv-web</code>.</p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Check</th>
-              <th scope="col">What it checks</th>
-              <th scope="col">Request</th>
-              <th scope="col">Expected result</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>F1a, F1b</td>
-              <td><code>ignoreCase: false</code></td>
-              <td><code>/g-case</code> with <code>X-G: abc</code> and <code>X-G: ABC</code></td>
-              <td>Only <code>abc</code> matches (<code>srv-api-v2</code>); <code>ABC</code> reaches <code>srv-web</code></td>
-            </tr>
-            <tr>
-              <td>F2a〜F2d</td>
-              <td><code>negate: true</code></td>
-              <td><code>/g-neg</code> with <code>X-G: xyz</code>, <code>abc</code>, <code>ABC</code>, and no header</td>
-              <td><code>xyz</code> and no header match; <code>abc</code> and <code>ABC</code> do not (case is ignored by default)</td>
-            </tr>
-            <tr>
-              <td>F3a, F3b</td>
-              <td>Both together</td>
-              <td><code>/g-negcs</code> with <code>X-G: ABC</code> and <code>X-G: abc</code></td>
-              <td><code>ABC</code> matches and <code>abc</code> does not; <code>negate</code> applies after <code>ignoreCase</code></td>
-            </tr>
-            <tr>
-              <td>F4a〜F4c</td>
-              <td><code>negate</code> on a query</td>
-              <td><code>/g-negq?g=xyz</code>, <code>?g=abc</code>, and no query</td>
-              <td><code>xyz</code> and no query match; <code>abc</code> does not</td>
-            </tr>
-            <tr>
-              <td>F9</td>
-              <td>Cleanup</td>
-              <td>Read the gateway after removing the temporary rules</td>
-              <td>None of F's rules or condition sets is left</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="restore">
-      <h2>Do D's request checks change the gateway, and restore it? <a class="hlink" href="#restore"
-          aria-label="Link to this heading">#</a></h2>
+      <h4 id="restore">How the request checks change the gateway and restore it <a class="hlink" href="#restore" aria-label="Link to this heading">#</a></h4>
       <p>D changes only the weights of <code>canaryMap</code> / <code>canary-split</code> on the live gateway.
         <code>main.bicep</code> stays at 90:10, and the script sets 90:10 again when it exits, also after a failure. If
         it cannot, it says so; run <code>deploy.sh</code> again to bring the configuration back to the template.
@@ -859,11 +778,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </ol>
       <p>Before changing anything, D reads the weights. If <code>canary-split</code> does not have <code>pool-web</code>
         and <code>pool-canary</code>, it stops with D0 FAIL and changes nothing.</p>
-    </section>
-
-    <section id="inflight">
-      <h2>D's connection checks: what happens to in-flight requests and open connections? <a class="hlink" href="#inflight"
-          aria-label="Link to this heading">#</a></h2>
+      <h4 id="inflight">What the connection checks do to in-flight requests and open connections <a class="hlink" href="#inflight" aria-label="Link to this heading">#</a></h4>
       <p>The monitor in D's request checks opens a new connection per request, so it says nothing about connections that are already open. D's connection checks
         (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change
         to 70:30 and back to 90:10. So that responses are still on their way while the update runs, it adds a slow
@@ -925,11 +840,41 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         it. Browsers and many HTTP libraries retry idempotent requests such as GET on their own, so users probably do
         not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by D.
       </p>
-    </section>
-
-    <section id="affinity">
-      <h2>What does E check about weighted selection and cookie affinity? <a class="hlink" href="#affinity"
-          aria-label="Link to this heading">#</a></h2>
+      <h4 id="cli">Why the weights are not changed with the Azure CLI <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h4>
+      <p>Every <code>az network application-gateway</code> command in Azure CLI 2.93.0 uses API version 2026-01-01 or
+        older. That is older than the 2026-03-01 that advanced load balancing needs, and the CLI's schema has no
+        weights, priority pools, or <code>serverSelectionAlgorithm</code>. The CLI's update commands also GET the whole
+        gateway and PUT it back, so settings missing from the schema are dropped from the PUT.</p>
+      <figure class="e2e-fig" data-fig="cli"></figure>
+      <p>On November 30, 2026, a no-op update on the real gateway
+        (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule,
+        yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum
+        healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to
+        <code>srv-canary</code> until <code>deploy.sh</code> ran again.
+      </p>
+      <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code>
+        commands do not show the weights or priority pools either. To read the whole configuration, use
+        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.
+      </p>
+      <h4 id="azure">Running D from inside Azure <a class="hlink" href="#azure" aria-label="Link to this heading">#</a></h4>
+      <p>The easiest way is Azure Cloud Shell (Bash). It is already signed in and has python3 and curl, so clone the
+        repository and run the script:</p>
+      <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
+cd agw-advanced-routing-demo/deploy
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
+      <p>A Cloud Shell session ends after a while without input, and D takes 20–40 minutes, so touch the terminal now
+        and then. If the session ends in the middle, the weights may not be back at 90:10. Run the script again with
+        <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.
+      </p>
+      <h4 id="checks-d-results">Results (2026-11-30) <a class="hlink" href="#checks-d-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>70:30 → 50:50 → 0:100 → 90:10 dropped no request: 2,240 requests each to ports 8080 and 80 from VM 1, 0 failures</li>
+        <li>Each update took 24–56 s, and the split changed before the update finished</li>
+        <li>In-flight requests are not cut. Responses on their way finish and carry <code>Connection: close</code>. Responses that took 15 s also finished</li>
+        <li>Idle keep-alive connections are closed without notice, so a client that does not retry gets one error on its next request (see <a href="#inflight">in-flight requests and connections</a>)</li>
+      </ul>
+      <h3 id="checks-e">E: Weights and cookie affinity <a class="hlink" href="#checks-e" aria-label="Link to this heading">#</a></h3>
+      <h4 id="affinity">Steps <a class="hlink" href="#affinity" aria-label="Link to this heading">#</a></h4>
       <p>Learn's advanced load balancing page says that with cookie-based affinity on, weighted pool selection issues a
         pool cookie (<code>ApplicationGatewayPoolAffinity</code>) that keeps an existing session on its pool, so a
         weight change affects new sessions only. A weight of 0 is the exception: it invalidates that pool's cookie, and
@@ -990,11 +935,60 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section id="matcher">
-      <h2>What does F check about ignoreCase and negate? <a class="hlink" href="#matcher"
-          aria-label="Link to this heading">#</a></h2>
+      <h4 id="checks-e-results">Results (2026-12-01) <a class="hlink" href="#checks-e-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>With affinity on for <code>hs-pool-web</code>, a client gets <code>ApplicationGatewayPoolAffinity</code> as well</li>
+        <li>After 10:90, a client with the cookie stayed on <code>srv-web</code> (100 of 100); requests without a cookie went 90% to <code>srv-canary</code></li>
+        <li>After 0:100, the client with the cookie moved to <code>srv-canary</code> too (100 of 100). Weight 0 invalidates the pool cookie (see <a href="#affinity">the E section</a>)</li>
+      </ul>
+      <h3 id="checks-f">F: ignoreCase and negate <a class="hlink" href="#checks-f" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-f-steps">Steps <a class="hlink" href="#checks-f-steps" aria-label="Link to this heading">#</a></h4>
+      <p>Runs only with <code>MATCHER=1</code>. It adds four temporary rules on port 80; a match reaches <code>srv-api-v2</code>, no match reaches <code>srv-web</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Check</th>
+              <th scope="col">What it checks</th>
+              <th scope="col">Request</th>
+              <th scope="col">Expected result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>F1a, F1b</td>
+              <td><code>ignoreCase: false</code></td>
+              <td><code>/g-case</code> with <code>X-G: abc</code> and <code>X-G: ABC</code></td>
+              <td>Only <code>abc</code> matches (<code>srv-api-v2</code>); <code>ABC</code> reaches <code>srv-web</code></td>
+            </tr>
+            <tr>
+              <td>F2a〜F2d</td>
+              <td><code>negate: true</code></td>
+              <td><code>/g-neg</code> with <code>X-G: xyz</code>, <code>abc</code>, <code>ABC</code>, and no header</td>
+              <td><code>xyz</code> and no header match; <code>abc</code> and <code>ABC</code> do not (case is ignored by default)</td>
+            </tr>
+            <tr>
+              <td>F3a, F3b</td>
+              <td>Both together</td>
+              <td><code>/g-negcs</code> with <code>X-G: ABC</code> and <code>X-G: abc</code></td>
+              <td><code>ABC</code> matches and <code>abc</code> does not; <code>negate</code> applies after <code>ignoreCase</code></td>
+            </tr>
+            <tr>
+              <td>F4a〜F4c</td>
+              <td><code>negate</code> on a query</td>
+              <td><code>/g-negq?g=xyz</code>, <code>?g=abc</code>, and no query</td>
+              <td><code>xyz</code> and no query match; <code>abc</code> does not</td>
+            </tr>
+            <tr>
+              <td>F9</td>
+              <td>Cleanup</td>
+              <td>Read the gateway after removing the temporary rules</td>
+              <td>None of F's rules or condition sets is left</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h4 id="matcher">What F checks about ignoreCase and negate <a class="hlink" href="#matcher" aria-label="Link to this heading">#</a></h4>
       <p>The demo's regex conditions leave out <code>ignoreCase</code> and <code>negate</code>, and the gateway fills in
         <code>ignoreCase: true</code> and <code>negate: false</code>. The SDK reference describes the two options in one
         sentence each and does not say whether a request without the header matches a negated condition. F
@@ -1010,39 +1004,12 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         through the same exit handler as D–E. If F0 fails because F's rules are already there, an earlier run was cut
         off before it could remove them; run <code>deploy.sh</code> again.
       </p>
-    </section>
-
-    <section id="cli">
-      <h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli"
-          aria-label="Link to this heading">#</a></h2>
-      <p>Every <code>az network application-gateway</code> command in Azure CLI 2.93.0 uses API version 2026-01-01 or
-        older. That is older than the 2026-03-01 that advanced load balancing needs, and the CLI's schema has no
-        weights, priority pools, or <code>serverSelectionAlgorithm</code>. The CLI's update commands also GET the whole
-        gateway and PUT it back, so settings missing from the schema are dropped from the PUT.</p>
-      <figure class="e2e-fig" data-fig="cli"></figure>
-      <p>On November 30, 2026, a no-op update on the real gateway
-        (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule,
-        yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum
-        healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to
-        <code>srv-canary</code> until <code>deploy.sh</code> ran again.
-      </p>
-      <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code>
-        commands do not show the weights or priority pools either. To read the whole configuration, use
-        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.
-      </p>
-    </section>
-
-    <section id="azure">
-      <h2>How do I run D from inside Azure? <a class="hlink" href="#azure" aria-label="Link to this heading">#</a></h2>
-      <p>The easiest way is Azure Cloud Shell (Bash). It is already signed in and has python3 and curl, so clone the
-        repository and run the script:</p>
-      <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
-cd agw-advanced-routing-demo/deploy
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
-      <p>A Cloud Shell session ends after a while without input, and D takes 20–40 minutes, so touch the terminal now
-        and then. If the session ends in the middle, the weights may not be back at 90:10. Run the script again with
-        <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.
-      </p>
+      <h4 id="checks-f-results">Results (2026-12-01) <a class="hlink" href="#checks-f-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>With <code>ignoreCase: false</code>, a regex condition is case-sensitive</li>
+        <li>With <code>negate: true</code>, the condition holds when the pattern does not match, and also when the header or query name is missing</li>
+        <li><code>negate</code> inverts the result after <code>ignoreCase</code> is applied (see <a href="#matcher">the F section</a>)</li>
+      </ul>
     </section>
 
 

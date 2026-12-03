@@ -200,7 +200,7 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
   ```
   送信元 IP による遮断 (`BlockDemoIp`) もあります。送信元 IP は環境で変わるため、デモでは User-Agent のルールを使います。
 - 既知の問題: 本文のない POST は、WAF (マネージド ルール DRS 2.1) に遮断されて 403 になります。本文 (JSON) を付けた POST、GET、PUT は通ります。テストとシミュレーターのパートナーのシナリオは GET で送ります。遮断しているルール ID は未特定です。
-- `deploy/e2e.sh` で実機を確かめた結果 (2026-11-30、2026-12-01) は、A〜F ごとに [FAQ の「確認した結果」](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html#results) にまとめています。
+- `deploy/e2e.sh` で実機を確かめた結果 (2026-11-30、2026-12-01) は、A〜F ごとに [FAQ の「How to」](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html#run) にまとめています。
 - このゲートウェイの構成の変更に、Azure CLI 2.93.0 は使えません。同じ値を書き戻すだけの `advanced-routing-map rule update` で、複数プールの設定 (カナリアの重み、優先度のプール、Least Connections) がすべて消えました (#148)。`deploy.sh` を再実行すると戻ります。
 - ARM API の確認 (2026-11-20): テンプレートは API バージョン 2026-03-01、2026-05-01、2026-07-01 のどれでも検証に成功します。高度なルールは、単一プール (`backendAddressPool`) と複数プール (`backendAddressPoolsAndSettings` + `poolSelectionAlgorithm`) のどちらも指定できます。`loadDistributionPolicy` だけを指定すると、ARM は `ApplicationGatewayAdvancedRoutingRuleMustReference` で拒否します。Bicep 0.49.2 は `loadDistributionPolicy` を BCP037 で指摘します。
 - Microsoft Learn には「パブリック プレビュー中は Header 条件のみサポート」とも書かれています。Path、QueryString、ClientIP、Method の条件の作成に失敗した場合は、そのルールを Header 条件だけにしてください。
