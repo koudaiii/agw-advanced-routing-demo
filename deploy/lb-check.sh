@@ -4,12 +4,13 @@
 # Least Connections only shows its effect while a slow server still holds earlier requests, so the requests
 # must overlap; canary-check.sh sends one at a time and cannot show it (#83).
 # Usage:
-#   FRONTEND=<gateway IP>:8110 ./lb-check.sh /app/home 100 6   # Round Robin: about half each
-#   FRONTEND=<gateway IP>:8120 ./lb-check.sh /app/home 100 6   # Round Robin with a slow server
-#   FRONTEND=<gateway IP>:8130 ./lb-check.sh /app/home 100 6   # Least Connections: few on srv-slow
+#   AGW_PUBLIC_IP=<gateway public IP> PORT=8110 ./lb-check.sh /app/home 100 6   # Round Robin: about half each
+#   AGW_PUBLIC_IP=<gateway public IP> PORT=8120 ./lb-check.sh /app/home 100 6   # Round Robin with a slow server
+#   AGW_PUBLIC_IP=<gateway public IP> PORT=8130 ./lb-check.sh /app/home 100 6   # Least Connections: few on srv-slow
 # Run one port at a time: 8120 and 8130 share the same two servers.
 set -uo pipefail
-: "${FRONTEND:?Set FRONTEND to the gateway public IP or host name, with the port}"
+: "${AGW_PUBLIC_IP:?Set AGW_PUBLIC_IP to the Application Gateway public IP address, without a port (deploy.sh prints it at the end)}"
+: "${PORT:?Set PORT to the listener port: 8110, 8120, or 8130}"
 URI="${1:-/app/home}"
 N="${2:-100}"
 CONCURRENCY="${3:-6}"
@@ -19,13 +20,13 @@ trap 'rm -f "$tmp"' EXIT
 
 one() { # prints "<server> <seconds>" for one request
   local out srv secs
-  out="$(curl -s -o /dev/null -D - -w 'time_total: %{time_total}\n' --max-time 10 -A "$UA" "http://$FRONTEND$URI")"
+  out="$(curl -s -o /dev/null -D - -w 'time_total: %{time_total}\n' --max-time 10 -A "$UA" "http://$AGW_PUBLIC_IP:$PORT$URI")"
   srv="$(printf '%s' "$out" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-backend-srv"{print $2}')"
   secs="$(printf '%s' "$out" | awk -F': ' '$1=="time_total"{print $2}')"
   echo "${srv:-(no-srv-header)} ${secs:-0}"
 }
 export -f one
-export FRONTEND URI UA
+export AGW_PUBLIC_IP PORT URI UA
 
 start="$(date +%s.%N 2>/dev/null || perl -MTime::HiRes=time -e 'printf "%.3f", time')"
 seq 1 "$N" | xargs -P "$CONCURRENCY" -I{} bash -c one >> "$tmp"

@@ -1713,7 +1713,7 @@
         if (d.kind === "redirect") { const q = r.query.replace(/^\?/, ""); out.append(statusBlock(302, "Found", `Location: ${q ? `${d.url}?${q}` : d.url}`)); return; }
         const p = pool(d.pool);
         const hs = r.headers.filter((h) => h.name.trim()).map((h) => [h.name.trim().toLowerCase(), h.value]);
-        const gw = [["x-forwarded-for", `${r.clientIp}:50432`], ["x-forwarded-proto", "http"], ["x-forwarded-port", "80"], ["x-original-host", "<FRONTEND>"]];
+        const gw = [["x-forwarded-for", `${r.clientIp}:50432`], ["x-forwarded-proto", "http"], ["x-forwarded-port", "80"], ["x-original-host", "<AGW_PUBLIC_IP>"]];
         const merged = hs.filter(([k]) => !gw.some(([g]) => g === k)).concat(gw, [["host", `192.168.1.10:${p.port}`]]);
         out.append(backendPage({ ...p, name: poolRoute(d.pool) }, r.method, state.ev.path, r.query.replace(/^\?/, ""), merged, `backend-vm:${p.port}`));
       }
@@ -1780,7 +1780,7 @@
         if (r.method !== "GET") parts.push(r.method === "HEAD" ? "-I" : `-X ${r.method}`);
         r.headers.forEach((h) => { if (h.name.trim()) parts.push(`-H ${shq(`${h.name.trim()}: ${h.value}`)}`); });
         const q = r.query.replace(/^\?/, "");
-        const base = isLive() ? baseFor(r) : `http://<FRONTEND-IP>${r.port ? `:${r.port}` : ""}`;
+        const base = isLive() ? baseFor(r) : `http://<AGW_PUBLIC_IP>${r.port ? `:${r.port}` : ""}`;
         parts.push(shq(`${base}${r.path}${q ? `?${q}` : ""}`));
         return parts.join(" ");
       }
@@ -1793,7 +1793,7 @@
         $("curlCookie").hidden = !(sp && sp.affinity);
         if ($("curlCookie").hidden) return;
         const q = r.query.replace(/^\?/, "");
-        const base = isLive() ? baseFor(r) : `http://<FRONTEND-IP>:${r.port}`;
+        const base = isLive() ? baseFor(r) : `http://<AGW_PUBLIC_IP>:${r.port}`;
         $("curlCookieNote").textContent = L(
           "Cookie で同じサーバーに固定されることを確かめる: 上のコマンドの応答の Set-Cookie 行から ApplicationGatewayAffinity の値を控え、下のコマンドで送り返します。何度送っても同じサーバーが応答し、応答に Set-Cookie は付きません。ゲートウェイが発行していない値には、新しい Cookie が発行されます。",
           "Check that the cookie keeps you on one server: copy the ApplicationGatewayAffinity value from the Set-Cookie line of the command above, and send it back with the command below. Every time, the same server answers and the response has no Set-Cookie. A value the gateway did not issue gets a new cookie.");

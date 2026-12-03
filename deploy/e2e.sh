@@ -9,21 +9,21 @@
 # record it in the README with the date and turn it into an expect_* check.
 #
 # Usage:
-#   FRONTEND=<gateway IP> ./e2e.sh            # N (pool selection count) defaults to 100
-#   FRONTEND=<gateway IP> N=200 ./e2e.sh
-#   FRONTEND=<gateway IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
-#   FRONTEND=<gateway IP> INFLIGHT=1 ./e2e.sh   # also E: in-flight requests during a weight change
-#   FRONTEND=<gateway IP> INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15 s responses
-#   FRONTEND=<gateway IP> POOL_AFFINITY=1 ./e2e.sh   # also F: weighted pool selection with cookie affinity
+#   AGW_PUBLIC_IP=<gateway public IP> ./e2e.sh   # N (pool selection count) defaults to 100
+#   AGW_PUBLIC_IP=<gateway public IP> N=200 ./e2e.sh
+#   AGW_PUBLIC_IP=<gateway public IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
+#   AGW_PUBLIC_IP=<gateway public IP> INFLIGHT=1 ./e2e.sh   # also E: in-flight requests during a weight change
+#   AGW_PUBLIC_IP=<gateway public IP> INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15 s responses
+#   AGW_PUBLIC_IP=<gateway public IP> POOL_AFFINITY=1 ./e2e.sh   # also F: weighted pool selection with cookie affinity
 # D changes the gateway (and sets 90:10 again at the end) through az rest; it needs az login and python3.
 # E also adds temporary slow servers to both canary pools and removes them at the end (same needs).
-#   FRONTEND=<gateway IP> MATCHER=1 ./e2e.sh   # also G: regex options ignoreCase / negate (temporary rules)
+#   AGW_PUBLIC_IP=<gateway public IP> MATCHER=1 ./e2e.sh   # also G: regex options ignoreCase / negate (temporary rules)
 # F turns affinity on for hs-pool-web for the duration and off again at the end (same needs).
 # G adds four temporary rules to advancedRoutingMap1 and removes them at the end (same needs).
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
 # Exit code: 0 when no check failed, 1 otherwise.
 set -uo pipefail
-: "${FRONTEND:?Set FRONTEND to the gateway public IP or host name (no port)}"
+: "${AGW_PUBLIC_IP:?Set AGW_PUBLIC_IP to the Application Gateway public IP address, without a port (deploy.sh prints it at the end)}"
 N="${N:-100}"
 DESKTOP_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/131.0"
 IPHONE_UA="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"
@@ -33,7 +33,7 @@ pass=0 fail=0 observe=0
 probe() { # port, path, curl args...
   local port="$1" path="$2"; shift 2
   local out code srv loc
-  out="$(curl -s -o /dev/null -D - --max-time 10 --path-as-is -A "$DESKTOP_UA" "$@" "http://$FRONTEND:$port$path")"
+  out="$(curl -s -o /dev/null -D - --max-time 10 --path-as-is -A "$DESKTOP_UA" "$@" "http://$AGW_PUBLIC_IP:$port$path")"
   out="$(printf '%s' "$out" | tr -d '\r')"
   code="$(printf '%s\n' "$out" | head -1 | awk '{print $2}')"
   # head -1: with -I (HEAD) curl writes the headers to both stdout and -D.
@@ -200,7 +200,7 @@ watch_start() {
       for port in 8080 80; do
         # Fields: epoch port code seconds [curl error message]
         line="$(curl -s -o /dev/null --max-time 5 -A "$DESKTOP_UA" \
-          -w "%{http_code} %{time_total} %{errormsg}" "http://$FRONTEND:$port/app/home" 2>/dev/null)"
+          -w "%{http_code} %{time_total} %{errormsg}" "http://$AGW_PUBLIC_IP:$port/app/home" 2>/dev/null)"
         echo "$(date +%s) $port ${line:-000 5}"
       done
       sleep 0.2
@@ -373,7 +373,7 @@ inflight_setup() {
   for _ in $(seq 1 18); do
     # Not probe(): its 10 s limit is shorter than a slow response.
     seen="$(for i in 1 2 3 4 5 6; do curl -s -o /dev/null -D - --max-time $((SLOW_DELAY_MS / 1000 + 10)) \
-      -A "$DESKTOP_UA" "http://$FRONTEND:8080/app/home" | tr -d '\r'; done)"
+      -A "$DESKTOP_UA" "http://$AGW_PUBLIC_IP:8080/app/home" | tr -d '\r'; done)"
     [[ "$seen" == *"x-backend-srv: srv-slow-"* ]] && return 0
     sleep 10
   done
@@ -417,7 +417,7 @@ inflight_check() {
   fi
   pass=$((pass + 1)); report PASS E0 "Add slow servers to both canary pools" "slow servers answer on :8080" "ready (${SLOW_DELAY_MS} ms)"
   log="$(mktemp)"
-  python3 "$HERE/e2e-inflight.py" --host "$FRONTEND" --port 8080 --timeout $((SLOW_DELAY_MS / 1000 + 15)) > "$log" 2>&1 &
+  python3 "$HERE/e2e-inflight.py" --host "$AGW_PUBLIC_IP" --port 8080 --timeout $((SLOW_DELAY_MS / 1000 + 15)) > "$log" 2>&1 &
   local cpid=$!
   sleep 2
   set_weights 70 30 || { fail=$((fail + 1)); report FAIL E0 "Set weights 70:30" "update succeeds" "az error"; }
@@ -744,7 +744,7 @@ else
 fi
 rm -f "$jar"
 # The cookies the gateway sets (name and attributes, values left out).
-cookies="$(curl -s -o /dev/null -D - --max-time 10 -A "$DESKTOP_UA" "http://$FRONTEND:8140/app/home" | tr -d '\r' \
+cookies="$(curl -s -o /dev/null -D - --max-time 10 -A "$DESKTOP_UA" "http://$AGW_PUBLIC_IP:8140/app/home" | tr -d '\r' \
   | awk -F': ' 'tolower($1)=="set-cookie"{split($2, a, "="); rest=$2; sub(/^[^;]*;? ?/, "", rest); printf "%s%s[%s]", sep, a[1], rest; sep=" "}')"
 observe=$((observe + 1)); report OBSERVE C5 "Affinity (:8140): Set-Cookie names" "(attributes)" "${cookies:-none}"
 

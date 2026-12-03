@@ -391,7 +391,7 @@
           <tbody>
             <tr>
               <td>A–C (no configuration change)</td>
-              <td>An environment deployed with <code>deploy.sh</code> and its frontend IP. Locally, bash and curl</td>
+              <td>An environment deployed with <code>deploy.sh</code> and its Application Gateway public IP address. Locally, bash and curl</td>
             </tr>
             <tr>
               <td>D–G (changes to the gateway)</td>
@@ -408,13 +408,15 @@
     <section id="run">
       <h2>How do I run it? <a class="hlink" href="#run" aria-label="Link to this heading">#</a></h2>
       <pre><code>cd deploy
-FRONTEND=&lt;frontend IP&gt; ./e2e.sh                                # A–C (a few minutes)
-FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
-FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)
-FRONTEND=&lt;frontend IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses
-FRONTEND=&lt;frontend IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A–C and F (10–15 minutes)
-FRONTEND=&lt;frontend IP&gt; MATCHER=1 ./e2e.sh                        # A–C and G (5–10 minutes)</code></pre>
-      <p>Pass <code>FRONTEND</code> without a port; the script adds each listener's port (80, 8080, 8090, 8100,
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./e2e.sh                                # A–C (a few minutes)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A–C and F (10–15 minutes)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; MATCHER=1 ./e2e.sh                        # A–C and G (5–10 minutes)</code></pre>
+      <p><code>AGW_PUBLIC_IP</code> is the Application Gateway's public IP address (for example,
+        <code>203.0.113.10</code>), without a port. <code>deploy.sh</code> prints it at the end; to look it up later, run
+        <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code>. The script adds each listener's port (80, 8080, 8090, 8100,
         8110–8140). Other settings are environment variables.</p>
       <div class="table-wrap">
         <table>
@@ -841,7 +843,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         repository and run the script:</p>
       <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
 cd agw-advanced-routing-demo/deploy
-FRONTEND=&lt;frontend IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
       <p>A Cloud Shell session ends after a while without input, and D takes 20–40 minutes, so touch the terminal now
         and then. If the session ends in the middle, the weights may not be back at 90:10. Run the script again with
         <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.</p>

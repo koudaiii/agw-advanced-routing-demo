@@ -66,10 +66,10 @@
 | `deploy/make-cloud-init.sh` / `cloud-init.yaml` | バックエンド VM 1 の初期化データ (`backend/server.js` を埋め込み)。NodeSource から Node.js 26 (現行の LTS) を入れる |
 | `deploy/nodesource-repo.gpg.key` | NodeSource の apt リポジトリの署名鍵。両方の初期化データに埋め込む。指紋 `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4` |
 | `deploy/cloud-init-canary.yaml` | カナリア VM 2 の初期化データ (`backend/pools-canary.conf` から生成) |
-| `deploy/canary-check.sh` | 指定した URI に 100 回連続で送り、`x-backend-srv` からサーバー別の件数と割合を表示します。カナリアは `FRONTEND=<IP>:8080` |
-| `deploy/lb-check.sh` | 指定した URI に件数分 (既定は同時 6 件) 送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。サーバー選択は `FRONTEND=<IP>:8110`、`:8120`、`:8130` |
+| `deploy/canary-check.sh` | 指定した URI に 100 回連続で送り、`x-backend-srv` からサーバー別の件数と割合を表示します。カナリアは `AGW_PUBLIC_IP=<IP> PORT=8080` |
+| `deploy/lb-check.sh` | 指定した URI に件数分 (既定は同時 6 件) 送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。サーバー選択は `AGW_PUBLIC_IP=<IP> PORT=8110` (`8120`、`8130` も同様) |
 | `deploy/test.sh` | シミュレーターのシナリオを curl で実機に送り、応答したサーバーを一覧表示します |
-| `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `FRONTEND=<IP> ./e2e.sh`。実行のしかたと結果の読み方は [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html) (`docs/agw-e2e-faq_ja.html`) |
+| `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `AGW_PUBLIC_IP=<IP> ./e2e.sh`。実行のしかたと結果の読み方は [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html) (`docs/agw-e2e-faq_ja.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | ワークショップを進めるためのエージェント スキル (「AI エージェントでワークショップを進める」を参照)。`.claude/skills` はここへのリンクです |
 | `docs/images/` | この README で使うスクリーンショット |
 | `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイドと Ignite 2026 の発表まとめだけを GitHub Pages で公開します。シミュレーターは任意の URL に多数の要求を送れるため公開せず、シミュレーターへのリンクはこのリポジトリ内のファイルを指します。トップ ページ (`index.html`) は英語ガイドのコピーで、日本語のブラウザーでは日本語ガイドを開きます。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、シミュレーターを含むリポジトリ全体が公開されます |
@@ -80,11 +80,13 @@
 az login
 cd deploy
 ./deploy.sh
-FRONTEND=<deploy.sh が表示したフロントエンド IP> ./test.sh
-FRONTEND=<フロントエンド IP>:8080 ./canary-check.sh /app/home 100   # ポート 8080 に 100 回送り、サーバー別に数える
+AGW_PUBLIC_IP=<deploy.sh が表示したパブリック IP> ./test.sh
+AGW_PUBLIC_IP=<ゲートウェイのパブリック IP> PORT=8080 ./canary-check.sh /app/home 100   # ポート 8080 に 100 回送り、サーバー別に数える
 ```
 
-デプロイには 15〜20 分ほどかかります (Application Gateway の作成と更新に時間がかかるため)。ブラウザーで `http://<フロントエンド IP>/app/home` を開くと、応答したサーバーのページが表示されます。ヘッダーを付ける場合は、curl かブラウザー拡張 (ModHeader など) を使います。
+`AGW_PUBLIC_IP` には、Application Gateway のパブリック IP アドレス (例: `203.0.113.10`) を、ポートを付けずに指定します。`deploy.sh` が最後に表示します。あとから確かめるときは `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv` を実行します。`canary-check.sh` と `lb-check.sh` では、送り先のポートを `PORT` で指定します (`canary-check.sh` の既定は 80)。
+
+デプロイには 15〜20 分ほどかかります (Application Gateway の作成と更新に時間がかかるため)。ブラウザーで `http://<ゲートウェイのパブリック IP>/app/home` を開くと、応答したサーバーのページが表示されます。ヘッダーを付ける場合は、curl かブラウザー拡張 (ModHeader など) を使います。
 
 デプロイは Bicep (`main.bicep`、ARM API `Microsoft.Network/applicationGateways@2026-03-01`) で行います。Advanced routing の CLI コマンド (`az network application-gateway advanced-routing-set` / `advanced-routing-map`) は、Azure CLI 2.92.0 以降で使えます。デプロイした条件セットとルールの確認に使います (ガイドの 5.1 を参照)。プールの重み、優先度ベースのプール、Least Connections は表示されず、更新コマンドはこのゲートウェイに使えません (「補足」を参照。これらの設定は API 2026-03-01 の `az rest` で読みます。ガイドの 5.1 を参照)。
 
@@ -126,13 +128,13 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 
 ルール `rule-priority` (Advanced、優先度 300) がマップ `priorityMap` を使います。マップの中では、全パスに一致するルール `priority-split` が `pool-primary` (VM 2 の `srv-primary`、8088 番、優先度 1) に送ります。`pool-primary` の正常なサーバーが最小正常割合 60% を下回ると、`pool-standby` (VM 1 の `srv-standby`、8088 番、優先度 2) に切り替えます。既定の振り分け先は `pool-standby` です。各プールは 1 台なので、切り替えはプール全体の単位です。
 
-- 確認: `FRONTEND=<IP>:8090 ./canary-check.sh /app/home 100`
+- 確認: `AGW_PUBLIC_IP=<IP> PORT=8090 ./canary-check.sh /app/home 100`
 - 停止と復旧 (手動): `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` で VM 2 のサーバー `srv-primary` を止めます。切り替わるまで約 2〜3 分かかります。`systemctl start agw-srv@srv-primary` で戻すと、また `pool-primary` に送られます。このサーバーは 8090 番だけに使われているため、ほかのポートには影響しません。
 - シミュレーターの「テスト要求」は、入力欄の要求 (メソッド、パス、クエリ、ヘッダー。「要求を送信」と同じ) を件数分送り、どのプールのどのサーバーに届いたかを数えます (例: `pool-primary › srv-primary`)。結果は「実機の応答」に表示します。10 秒以内に応答がない要求は、失敗として数えます。
 
 ### 機能フラグ (ポート 8100)
 
-クライアントがヘッダーでフラグをオンにします。`X-Feature: new` を付けた要求は `pool-flag-on` (VM 2 の `srv-flag-on`、8089 番) に、それ以外は既定の `pool-flag-off` (VM 1 の `srv-flag-off`、8089 番) に送ります。確認: `curl -H "X-Feature: new" http://<FRONTEND-IP>:8100/`。完全一致で書いたヘッダーの値は、大文字と小文字を区別します。`X-Feature: NEW` は `pool-flag-off` に送られます (2026-11-26 に実機で確認)。一方、正規表現の条件は区別しません (「補足」を参照)。
+クライアントがヘッダーでフラグをオンにします。`X-Feature: new` を付けた要求は `pool-flag-on` (VM 2 の `srv-flag-on`、8089 番) に、それ以外は既定の `pool-flag-off` (VM 1 の `srv-flag-off`、8089 番) に送ります。確認: `curl -H "X-Feature: new" http://<ゲートウェイのパブリック IP>:8100/`。完全一致で書いたヘッダーの値は、大文字と小文字を区別します。`X-Feature: NEW` は `pool-flag-off` に送られます (2026-11-26 に実機で確認)。一方、正規表現の条件は区別しません (「補足」を参照)。
 
 クライアントが選ぶ方式で、ランダムには分けないため、A/B テストではありません。統計的な A/B テストは issue #27 で扱います。
 
@@ -147,9 +149,9 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 | 8130 | `rule-lc` / `pool-lc` | 8120 と同じ 2 台 | Least Connections: 新しい要求は遅いサーバーを避ける |
 
 ```bash
-FRONTEND=<IP>:8110 ./lb-check.sh /app/home 100 6   # 約半分ずつ。所要時間は短い
-FRONTEND=<IP>:8120 ./lb-check.sh /app/home 100 6   # srv-slow が約半分。所要時間は約 25 秒以上
-FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6   # srv-slow は 10 件以下。所要時間は 8120 より明らかに短い
+AGW_PUBLIC_IP=<IP> PORT=8110 ./lb-check.sh /app/home 100 6   # 約半分ずつ。所要時間は短い
+AGW_PUBLIC_IP=<IP> PORT=8120 ./lb-check.sh /app/home 100 6   # srv-slow が約半分。所要時間は約 25 秒以上
+AGW_PUBLIC_IP=<IP> PORT=8130 ./lb-check.sh /app/home 100 6   # srv-slow は 10 件以下。所要時間は 8120 より明らかに短い
 ```
 
 - `lb-check.sh` は同時に 6 件を保って送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出るため、要求を重ねて送る必要があります。1 件ずつ送る `canary-check.sh` では差が出ません。
@@ -179,7 +181,7 @@ curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-ba
 ## テスト
 
 ```bash
-node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs tests/pools-conf.test.mjs
+node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs tests/pools-conf.test.mjs tests/scripts.test.mjs
 ```
 
 - `backend/server.test.js`: バックエンドの遅延、正常性の確認、CORS の事前確認。
@@ -192,8 +194,8 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
 
 - WAF はルーティングより前に評価されます。User-Agent に `agw-block-demo` を含む要求は、どのクライアントからでも 403 になります。ルールはテンプレートの `BlockDemoUA` (優先度 12) です。
   ```bash
-  curl -i -A "agw-block-demo" http://<FRONTEND>/app/home   # → 403
-  curl -i http://<FRONTEND>/app/home                        # → 200
+  curl -i -A "agw-block-demo" http://<ゲートウェイのパブリック IP>/app/home   # → 403
+  curl -i http://<ゲートウェイのパブリック IP>/app/home                        # → 200
   ```
   送信元 IP による遮断 (`BlockDemoIp`) もあります。送信元 IP は環境で変わるため、デモでは User-Agent のルールを使います。
 - 既知の問題: 本文のない POST は、WAF (マネージド ルール DRS 2.1) に遮断されて 403 になります。本文 (JSON) を付けた POST、GET、PUT は通ります。テストとシミュレーターのパートナーのシナリオは GET で送ります。遮断しているルール ID は未特定です。

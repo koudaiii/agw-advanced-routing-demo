@@ -1036,8 +1036,9 @@ DynamicUser=yes</code></pre>
 
       <h3 id="agw-2">4.2 動作確認 <a class="hlink" href="#agw-2" aria-label="この見出しへのリンク">#</a></h3>
       <p>確認は <code>deploy/test.sh</code> と <code>deploy/canary-check.sh</code> で行います。</p>
-      <pre><code>FRONTEND=&lt;フロントエンド IP&gt; ./test.sh
-FRONTEND=&lt;フロントエンド IP&gt;:8080 ./canary-check.sh /app/home 100</code></pre>
+      <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./test.sh
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8080 ./canary-check.sh /app/home 100</code></pre>
+      <p><code>AGW_PUBLIC_IP</code> には、Application Gateway のパブリック IP アドレス (例: <code>203.0.113.10</code>) を、ポートを付けずに指定します。<code>deploy.sh</code> が最後に表示します。あとから確かめるときは <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code> を実行します。<code>canary-check.sh</code> と <code>lb-check.sh</code> では、送り先のポートを <code>PORT</code> で指定します (<code>canary-check.sh</code> の既定は 80)。</p>
       <pre><code>Default                HTTP 200  srv-web
 Tenant                 HTTP 200  srv-tenant
 Partner                HTTP 200  srv-partner
@@ -1063,13 +1064,13 @@ Affinity (:8140)       HTTP 200  srv-aff-a     ← または srv-aff-b</code></p
         (VM 1 の <code>srv-standby</code>、8088 番) に切り替わります。<code>canary-check.sh</code> は応答ヘッダーの
         <code>x-backend-srv</code> を数え、サーバー名で表示します。
       </p>
-      <pre><code>FRONTEND=&lt;フロントエンド IP&gt;:8090 ./canary-check.sh /app/home 100   # 正常時
+      <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8090 ./canary-check.sh /app/home 100   # 正常時
 # VM 2 の srv-primary を停止し、2〜3 分待つ
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"
-FRONTEND=&lt;フロントエンド IP&gt;:8090 ./canary-check.sh /app/home 100   # 停止後
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8090 ./canary-check.sh /app/home 100   # 停止後
 # VM 2 の srv-primary を起動し、2〜3 分待つ
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl start agw-srv@srv-primary"
-FRONTEND=&lt;フロントエンド IP&gt;:8090 ./canary-check.sh /app/home 100   # 復旧後</code></pre>
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8090 ./canary-check.sh /app/home 100   # 復旧後</code></pre>
       <p>期待結果 (例):</p>
       <pre><code>正常時   100 件すべて srv-primary (VM 2)
 停止後   100 件すべて srv-standby (VM 1)
@@ -1081,10 +1082,10 @@ FRONTEND=&lt;フロントエンド IP&gt;:8090 ./canary-check.sh /app/home 100  
         <code>pool-flag-on</code> (VM 2 の <code>srv-flag-on</code>、8089 番) に送り、それ以外は既定の <code>pool-flag-off</code> (VM 1
         の <code>srv-flag-off</code>、8089 番) に送ります。<code>x-backend-srv</code> にはサーバー名が出ます。
       </p>
-      <pre><code>curl -s -D - -o /dev/null http://&lt;フロントエンド IP&gt;:8100/ | grep -i x-backend-srv
-curl -s -D - -o /dev/null -H "X-Feature: other" http://&lt;フロントエンド IP&gt;:8100/ | grep -i x-backend-srv
-curl -s -D - -o /dev/null -H "X-Feature: new" http://&lt;フロントエンド IP&gt;:8100/ | grep -i x-backend-srv
-curl -s -D - -o /dev/null -H "X-Feature: NEW" http://&lt;フロントエンド IP&gt;:8100/ | grep -i x-backend-srv</code></pre>
+      <pre><code>curl -s -D - -o /dev/null http://&lt;ゲートウェイのパブリック IP&gt;:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: other" http://&lt;ゲートウェイのパブリック IP&gt;:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: new" http://&lt;ゲートウェイのパブリック IP&gt;:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: NEW" http://&lt;ゲートウェイのパブリック IP&gt;:8100/ | grep -i x-backend-srv</code></pre>
       <pre><code>ヘッダーなし      x-backend-srv: srv-flag-off  (オフ)
 X-Feature: other  x-backend-srv: srv-flag-off  (オフ)
 X-Feature: new    x-backend-srv: srv-flag-on   (オン)
@@ -1103,9 +1104,9 @@ X-Feature: NEW    x-backend-srv: srv-flag-off  (オフ)</code></pre>
         <code>srv-slow</code> (3 秒待つ) と <code>srv-fast</code> の Round Robin で、約半分の要求が待たされます。8130 は同じ 2 台の Least
         Connections で、新しい要求は遅いサーバーを避けます。<code>x-backend-srv</code> には応答したサーバーが出ます。
       </p>
-      <pre><code>FRONTEND=&lt;フロントエンド IP&gt;:8110 ./lb-check.sh /app/home 100 6
-FRONTEND=&lt;フロントエンド IP&gt;:8120 ./lb-check.sh /app/home 100 6
-FRONTEND=&lt;フロントエンド IP&gt;:8130 ./lb-check.sh /app/home 100 6</code></pre>
+      <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8110 ./lb-check.sh /app/home 100 6
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8120 ./lb-check.sh /app/home 100 6
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8130 ./lb-check.sh /app/home 100 6</code></pre>
       <table>
         <thead>
           <tr>
@@ -1143,8 +1144,8 @@ FRONTEND=&lt;フロントエンド IP&gt;:8130 ./lb-check.sh /app/home 100 6</co
         8084 番) が入っています。バックエンド設定 <code>hs-8084</code> は、<code>cookieBasedAffinity: 'Enabled'</code> にしている唯一の設定です。Cookie
         を持たない要求は、Round Robin で 2 台に交互に届きます。最初の応答でゲートウェイがアフィニティの Cookie (<code>ApplicationGatewayAffinity</code>)
         を発行し、それを送り返すクライアントは毎回同じサーバーに届きます。</p>
-      <pre><code>curl -s -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv                 # 交互に届く
-curl -s -c jar -b jar -o /dev/null -D - http://&lt;フロントエンド IP&gt;:8140/app/home | grep -i x-backend-srv   # 繰り返すと毎回同じサーバー</code></pre>
+      <pre><code>curl -s -o /dev/null -D - http://&lt;ゲートウェイのパブリック IP&gt;:8140/app/home | grep -i x-backend-srv                 # 交互に届く
+curl -s -c jar -b jar -o /dev/null -D - http://&lt;ゲートウェイのパブリック IP&gt;:8140/app/home | grep -i x-backend-srv   # 繰り返すと毎回同じサーバー</code></pre>
       <p class="note">シミュレーターのテスト要求はブラウザーから送るため Cookie を送れず、8140 番では 2 台に分かれて届きます。固定されることは、curl か
         <code>deploy/e2e.sh</code> (C3〜C5。<a href="agw-e2e-faq_ja.html?lang=ja#affinity">FAQ</a> を参照) で確かめてください。
       </p>
@@ -1180,9 +1181,9 @@ curl -s -c jar -b jar -o /dev/null -D - http://&lt;フロントエンド IP&gt;:
         <li><strong>Review</strong> → <strong>Save</strong>。</li>
       </ol>
       <h4 id="agw-7">テスト <a class="hlink" href="#agw-7" aria-label="この見出しへのリンク">#</a></h4>
-      <pre><code>curl http://&lt;FRONTEND-IP&gt;/                              # 既定のプール
-curl -H "X-App-Version: v2" http://&lt;FRONTEND-IP&gt;/      # v2 のプール
-curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # 既定のプール</code></pre>
+      <pre><code>curl http://&lt;ゲートウェイのパブリック IP&gt;/                              # 既定のプール
+curl -H "X-App-Version: v2" http://&lt;ゲートウェイのパブリック IP&gt;/      # v2 のプール
+curl -H "X-App-Version: none" http://&lt;ゲートウェイのパブリック IP&gt;/    # 既定のプール</code></pre>
       <h4 id="agw-8">注意 (実際に起きた間違い) <a class="hlink" href="#agw-8" aria-label="この見出しへのリンク">#</a></h4>
       <ul>
         <li>ヘッダー名の欄に条件セット名 (<code>V2-app-condition</code>) を入れてしまうと、<code>X-App-Version: v2</code>
@@ -1199,7 +1200,7 @@ curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # 既定のプー�
       <h3 id="front-1">5.1 オフラインで使う (すぐ使える) <a class="hlink" href="#front-1" aria-label="この見出しへのリンク">#</a></h3>
       <ol>
         <li>シミュレーターでシナリオを選び [要求を送信] → 経路図・ルールごとの一致/不一致・応答 (模擬) を説明</li>
-        <li>「同じ要求を curl で送る」をコピーし、<code>&lt;FRONTEND-IP&gt;</code> を実際の IP に置き換えて実行</li>
+        <li>「同じ要求を curl で送る」をコピーし、<code>&lt;AGW_PUBLIC_IP&gt;</code> を実際の IP に置き換えて実行</li>
         <li>実機の応答ヘッダー <code>x-backend-srv</code>、またはブラウザーで開いたページの色・サーバー名が、シミュレーターの「応答」(プール › サーバー) のサーバーと一致することを見せる</li>
       </ol>
       <p>シミュレーターのルールと <code>deploy.sh</code> のルールは同じ定義です。ルールを変える場合は、シミュレーターの [JSON] 表示と <code>deploy/main.bicep</code>
@@ -1350,14 +1351,14 @@ if (req.method === &quot;OPTIONS&quot; &amp;&amp; req.headers[&quot;access-contr
             <td>8</td>
             <td>カナリア (ポート 8080)</td>
             <td>「カナリア (ポート 8080)」→ 重み付けの予測 (90:10)</td>
-            <td><code>FRONTEND=&lt;IP&gt;:8080 ./canary-check.sh /app/home 100</code> → srv-web 約 90 件、srv-canary 約 10 件
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; PORT=8080 ./canary-check.sh /app/home 100</code> → srv-web 約 90 件、srv-canary 約 10 件
               (実機確認: 91 / 9)</td>
           </tr>
           <tr>
             <td>9</td>
             <td>優先度ベース (ポート 8090)</td>
             <td>「優先度 (ポート 8090)」→ Primary (VM 2) が正常なら Primary、停止していれば Standby (VM 1)</td>
-            <td><code>FRONTEND=&lt;IP&gt;:8090 ./canary-check.sh /app/home 100</code> → 正常時は srv-primary (VM 2)。VM 2 の
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; PORT=8090 ./canary-check.sh /app/home 100</code> → 正常時は srv-primary (VM 2)。VM 2 の
               <code>agw-srv@srv-primary</code> を止めて 2〜3 分後は srv-standby (VM 1)。影響は 8090 番だけ。確認後は起動して戻す
             </td>
           </tr>
@@ -1373,7 +1374,7 @@ if (req.method === &quot;OPTIONS&quot; &amp;&amp; req.headers[&quot;access-contr
             <td>サーバー選択 (ポート 8110 / 8120 / 8130)</td>
             <td>「Round Robin (ポート 8110)」「Round Robin 遅いサーバーあり (ポート 8120)」「Least Connections (ポート 8130)」→
               テスト要求で、サーバーごとの件数と平均の時間、全体の所要時間を見る</td>
-            <td><code>FRONTEND=&lt;IP&gt;:8130 ./lb-check.sh /app/home 100 6</code> → srv-slow は 10 件以下。8120
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; PORT=8130 ./lb-check.sh /app/home 100 6</code> → srv-slow は 10 件以下。8120
               では約半分で、所要時間がずっと長い</td>
           </tr>
           <tr>
