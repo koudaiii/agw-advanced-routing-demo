@@ -350,10 +350,7 @@
     <nav aria-label="Contents">
       <h2 id="contents">Contents <a class="hlink" href="#contents" aria-label="Link to this heading">#</a></h2>
       <ol>
-        <li><a href="#what">How is e2e.sh different from test.sh?</a></li>
-        <li><a href="#need">What does it need?</a></li>
-        <li><a href="#run">How do I run it?</a></li>
-        <li><a href="#read">How do I read the results?</a></li>
+        <li><a href="#run">How do I run it and read the results?</a></li>
         <li><a href="#checks">What does it check?</a></li>
         <li><a href="#restore">Does D change the gateway, and does it restore it?</a></li>
         <li><a href="#inflight">What happens to in-flight requests and open connections during an update?</a></li>
@@ -366,20 +363,9 @@
       </ol>
     </nav>
 
-    <section id="what">
-      <h2>How is e2e.sh different from test.sh? <a class="hlink" href="#what" aria-label="Link to this heading">#</a>
-      </h2>
-      <p><code>deploy/test.sh</code> sends the simulator's scenarios (tenant, partner, canary, and so on) to the real
-        gateway one at a time and lists which server answered. It does not check each answer against an expected result.
-      </p>
-      <p><code>deploy/e2e.sh</code> probes the edges of what the simulator assumes the gateway does: priority when rules
-        overlap, case in header names and values, duplicate headers, path normalization, query strings, and more. Each
-        check prints PASS or FAIL against its expected result, and the script exits with code 1 when any check fails.
-      </p>
-    </section>
-
-    <section id="need">
-      <h2>What does it need? <a class="hlink" href="#need" aria-label="Link to this heading">#</a></h2>
+    <section id="run">
+      <h2>How do I run it and read the results? <a class="hlink" href="#run" aria-label="Link to this heading">#</a></h2>
+      <p>What it needs depends on which parts are run.</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -401,94 +387,44 @@
           </tbody>
         </table>
       </div>
-      <p>Right after a deployment, the backends can return 502 until the VM bootstrap (cloud-init) finishes. Run
-        <code>test.sh</code> first, and start <code>e2e.sh</code> once every line shows 200 (403 on the WAF line).</p>
-    </section>
-
-    <section id="run">
-      <h2>How do I run it? <a class="hlink" href="#run" aria-label="Link to this heading">#</a></h2>
-      <pre><code>cd deploy
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./e2e.sh                                # A–C (a few minutes)
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A–C and D (20–40 minutes)
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 ./e2e.sh                     # A–C and E (10–15 minutes)
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15-second responses
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A–C and F (10–15 minutes)
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; MATCHER=1 ./e2e.sh                        # A–C and G (5–10 minutes)</code></pre>
-      <p><code>AGW_PUBLIC_IP</code> is the Application Gateway's public IP address (for example,
+      <p>The commands are below. <code>AGW_PUBLIC_IP</code> is the Application Gateway's public IP address (for example,
         <code>203.0.113.10</code>), without a port. <code>deploy.sh</code> prints it at the end; to look it up later, run
-        <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code>. The script adds each listener's port, from <code>LISTENER_&lt;NAME&gt;_PORT</code> in
-        <code>deploy/listeners.sh</code> (80, 8080, 8090, 8100, 8110–8140); for a gateway with other ports, override it
-        from the environment (for example, <code>LISTENER_CANARY_PORT=9080</code>). Other settings are environment variables.</p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Variable</th>
-              <th scope="col">Default</th>
-              <th scope="col">Meaning</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>N</code></td>
-              <td>100</td>
-              <td>Requests sent to count a split in C and D2</td>
-            </tr>
-            <tr>
-              <td><code>CANARY_STEPS</code></td>
-              <td>(none)</td>
-              <td>Runs D only when set. Space-separated <code>web:canary</code> weights. The script always sets 90:10
-                again at the end</td>
-            </tr>
-            <tr>
-              <td><code>RG</code> / <code>AGW</code></td>
-              <td><code>rg-agw-advrouting-demo</code> / <code>agwdemo-agw</code></td>
-              <td>Resource group and gateway that D changes (the <code>deploy.sh</code> defaults)</td>
-            </tr>
-            <tr>
-              <td><code>API_VERSION</code></td>
-              <td>2026-03-01</td>
-              <td>API version for D's GET and PUT</td>
-            </tr>
-            <tr>
-              <td><code>SETTLE</code></td>
-              <td>30</td>
-              <td>Seconds D waits after an update before it counts the split</td>
-            </tr>
-            <tr>
-              <td><code>INFLIGHT</code></td>
-              <td>(none)</td>
-              <td>Runs E only when set to <code>1</code></td>
-            </tr>
-            <tr>
-              <td><code>POOL_AFFINITY</code></td>
-              <td>(none)</td>
-              <td>Runs F only when set to <code>1</code></td>
-            </tr>
-            <tr>
-              <td><code>MATCHER</code></td>
-              <td>(none)</td>
-              <td>Runs G only when set to <code>1</code></td>
-            </tr>
-            <tr>
-              <td><code>SLOW_DELAY_MS</code></td>
-              <td>3000</td>
-              <td>Response time (ms) of the slow servers E adds. Keep it below the request timeout (20 s)</td>
-            </tr>
-            <tr>
-              <td><code>WATCH_KEEP</code></td>
-              <td>(none)</td>
-              <td>A file name to keep D's monitor log (time, port, HTTP code, response time, curl error)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+        <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code>. The
+        script adds each listener's port, from <code>LISTENER_&lt;NAME&gt;_PORT</code> in <code>deploy/listeners.sh</code>
+        (80, 8080, 8090, 8100, 8110–8140); for a gateway with other ports, override it from the environment (for example,
+        <code>LISTENER_CANARY_PORT=9080</code>). Other settings are the environment variables in the comments.</p>
+      <pre><code>cd deploy
 
-    <section id="read">
-      <h2>How do I read the results? <a class="hlink" href="#read" aria-label="Link to this heading">#</a></h2>
-      <p>Each line is one check: the verdict, the check's ID, what it checks, the expected result, and what came back.
-      </p>
+# A–C (a few minutes). C sends N requests to count each split (default 100)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./e2e.sh
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; N=200 ./e2e.sh
+
+# D–G change the gateway. Shared settings:
+#   RG / AGW     Resource group and gateway to change
+#                (default rg-agw-advrouting-demo / agwdemo-agw, the deploy.sh defaults)
+#   API_VERSION  API version for the gateway GET and PUT (default 2026-03-01)
+
+# A–C and D (20–40 minutes). CANARY_STEPS lists web:canary weights, space-separated, applied in order.
+# The script always sets 90:10 again at the end. D2 also sends N requests to count the split
+#   SETTLE       Seconds to wait after an update before counting the split (default 30)
+#   WATCH_KEEP   File name to keep the monitor log in (time, port, HTTP code, response time, curl error;
+#                not kept by default)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" WATCH_KEEP=watch.log ./e2e.sh
+
+# A–C and E (10–15 minutes)
+#   SLOW_DELAY_MS  Response time (ms) of the slow servers E adds (default 3000). Keep it below the
+#                  request timeout (20 s)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 ./e2e.sh
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # 15-second responses
+
+# A–C and F (10–15 minutes)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; POOL_AFFINITY=1 ./e2e.sh
+
+# A–C and G (5–10 minutes)
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; MATCHER=1 ./e2e.sh</code></pre>
+      <p>The output has one line per check: the verdict, the check's ID, what it checks, the expected result, and
+        what came back.</p>
       <pre><code>PASS    A6d  Path regex ignores case: /APP/home            expected srv=srv-tenant               got srv=srv-tenant
 PASS    C2   Canary (:8080): about 90% srv-web              expected srv-web 80-97/100            got srv=srv-web:93 srv=srv-canary:7
 PASS 36  FAIL 0  OBSERVE 0</code></pre>
@@ -520,7 +456,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </div>
       <p>What came back is <code>srv=&lt;server&gt;</code> when the response has an <code>x-backend-srv</code> header,
         <code>loc=&lt;Location&gt;</code> for a redirect, and <code>code=&lt;HTTP code&gt;</code> otherwise. The
-        counting checks (C, D2) count a request with no response as <code>code=ERR</code>.</p>
+        counting checks (C, D2) count a request with no response as <code>code=ERR</code>.
+      </p>
     </section>
 
     <section id="checks">
@@ -537,9 +474,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           <tbody>
             <tr>
               <td>A</td>
-              <td>Advanced rule matching (ports 80 and 8100): overlapping rules, case in header names and values, case
-                in regex conditions, duplicate headers, spaces around values, path boundaries and normalization, query
-                strings, the redirect's Location, POST and HEAD</td>
+              <td>Advanced rule matching: each request reaches the expected server (ports 80 and 8100). See the
+                <a href="#checks-a">breakdown of A</a> for the requests and the expected results</td>
               <td>No</td>
             </tr>
             <tr>
@@ -552,7 +488,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
               <td>Counts: priority-based selection (8090) sends everything to <code>srv-primary</code>; the canary
                 (8080) sends 80–97% to srv-web (C1, C2). Cookie affinity on 8140: without a cookie both
                 <code>srv-aff-a</code> and <code>srv-aff-b</code> answer (C3), with a cookie jar every request reaches
-                one server (C4), and the cookies the gateway sets (C5, OBSERVE)</td>
+                one server (C4), and the cookies the gateway sets (C5, OBSERVE)
+              </td>
               <td>No</td>
             </tr>
             <tr>
@@ -581,8 +518,127 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
               <td>Regex condition options on temporary rules: <code>ignoreCase: false</code> (G1),
                 <code>negate: true</code> including a missing header (G2), both together (G3), <code>negate</code> on a
                 query string including a missing name (G4), and the temporary rules are removed (G9). See <a
-                  href="#matcher">the G question</a></td>
+                  href="#matcher">the G question</a>
+              </td>
               <td>Adds four rules to port 80 for a while</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h3 id="checks-a">Breakdown of A <a class="hlink" href="#checks-a" aria-label="Link to this heading">#</a></h3>
+      <p>Requests go to port 80 unless a port is given.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Check</th>
+              <th scope="col">What it checks</th>
+              <th scope="col">Request</th>
+              <th scope="col">Expected result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>A1</td>
+              <td>Overlapping rules</td>
+              <td>Both the partner header (<code>X-Partner-Id: fabrikam</code>) and the tenant header (<code>X-Tenant-Id: customer-1</code>)</td>
+              <td>The partner rule, which has the lower priority value, wins: <code>srv-partner</code></td>
+            </tr>
+            <tr>
+              <td>A1b</td>
+              <td>Overlapping rules</td>
+              <td>The tenant header and an iPhone User-Agent</td>
+              <td>Tenant (priority 20) beats mobile (60): <code>srv-tenant</code></td>
+            </tr>
+            <tr>
+              <td>A2, A3d</td>
+              <td>Case in header names</td>
+              <td>Lowercase names: <code>x-partner-id: fabrikam</code>, and <code>x-feature: new</code> on port 8100</td>
+              <td>Both match (<code>srv-partner</code>, <code>srv-flag-on</code>); header names are case-insensitive</td>
+            </tr>
+            <tr>
+              <td>A3, A3b, A3c</td>
+              <td>Case in header values</td>
+              <td><code>X-Partner-Id: Fabrikam</code>, and <code>X-Feature: NEW</code> / <code>X-Feature: New</code> on port 8100</td>
+              <td>None match (<code>srv-web</code>, <code>srv-flag-off</code>); a list of values is case-sensitive</td>
+            </tr>
+            <tr>
+              <td>A4, A4b</td>
+              <td>Duplicate headers</td>
+              <td><code>X-Partner-Id</code> twice, <code>other</code> and <code>fabrikam</code>, in both orders</td>
+              <td><code>srv-partner</code> in both orders</td>
+            </tr>
+            <tr>
+              <td>A4c</td>
+              <td>Duplicate headers</td>
+              <td>One header with comma-joined values: <code>X-Partner-Id: other, fabrikam</code></td>
+              <td>No match: <code>srv-web</code></td>
+            </tr>
+            <tr>
+              <td>A5</td>
+              <td>Spaces around a value</td>
+              <td><code>X-Api-Version:&nbsp;&nbsp;2&nbsp;</code> (spaces before and after the value)</td>
+              <td>The spaces are trimmed and the value matches <code>2</code>: <code>srv-api-v2</code></td>
+            </tr>
+            <tr>
+              <td>A6, A6b, A6c</td>
+              <td>Path boundaries</td>
+              <td><code>/app</code>, <code>/app/</code>, and <code>/application</code> with the tenant header</td>
+              <td><code>/app</code> and <code>/app/</code> reach <code>srv-tenant</code>; <code>/application</code> does not match (<code>srv-web</code>)</td>
+            </tr>
+            <tr>
+              <td>A6d, A6f, A6g</td>
+              <td>Case in regex conditions</td>
+              <td><code>/APP/home</code>, <code>X-Tenant-Id: CUSTOMER-1</code>, and <code>IPHONE</code> in the User-Agent</td>
+              <td>All match (<code>srv-tenant</code>, <code>srv-mobile</code>); regex conditions ignore case by default</td>
+            </tr>
+            <tr>
+              <td>A6e</td>
+              <td>Extent of a regex match</td>
+              <td><code>X-Tenant-Id: customer-1x</code></td>
+              <td>The whole value must match, so <code>srv-web</code></td>
+            </tr>
+            <tr>
+              <td>A7</td>
+              <td>Path normalization</td>
+              <td><code>/app/../api/orders</code></td>
+              <td>WAF returns 403</td>
+            </tr>
+            <tr>
+              <td>A7b</td>
+              <td>Path normalization</td>
+              <td><code>/api/./orders</code></td>
+              <td>Treated as <code>/api/orders</code>: <code>srv-api-v2</code></td>
+            </tr>
+            <tr>
+              <td>A8, A8b</td>
+              <td>Case in query strings</td>
+              <td><code>/landing?campaign=SUMMER</code> and <code>/landing?Campaign=summer</code></td>
+              <td>Neither matches (<code>srv-web</code>); both the name and the value are case-sensitive</td>
+            </tr>
+            <tr>
+              <td>A8c</td>
+              <td>Duplicate query names</td>
+              <td><code>/landing?campaign=x&amp;campaign=summer</code></td>
+              <td>Redirected to the campaign page, because one of the values matches</td>
+            </tr>
+            <tr>
+              <td>A8d</td>
+              <td>Encoded query values</td>
+              <td><code>/landing?campaign=sum%6Der</code></td>
+              <td>Decoded to <code>summer</code>, so it matches and is redirected</td>
+            </tr>
+            <tr>
+              <td>A9</td>
+              <td>The redirect's Location</td>
+              <td><code>/landing?campaign=summer&amp;utm=mail</code></td>
+              <td>The redirect URL keeps the whole query string, including <code>utm=mail</code></td>
+            </tr>
+            <tr>
+              <td>A10, A10b</td>
+              <td>Methods other than GET</td>
+              <td>An API v2 request (<code>X-Api-Version: 2</code>) sent as POST and as HEAD</td>
+              <td>Both reach <code>srv-api-v2</code>; the rule matches regardless of the method</td>
             </tr>
           </tbody>
         </table>
@@ -594,7 +650,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           aria-label="Link to this heading">#</a></h2>
       <p>D changes only the weights of <code>canaryMap</code> / <code>canary-split</code> on the live gateway.
         <code>main.bicep</code> stays at 90:10, and the script sets 90:10 again when it exits, also after a failure. If
-        it cannot, it says so; run <code>deploy.sh</code> again to bring the configuration back to the template.</p>
+        it cannot, it says so; run <code>deploy.sh</code> again to bring the configuration back to the template.
+      </p>
       <figure class="e2e-fig" data-fig="restore"></figure>
       <p>The gateway API has no endpoint for a single rule. Maps and rules are part of the gateway resource, so D
         updates it like this:</p>
@@ -604,7 +661,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           (<code>backendAddressPool</code> and <code>backendHttpSettings</code>) next to the multi-pool form
           (<code>backendAddressPoolsAndSettings</code>), and a PUT with both is rejected with
           <code>ApplicationGatewayRuleCannotReferenceMultiplePoolForms</code>. So the single-pool form is removed from
-          multi-pool rules.</li>
+          multi-pool rules.
+        </li>
         <li>PUT the whole gateway with <code>If-Match</code> set to the ETag from the GET. If anything else updated the
           gateway in between, the PUT is rejected with 412 (<code>PreconditionFailedEtagMismatch</code>) and that change
           is not overwritten.</li>
@@ -692,7 +750,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       <ol>
         <li>It reads the weights; if they are not 90:10, it stops with F0 FAIL and changes nothing.</li>
         <li>It turns <code>cookieBasedAffinity</code> on for <code>hs-pool-web</code>, the backend settings both
-          <code>canary-split</code> pools use (<code>az rest</code>, If-Match, as in D and E).</li>
+          <code>canary-split</code> pools use (<code>az rest</code>, If-Match, as in D and E).
+        </li>
         <li>Client X keeps a cookie jar and sends requests to port 8080 until one reaches <code>srv-web</code> (up to 20
           tries, a new jar after each miss). F1 (OBSERVE) lists the cookies X got.</li>
         <li>It sets the weights to 10:90. F2: X's requests, with the cookie, all still reach <code>srv-web</code>. F3:
@@ -710,7 +769,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         <code>srv-canary</code> and 10 to <code>srv-web</code>; at 0:100, X went to <code>srv-canary</code> for 100 of
         100. The first version of F checked F2 at 0:100, expected X to stay on <code>srv-web</code>, and failed (100 of
         100 went to <code>srv-canary</code>), which is the weight-0 rule above; F was then changed to the steps listed
-        here.</p>
+        here.
+      </p>
       <p>On port 8140, sending the cookie by hand (<code>curl -H 'Cookie: ApplicationGatewayAffinity=…'</code>) showed
         how the gateway treats its value:</p>
       <div class="table-wrap">
@@ -759,7 +819,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         <code>ignoreCase</code>: <code>ABC</code> is not matched by <code>/g-neg</code> (case ignored, so the pattern
         matches) but is matched by <code>/g-negcs</code>. G removes the rules at the end (G9), also after a failure,
         through the same exit handler as D–F. If G0 fails because G's rules are already there, an earlier run was cut
-        off before it could remove them; run <code>deploy.sh</code> again.</p>
+        off before it could remove them; run <code>deploy.sh</code> again.
+      </p>
     </section>
 
     <section id="cli">
@@ -774,10 +835,12 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule,
         yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum
         healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to
-        <code>srv-canary</code> until <code>deploy.sh</code> ran again.</p>
+        <code>srv-canary</code> until <code>deploy.sh</code> ran again.
+      </p>
       <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code>
         commands do not show the weights or priority pools either. To read the whole configuration, use
-        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.</p>
+        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.
+      </p>
     </section>
 
     <section id="drops">
@@ -785,7 +848,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           aria-label="Link to this heading">#</a></h2>
       <p>D1 counts failures among the requests sent from the machine that runs <code>e2e.sh</code>. If connections are
         dropped between that machine and the gateway, D1 fails for reasons unrelated to the weight change. The
-        <code>code=ERR</code> entries in C2 and D2 have the same cause.</p>
+        <code>code=ERR</code> entries in C2 and D2 have the same cause.
+      </p>
       <p>On November 30, 2026, a Mac on a home network saw about 11% of connections time out on every port (80, 8080,
         8110), with no change at all. One run at a time, 2 × 200 requests per port:</p>
       <div class="table-wrap">
@@ -830,12 +894,14 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         before 240 probably because other devices and apps on the same line share the same 240 ports.
         <code>e2e.sh</code> opens a new TCP connection for every request, so the 240 ports can run out while closed
         connections are still held in the router's translation table, and new connections are dropped. The router's
-        table was not inspected, so this is an explanation consistent with what was observed, not a confirmed cause.</p>
+        table was not inspected, so this is an explanation consistent with what was observed, not a confirmed cause.
+      </p>
       <p>For a reliable D result, run D from inside Azure (next question) or from a network without such a limit. On the
         same day, a monitor on VM 1 in Azure sent 2,240 requests each to ports 8080 and 80 during the four weight
         changes, and none failed. Running D on the same Mac over tethering, all 44 checks passed and D2 had no
         <code>ERR</code>; from the home network, D1 failed once (one connection timeout) and each D2 count had 4–5
-        <code>ERR</code>.</p>
+        <code>ERR</code>.
+      </p>
     </section>
 
     <section id="azure">
@@ -847,7 +913,8 @@ cd agw-advanced-routing-demo/deploy
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
       <p>A Cloud Shell session ends after a while without input, and D takes 20–40 minutes, so touch the terminal now
         and then. If the session ends in the middle, the weights may not be back at 90:10. Run the script again with
-        <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.</p>
+        <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.
+      </p>
     </section>
 
     <section id="results">
