@@ -671,9 +671,9 @@ for (const [name, setup, want] of regexCases) {
   });
 }
 
-// Regex condition options, as e2e.sh G saw them on the real gateway on 2026-12-01 (#152): ignoreCase: false
+// Regex condition options, as e2e.sh F saw them on the real gateway on 2026-12-01 (#152): ignoreCase: false
 // compares case-sensitively; negate: true matches when the pattern does not, and also when the header or the
-// query name is missing; negate applies after ignoreCase. The rules mirror G's temporary rules.
+// query name is missing; negate applies after ignoreCase. The rules mirror F's temporary rules.
 const optionRules = `(c) => { const r = (name, priority, cond) => ({ name, priority, conditions: [{ type: "Path", pattern: "^/" + name + "$" }, cond], target: { pool: "pool-api-v2" } });
   c.rules = [
     r("g-case", 1, { type: "Header", name: "X-G", pattern: "^abc$", ignoreCase: false }),
@@ -682,17 +682,17 @@ const optionRules = `(c) => { const r = (name, priority, cond) => ({ name, prior
     r("g-negq", 4, { type: "QueryString", name: "g", pattern: "^abc$", negate: true }),
   ]; }`;
 const optionCases = [
-  ["G1a", "ignoreCase false: X-G abc matches", "/g-case", "abc", "", true],
-  ["G1b", "ignoreCase false: X-G ABC does not match", "/g-case", "ABC", "", false],
-  ["G2a", "negate: X-G xyz matches", "/g-neg", "xyz", "", true],
-  ["G2b", "negate: X-G abc does not match", "/g-neg", "abc", "", false],
-  ["G2c", "negate: X-G ABC does not match (ignoreCase default)", "/g-neg", "ABC", "", false],
-  ["G2d", "negate: no X-G header matches", "/g-neg", null, "", true],
-  ["G3a", "negate + ignoreCase false: X-G ABC matches", "/g-negcs", "ABC", "", true],
-  ["G3b", "negate + ignoreCase false: X-G abc does not match", "/g-negcs", "abc", "", false],
-  ["G4a", "negate query: g=xyz matches", "/g-negq", null, "g=xyz", true],
-  ["G4b", "negate query: g=abc does not match", "/g-negq", null, "g=abc", false],
-  ["G4c", "negate query: no g matches", "/g-negq", null, "", true],
+  ["F1a", "ignoreCase false: X-G abc matches", "/g-case", "abc", "", true],
+  ["F1b", "ignoreCase false: X-G ABC does not match", "/g-case", "ABC", "", false],
+  ["F2a", "negate: X-G xyz matches", "/g-neg", "xyz", "", true],
+  ["F2b", "negate: X-G abc does not match", "/g-neg", "abc", "", false],
+  ["F2c", "negate: X-G ABC does not match (ignoreCase default)", "/g-neg", "ABC", "", false],
+  ["F2d", "negate: no X-G header matches", "/g-neg", null, "", true],
+  ["F3a", "negate + ignoreCase false: X-G ABC matches", "/g-negcs", "ABC", "", true],
+  ["F3b", "negate + ignoreCase false: X-G abc does not match", "/g-negcs", "abc", "", false],
+  ["F4a", "negate query: g=xyz matches", "/g-negq", null, "g=xyz", true],
+  ["F4b", "negate query: g=abc does not match", "/g-negq", null, "g=abc", false],
+  ["F4c", "negate query: no g matches", "/g-negq", null, "", true],
 ];
 for (const [id, name, reqPath, header, query, matched] of optionCases) {
   test(`regex options as on the real gateway (${id}): ${name}`, { skip }, async () => {
@@ -765,7 +765,7 @@ async function figures(file, lang) {
     fill: f.querySelector('[data-hit="true"][data-kind="srv"] rect')?.getAttribute("fill") }))`);
 }
 for (const [file, lang] of [["agw-e2e-faq.html", "en"], ["agw-e2e-faq_ja.html", "ja"]]) {
-  test(`the FAQ draws the G figure (${lang})`, { skip }, async () => {
+  test(`the FAQ draws the F figure (${lang})`, { skip }, async () => {
     const g = (await figures(file, lang)).find((f) => f.id === "matcher");
     assert.ok(g, "no matcher figure");
     assert.equal(g.temp, 4);

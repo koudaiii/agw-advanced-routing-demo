@@ -12,14 +12,14 @@
 #   AGW_PUBLIC_IP=<gateway public IP> ./e2e.sh   # N (pool selection count) defaults to 100
 #   AGW_PUBLIC_IP=<gateway public IP> N=200 ./e2e.sh
 #   AGW_PUBLIC_IP=<gateway public IP> CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # also D: change the canary weights live
-#   AGW_PUBLIC_IP=<gateway public IP> INFLIGHT=1 ./e2e.sh   # also E: in-flight requests during a weight change
-#   AGW_PUBLIC_IP=<gateway public IP> INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E with 15 s responses
-#   AGW_PUBLIC_IP=<gateway public IP> POOL_AFFINITY=1 ./e2e.sh   # also F: weighted pool selection with cookie affinity
+#   AGW_PUBLIC_IP=<gateway public IP> INFLIGHT=1 ./e2e.sh   # also D: in-flight requests during a weight change
+#   AGW_PUBLIC_IP=<gateway public IP> INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # D with 15 s responses
+#   AGW_PUBLIC_IP=<gateway public IP> POOL_AFFINITY=1 ./e2e.sh   # also E: weighted pool selection with cookie affinity
 # D changes the gateway (and sets 90:10 again at the end) through az rest; it needs az login and python3.
-# E also adds temporary slow servers to both canary pools and removes them at the end (same needs).
-#   AGW_PUBLIC_IP=<gateway public IP> MATCHER=1 ./e2e.sh   # also G: regex options ignoreCase / negate (temporary rules)
-# F turns affinity on for hs-pool-web for the duration and off again at the end (same needs).
-# G adds four temporary rules to advancedRoutingMap1 and removes them at the end (same needs).
+# D also adds temporary slow servers to both canary pools and removes them at the end (same needs).
+#   AGW_PUBLIC_IP=<gateway public IP> MATCHER=1 ./e2e.sh   # also F: regex options ignoreCase / negate (temporary rules)
+# E turns affinity on for hs-pool-web for the duration and off again at the end (same needs).
+# F adds four temporary rules to advancedRoutingMap1 and removes them at the end (same needs).
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
 # Listener ports come from listeners.sh (the main.bicep ports); override one with LISTENER_<NAME>_PORT=<port>.
 # Exit code: 0 when no check failed, 1 otherwise.
@@ -84,7 +84,7 @@ expect_count() { # id, label, server, min, max, port, path, curl args...
   fi
 }
 
-# ---------- D. Canary weight changes without downtime (opt-in: CANARY_STEPS) ----------
+# ---------- D. Canary weight changes, new requests (opt-in: CANARY_STEPS) ----------
 # Changes the weights of canaryMap / canary-split on the live gateway, one step at a time, while a
 # background loop keeps sending requests to :8080 and :80 (5 per second each).
 # A step passes when no request failed (non-2xx/3xx or timeout) during and after the update, and the
@@ -243,7 +243,7 @@ canary_cleanup() {
 
 canary_steps() {
   echo
-  echo "== D. Canary weight changes on $AGW (steps: $CANARY_STEPS, then 90:10)"
+  echo "== D. Canary weight changes, new requests, on $AGW (steps: $CANARY_STEPS, then 90:10)"
   # Read the weights before changing anything; stop if the gateway does not look as expected.
   local before
   if ! gw_url_init || ! before="$(current_weights)"; then
@@ -281,7 +281,7 @@ canary_steps() {
   [ "$got" = "90:10" ] || { fail=$((fail + 1)); report FAIL D3 "Weights restored" "90:10" "$got"; }
 }
 
-# ---------- E. In-flight requests and keep-alive connections during a weight change (opt-in: INFLIGHT=1) ----------
+# ---------- D. Canary weight changes, connections: in-flight requests and keep-alive connections (opt-in: INFLIGHT=1) ----------
 # Adds a slow server (SLOW_DELAY_MS per request, default 3000) to each canary pool for the duration:
 #   pool-web    += SLOW_WEB_IP    (a second IP on VM 1's NIC; its port 8080 is redirected to a temporary
 #                                  srv-slow-web, 8095)
@@ -350,7 +350,7 @@ ip addr del $1/24 dev eth0 2>/dev/null; echo unredirect-ok"
 }
 
 slow_server_script() { # name: start a temporary slow server on SLOW_PORT (restart to pick up the delay)
-  echo "printf 'SERVER_NAME=$1\nPORT=$SLOW_PORT\nSERVER_LABEL=\"Slow (${SLOW_DELAY_MS} ms, e2e.sh E)\"\nSERVER_COLOR=\"#b91c1c\"\nDELAY_MS=$SLOW_DELAY_MS\n' \
+  echo "printf 'SERVER_NAME=$1\nPORT=$SLOW_PORT\nSERVER_LABEL=\"Slow (${SLOW_DELAY_MS} ms, e2e.sh D)\"\nSERVER_COLOR=\"#b91c1c\"\nDELAY_MS=$SLOW_DELAY_MS\n' \
 > /etc/agw-demo/$1.env && systemctl restart agw-srv@$1"
 }
 
@@ -407,60 +407,60 @@ inflight_teardown() {
 
 inflight_check() {
   echo
-  echo "== E. In-flight requests and keep-alive connections during a weight change (INFLIGHT=1)"
+  echo "== D. Canary weight changes, connections: in-flight requests and keep-alive connections (INFLIGHT=1)"
   local before log summary v
   if [ -z "$GW_URL" ] && ! gw_url_init; then
-    fail=$((fail + 1)); report FAIL E0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
+    fail=$((fail + 1)); report FAIL D0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
   fi
   if ! before="$(current_weights)"; then
-    fail=$((fail + 1)); report FAIL E0 "Read canary-split weights" "web:canary" "error (see above)"; GW_URL=""; return
+    fail=$((fail + 1)); report FAIL D0 "Read canary-split weights" "web:canary" "error (see above)"; GW_URL=""; return
   fi
   trap on_exit EXIT
   echo "   adding a slow server (${SLOW_DELAY_MS} ms) to pool-web and pool-canary; this takes a few minutes"
   if ! inflight_setup; then
-    fail=$((fail + 1)); report FAIL E0 "Add slow servers to both canary pools" "slow servers answer on :$LISTENER_CANARY_PORT" "setup failed"
+    fail=$((fail + 1)); report FAIL D0 "Add slow servers to both canary pools" "slow servers answer on :$LISTENER_CANARY_PORT" "setup failed"
     inflight_teardown; return
   fi
-  pass=$((pass + 1)); report PASS E0 "Add slow servers to both canary pools" "slow servers answer on :$LISTENER_CANARY_PORT" "ready (${SLOW_DELAY_MS} ms)"
+  pass=$((pass + 1)); report PASS D0 "Add slow servers to both canary pools" "slow servers answer on :$LISTENER_CANARY_PORT" "ready (${SLOW_DELAY_MS} ms)"
   log="$(mktemp)"
   python3 "$HERE/e2e-inflight.py" --host "$AGW_PUBLIC_IP" --port "$LISTENER_CANARY_PORT" --timeout $((SLOW_DELAY_MS / 1000 + 15)) > "$log" 2>&1 &
   local cpid=$!
   sleep 2
-  set_weights 70 30 || { fail=$((fail + 1)); report FAIL E0 "Set weights 70:30" "update succeeds" "az error"; }
+  set_weights 70 30 || { fail=$((fail + 1)); report FAIL D0 "Set weights 70:30" "update succeeds" "az error"; }
   wait "$cpid"
   set_weights 90 10 || echo "Could not set 90:10 here; on_exit tries again." >&2
-  [ -n "${WATCH_KEEP:-}" ] && { echo "# E: requests during the 70:30 update"; cat "$log"; } >> "$WATCH_KEEP"
+  [ -n "${WATCH_KEEP:-}" ] && { echo "# D: requests during the 70:30 update"; cat "$log"; } >> "$WATCH_KEEP"
   summary="$(grep '^SUMMARY' "$log")"; rm -f "$log"
   v() { printf '%s\n' "$summary" | tr ' ' '\n' | awk -F= -v k="$1" '$1==k{print $2}'; }
   if [ "$(v cut_inflight)" = "0" ]; then
-    pass=$((pass + 1)); report PASS E1 "No in-flight request is cut by the update" "cut_inflight=0" "$summary"
+    pass=$((pass + 1)); report PASS D4 "No in-flight request is cut by the update" "cut_inflight=0" "$summary"
   else
-    fail=$((fail + 1)); report FAIL E1 "No in-flight request is cut by the update" "cut_inflight=0" "$summary"
+    fail=$((fail + 1)); report FAIL D4 "No in-flight request is cut by the update" "cut_inflight=0" "$summary"
   fi
   if [ "$(v timeout)" = "0" ] && [ "$(v error)" = "0" ]; then
-    pass=$((pass + 1)); report PASS E2 "No timeout or 4xx/5xx during the update" "timeout=0 error=0" "ok=$(v ok)"
+    pass=$((pass + 1)); report PASS D5 "No timeout or 4xx/5xx during the update" "timeout=0 error=0" "ok=$(v ok)"
   else
-    fail=$((fail + 1)); report FAIL E2 "No timeout or 4xx/5xx during the update" "timeout=0 error=0" "$summary"
+    fail=$((fail + 1)); report FAIL D5 "No timeout or 4xx/5xx during the update" "timeout=0 error=0" "$summary"
   fi
   # How many idle connections were closed (the next request on them failed at once) and how many
   # responses ended with Connection: close depends on timing; on 2026-11-30 it was 5 and 5.
-  observe=$((observe + 1)); report OBSERVE E3 "Idle keep-alive connections closed by the update" "(timing-dependent)" \
+  observe=$((observe + 1)); report OBSERVE D6 "Idle keep-alive connections closed by the update" "(timing-dependent)" \
     "cut_idle=$(v cut_idle) close_after_response=$(v close_after_response)"
   if inflight_teardown; then
-    pass=$((pass + 1)); report PASS E4 "Temporary slow servers removed" "pools, VMs, NICs as before" "removed"
+    pass=$((pass + 1)); report PASS D7 "Temporary slow servers removed" "pools, VMs, NICs as before" "removed"
   else
-    fail=$((fail + 1)); report FAIL E4 "Temporary slow servers removed" "pools, VMs, NICs as before" "see above"
+    fail=$((fail + 1)); report FAIL D7 "Temporary slow servers removed" "pools, VMs, NICs as before" "see above"
   fi
 }
 
-# ---------- F. Weighted pool selection with cookie affinity (opt-in: POOL_AFFINITY=1) ----------
+# ---------- E. Weighted pool selection with cookie affinity (opt-in: POOL_AFFINITY=1) ----------
 # Learn (advanced load balancing, "How session affinity affects distribution"): with cookie-based affinity
 # on, weighted pool selection issues an ApplicationGatewayPoolAffinity cookie, so a weight change moves new
 # sessions only; a weight of 0 invalidates that pool's cookie and its clients are reassigned.
-# F turns affinity on for hs-pool-web (the setting both canary-split pools use) for the duration and keeps
-# client X on srv-web. At 10:90, X stays on srv-web (F2) while cookie-less requests go about 90% to
-# srv-canary (F3). At 0:100, X is reassigned to srv-canary (F5; seen on 2026-12-01, when F2 used 0:100 and
-# failed). Then it sets 90:10 and affinity off again, also after a failure (F4 checks both).
+# E turns affinity on for hs-pool-web (the setting both canary-split pools use) for the duration and keeps
+# client X on srv-web. At 10:90, X stays on srv-web (E2) while cookie-less requests go about 90% to
+# srv-canary (E3). At 0:100, X is reassigned to srv-canary (E5; seen on 2026-12-01, when E2 used 0:100 and
+# failed). Then it sets 90:10 and affinity off again, also after a failure (E4 checks both).
 # Meanwhile port 80's default pool (pool-web, hs-pool-web) has affinity on as well. Needs az login, python3.
 POOL_AFFINITY_SETUP=""
 
@@ -499,19 +499,19 @@ pool_affinity_restore() {
 
 pool_affinity_check() {
   echo
-  echo "== F. Weighted pool selection with cookie affinity (POOL_AFFINITY=1)"
+  echo "== E. Weighted pool selection with cookie affinity (POOL_AFFINITY=1)"
   local before jar tally srv _ names
   if [ -z "$GW_URL" ] && ! gw_url_init; then
-    fail=$((fail + 1)); report FAIL F0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
+    fail=$((fail + 1)); report FAIL E0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
   fi
   if ! before="$(current_weights)" || [ "$before" != "90:10" ]; then
-    fail=$((fail + 1)); report FAIL F0 "Canary weights before F" "90:10" "${before:-error}"; GW_URL=""; return
+    fail=$((fail + 1)); report FAIL E0 "Canary weights before E" "90:10" "${before:-error}"; GW_URL=""; return
   fi
   trap on_exit EXIT
   POOL_AFFINITY_SETUP=1
   echo "   turning affinity on for hs-pool-web (both canary pools); this takes a few minutes"
   if ! set_affinity Enabled; then
-    fail=$((fail + 1)); report FAIL F0 "Turn affinity on for hs-pool-web" "update succeeds" "az error"; pool_affinity_restore; return
+    fail=$((fail + 1)); report FAIL E0 "Turn affinity on for hs-pool-web" "update succeeds" "az error"; pool_affinity_restore; return
   fi
   # Client X: a cookie jar that has reached srv-web. A miss (srv-canary) starts a new jar.
   jar="$(mktemp)"; srv=""
@@ -521,52 +521,52 @@ pool_affinity_check() {
     [ "$srv" = "srv=srv-web" ] && break
   done
   if [ "$srv" != "srv=srv-web" ]; then
-    fail=$((fail + 1)); report FAIL F0 "Client X reaches srv-web with affinity on" "srv=srv-web within 20 tries" "${srv:-none}"
+    fail=$((fail + 1)); report FAIL E0 "Client X reaches srv-web with affinity on" "srv=srv-web within 20 tries" "${srv:-none}"
     rm -f "$jar"; pool_affinity_restore; return
   fi
-  pass=$((pass + 1)); report PASS F0 "Client X reaches srv-web with affinity on" "srv=srv-web" "ready"
+  pass=$((pass + 1)); report PASS E0 "Client X reaches srv-web with affinity on" "srv=srv-web" "ready"
   names="$(awk '(!/^#/ || /^#HttpOnly_/) && NF >= 7 {printf "%s%s", sep, $6; sep=" "}' "$jar")"
-  observe=$((observe + 1)); report OBSERVE F1 "Cookies X got from :$LISTENER_CANARY_PORT with affinity on" "(names)" "${names:-none}"
+  observe=$((observe + 1)); report OBSERVE E1 "Cookies X got from :$LISTENER_CANARY_PORT with affinity on" "(names)" "${names:-none}"
   # A weight change that keeps pool-web above 0: X's pool cookie still holds.
-  set_weights 10 90 || { fail=$((fail + 1)); report FAIL F2 "Set weights 10:90" "update succeeds" "az error"; }
+  set_weights 10 90 || { fail=$((fail + 1)); report FAIL E2 "Set weights 10:90" "update succeeds" "az error"; }
   tally="$(for _ in $(seq 1 "$N"); do probe "$LISTENER_CANARY_PORT" /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
   if [ "$tally" = "srv=srv-web:$N" ]; then
-    pass=$((pass + 1)); report PASS F2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
+    pass=$((pass + 1)); report PASS E2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
   else
-    fail=$((fail + 1)); report FAIL F2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
+    fail=$((fail + 1)); report FAIL E2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
   fi
   # New sessions follow the new weights; accept 80%-97% like C2.
-  expect_count F3 "After 10:90, no cookie: about 90% srv-canary" srv-canary $((N * 80 / 100)) $((N * 97 / 100)) "$LISTENER_CANARY_PORT" /app/home
+  expect_count E3 "After 10:90, no cookie: about 90% srv-canary" srv-canary $((N * 80 / 100)) $((N * 97 / 100)) "$LISTENER_CANARY_PORT" /app/home
   # Weight 0 invalidates pool-web's cookie, so X is reassigned to the remaining pool.
-  set_weights 0 100 || { fail=$((fail + 1)); report FAIL F5 "Set weights 0:100" "update succeeds" "az error"; }
+  set_weights 0 100 || { fail=$((fail + 1)); report FAIL E5 "Set weights 0:100" "update succeeds" "az error"; }
   tally="$(for _ in $(seq 1 "$N"); do probe "$LISTENER_CANARY_PORT" /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
   if [ "$tally" = "srv=srv-canary:$N" ]; then
-    pass=$((pass + 1)); report PASS F5 "After 0:100, X (cookie) moves to srv-canary" "srv=srv-canary:$N" "$tally"
+    pass=$((pass + 1)); report PASS E5 "After 0:100, X (cookie) moves to srv-canary" "srv=srv-canary:$N" "$tally"
   else
-    fail=$((fail + 1)); report FAIL F5 "After 0:100, X (cookie) moves to srv-canary" "srv=srv-canary:$N" "$tally"
+    fail=$((fail + 1)); report FAIL E5 "After 0:100, X (cookie) moves to srv-canary" "srv=srv-canary:$N" "$tally"
   fi
   rm -f "$jar"
   set_weights 90 10 || echo "Could not set 90:10 here; on_exit tries again." >&2
   pool_affinity_restore
   local w a; w="$(current_weights)"; a="$(current_affinity)"
   if [ "$w" = "90:10" ] && [ "$a" = "Disabled" ]; then
-    pass=$((pass + 1)); report PASS F4 "Weights and affinity restored" "90:10, Disabled" "$w, $a"
+    pass=$((pass + 1)); report PASS E4 "Weights and affinity restored" "90:10, Disabled" "$w, $a"
   else
-    fail=$((fail + 1)); report FAIL F4 "Weights and affinity restored" "90:10, Disabled" "$w, $a"
+    fail=$((fail + 1)); report FAIL E4 "Weights and affinity restored" "90:10, Disabled" "$w, $a"
   fi
 }
 
-# ---------- G. Regex condition options ignoreCase / negate (opt-in: MATCHER=1) ----------
+# ---------- F. Regex condition options ignoreCase / negate (opt-in: MATCHER=1) ----------
 # The demo's regex conditions leave out ignoreCase and negate, and the gateway fills in ignoreCase: true and
-# negate: false (#149). G adds four temporary rules to advancedRoutingMap1 (port 80), each limited to its own
+# negate: false (#149). F adds four temporary rules to advancedRoutingMap1 (port 80), each limited to its own
 # path, and removes them at the end, also after a failure. A match goes to pool-api-v2 (srv-api-v2); no match
 # falls to the default pool (srv-web). The SDK does not say whether a missing header or query name matches a
-# negated condition; G2d and G4c send requests without them (both matched on 2026-12-01, #152).
+# negated condition; F2d and F4c send requests without them (both matched on 2026-12-01, #152).
 # Needs az login and python3.
 MATCHER_SETUP=""
 
-# Adds or removes G's condition sets and rules in a gateway JSON.
-# Exits 3 when there is nothing to remove, 4 when adding and some G items are already there.
+# Adds or removes F's condition sets and rules in a gateway JSON.
+# Exits 3 when there is nothing to remove, 4 when adding and some F items are already there.
 matcher_json() { # file, add|remove
   python3 - "$1" "$2" <<'PY'
 import json, sys
@@ -609,7 +609,7 @@ json.dump(gw, open(path, "w"))
 PY
 }
 
-# Prints the G items left on the gateway (empty when none).
+# Prints the F items left on the gateway (empty when none).
 matcher_left() {
   az rest --method get --url "$GW_URL" > "$GW_JSON" || { echo "error"; return 1; }
   python3 -c 'import json, sys
@@ -623,60 +623,60 @@ print(" ".join(left))' "$GW_JSON"
 
 matcher_restore() {
   [ -n "$MATCHER_SETUP" ] || return 0
-  echo "   removing G's temporary rules and condition sets"
-  gw_get || { echo "Could not read the gateway to remove G's rules; run deploy.sh again." >&2; return 1; }
+  echo "   removing F's temporary rules and condition sets"
+  gw_get || { echo "Could not read the gateway to remove F's rules; run deploy.sh again." >&2; return 1; }
   matcher_json "$GW_JSON" remove
   case $? in
-    0) gw_put || { echo "Could not remove G's rules; run deploy.sh again." >&2; return 1; } ;;
+    0) gw_put || { echo "Could not remove F's rules; run deploy.sh again." >&2; return 1; } ;;
     3) ;;
-    *) echo "Could not remove G's rules; run deploy.sh again." >&2; return 1 ;;
+    *) echo "Could not remove F's rules; run deploy.sh again." >&2; return 1 ;;
   esac
   MATCHER_SETUP=""
 }
 
 matcher_check() {
   echo
-  echo "== G. Regex condition options ignoreCase / negate (MATCHER=1)"
+  echo "== F. Regex condition options ignoreCase / negate (MATCHER=1)"
   if [ -z "$GW_URL" ] && ! gw_url_init; then
-    fail=$((fail + 1)); report FAIL G0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
+    fail=$((fail + 1)); report FAIL F0 "Read the gateway (API $API_VERSION)" "az login" "error (see above)"; return
   fi
   if ! gw_get; then
-    fail=$((fail + 1)); report FAIL G0 "Read the gateway (API $API_VERSION)" "GET succeeds" "error (see above)"; return
+    fail=$((fail + 1)); report FAIL F0 "Read the gateway (API $API_VERSION)" "GET succeeds" "error (see above)"; return
   fi
   if ! matcher_json "$GW_JSON" add; then
-    fail=$((fail + 1)); report FAIL G0 "Add G's temporary rules" "none there before" "left from an earlier run? run deploy.sh"; return
+    fail=$((fail + 1)); report FAIL F0 "Add F's temporary rules" "none there before" "left from an earlier run? run deploy.sh"; return
   fi
   trap on_exit EXIT
   MATCHER_SETUP=1
   echo "   adding four temporary rules to advancedRoutingMap1; this takes a few minutes"
   if ! gw_put; then
-    fail=$((fail + 1)); report FAIL G0 "Add G's temporary rules" "update succeeds" "az error"; matcher_restore; return
+    fail=$((fail + 1)); report FAIL F0 "Add F's temporary rules" "update succeeds" "az error"; matcher_restore; return
   fi
-  pass=$((pass + 1)); report PASS G0 "Add G's temporary rules" "update succeeds" "added"
+  pass=$((pass + 1)); report PASS F0 "Add F's temporary rules" "update succeeds" "added"
   # srv=srv-api-v2: the condition matched; srv=srv-web: it did not. Seen on the real gateway on 2026-12-01:
   # ignoreCase: false compares case-sensitively; negate: true matches when the pattern does not, and also when
   # the header or query name is missing; negate applies after ignoreCase (ABC is negated only with ignoreCase).
-  expect  G1a "ignoreCase false: X-G abc"            srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-case         -H "X-G: abc"
-  expect  G1b "ignoreCase false: X-G ABC"            srv=srv-web    "$LISTENER_HTTP_PORT" /g-case         -H "X-G: ABC"
-  expect  G2a "negate: X-G xyz"                      srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: xyz"
-  expect  G2b "negate: X-G abc"                      srv=srv-web    "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: abc"
-  expect  G2c "negate: X-G ABC (ignoreCase default)" srv=srv-web    "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: ABC"
-  expect  G2d "negate: no X-G header"                srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-neg
-  expect  G3a "negate + ignoreCase false: X-G ABC"   srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-negcs        -H "X-G: ABC"
-  expect  G3b "negate + ignoreCase false: X-G abc"   srv=srv-web    "$LISTENER_HTTP_PORT" /g-negcs        -H "X-G: abc"
-  expect  G4a "negate query: g=xyz"                  srv=srv-api-v2 "$LISTENER_HTTP_PORT" "/g-negq?g=xyz"
-  expect  G4b "negate query: g=abc"                  srv=srv-web    "$LISTENER_HTTP_PORT" "/g-negq?g=abc"
-  expect  G4c "negate query: no g"                   srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-negq
+  expect  F1a "ignoreCase false: X-G abc"            srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-case         -H "X-G: abc"
+  expect  F1b "ignoreCase false: X-G ABC"            srv=srv-web    "$LISTENER_HTTP_PORT" /g-case         -H "X-G: ABC"
+  expect  F2a "negate: X-G xyz"                      srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: xyz"
+  expect  F2b "negate: X-G abc"                      srv=srv-web    "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: abc"
+  expect  F2c "negate: X-G ABC (ignoreCase default)" srv=srv-web    "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: ABC"
+  expect  F2d "negate: no X-G header"                srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-neg
+  expect  F3a "negate + ignoreCase false: X-G ABC"   srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-negcs        -H "X-G: ABC"
+  expect  F3b "negate + ignoreCase false: X-G abc"   srv=srv-web    "$LISTENER_HTTP_PORT" /g-negcs        -H "X-G: abc"
+  expect  F4a "negate query: g=xyz"                  srv=srv-api-v2 "$LISTENER_HTTP_PORT" "/g-negq?g=xyz"
+  expect  F4b "negate query: g=abc"                  srv=srv-web    "$LISTENER_HTTP_PORT" "/g-negq?g=abc"
+  expect  F4c "negate query: no g"                   srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-negq
   matcher_restore
   local left; left="$(matcher_left)"
   if [ -z "$left" ]; then
-    pass=$((pass + 1)); report PASS G9 "G's temporary rules removed" "none left" "none left"
+    pass=$((pass + 1)); report PASS F9 "F's temporary rules removed" "none left" "none left"
   else
-    fail=$((fail + 1)); report FAIL G9 "G's temporary rules removed" "none left" "$left"
+    fail=$((fail + 1)); report FAIL F9 "F's temporary rules removed" "none left" "$left"
   fi
 }
 
-# One EXIT handler for D, E, F and G: remove E's temporary servers, turn F's affinity off, remove G's rules,
+# One EXIT handler for D, E and F: remove D's temporary servers, turn E's affinity off, remove F's rules,
 # stop D's monitor, set 90:10 again.
 on_exit() {
   inflight_teardown

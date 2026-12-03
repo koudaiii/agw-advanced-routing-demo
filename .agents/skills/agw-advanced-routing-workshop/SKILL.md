@@ -98,17 +98,17 @@ cd deploy && AGW_PUBLIC_IP=<public IP printed by deploy.sh> ./test.sh
 
 ### End-to-end checks (`e2e.sh`)
 
-`test.sh` replays the scenarios; `deploy/e2e.sh` checks the behavior the simulator only assumes and prints PASS / FAIL / OBSERVE. How to run it, what each section checks, how to read the results, and what went wrong on real runs are in the e2e FAQ: `docs/agw-e2e-faq.html` (published: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html). Read it before running D, E, or F.
+`test.sh` replays the scenarios; `deploy/e2e.sh` checks the behavior the simulator only assumes and prints PASS / FAIL / OBSERVE. How to run it, what each section checks, how to read the results, and what went wrong on real runs are in the e2e FAQ: `docs/agw-e2e-faq.html` (published: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html). Read it before running D, D, or E.
 
 ```bash
 AGW_PUBLIC_IP=<IP> ./deploy/e2e.sh                                   # A-C: changes nothing on the gateway
 AGW_PUBLIC_IP=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # also D: canary weights changed live
-AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # also E: in-flight requests during a weight change
-AGW_PUBLIC_IP=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # also F: weighted pools with cookie affinity
-AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # also G: regex options ignoreCase / negate
+AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # also D: in-flight requests during a weight change
+AGW_PUBLIC_IP=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # also E: weighted pools with cookie affinity
+AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # also F: regex options ignoreCase / negate
 ```
 
-- D, E, F, and G change the gateway for a while through `az rest` (needs `az login` and python3) and put it back at the end, also after a failure.
+- D, E, and F change the gateway for a while through `az rest` (needs `az login` and python3) and put it back at the end, also after a failure.
 - Run D-G over phone tethering or from Azure. On some home networks about 1 in 10 new connections times out, which fails these checks for reasons unrelated to the gateway. Check the client IP the gateway sees (`x-forwarded-for` in the backend's JSON) to confirm the network in use.
 
 ## 4. Live demo
@@ -238,7 +238,7 @@ curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-ba
 ```
 
 - The simulator's preset "Cookie affinity (port 8140)" explains it. Its test requests come from the browser and cannot send the cookie, so they spread over both servers; show the stickiness with curl.
-- `deploy/e2e.sh` checks it (C3: both servers without a cookie, C4: one server with the cookie jar, C5: the cookies set). With `POOL_AFFINITY=1`, section F also checks weighted pool selection with affinity on the canary (see the e2e FAQ, `docs/agw-e2e-faq.html`, section "What does F check"). Weight changes move only new sessions; a weight of 0 invalidates that pool's cookie and its clients move (checked 2026-12-01).
+- `deploy/e2e.sh` checks it (C3: both servers without a cookie, C4: one server with the cookie jar, C5: the cookies set). With `POOL_AFFINITY=1`, section E also checks weighted pool selection with affinity on the canary (see the e2e FAQ, `docs/agw-e2e-faq.html`, section "What does E check"). Weight changes move only new sessions; a weight of 0 invalidates that pool's cookie and its clients move (checked 2026-12-01).
 
 ## 6. Load distribution simulation (simulator)
 
@@ -295,7 +295,7 @@ cd deploy && ./cleanup.sh --yes       # deletes without the prompt (needed when 
 | Priority-based selection and minimum healthy percentage | advanced-load-balancing: Priority-based selection | Port 8090, `priorityMap`, stop and start `srv-primary` on VM 2 |
 | Header-based feature flag | advanced-rules: Use cases | Port 8100, `flagMap` |
 | Server selection (RR, WRR, Least Connections) | advanced-load-balancing: Server selection | Ports 8110 / 8120 / 8130 with `lb-check.sh`, and the "Load distribution" section of the simulator (8120 / 8130 presets) |
-| Cookie affinity and how it changes distribution (weights move new sessions only; weight 0 invalidates the pool cookie) | advanced-load-balancing: How session affinity affects distribution | Port 8140 with curl; `e2e.sh` C3-C5 and F (`POOL_AFFINITY=1`) |
+| Cookie affinity and how it changes distribution (weights move new sessions only; weight 0 invalidates the pool cookie) | advanced-load-balancing: How session affinity affects distribution | Port 8140 with curl; `e2e.sh` C3-C5 and E (`POOL_AFFINITY=1`) |
 
 ## Design note: outbound traffic (NAT gateway)
 
@@ -309,7 +309,7 @@ cd deploy && ./cleanup.sh --yes       # deletes without the prompt (needed when 
 - `deploy/deploy.sh`: deployment
 - `deploy/make-cloud-init.sh`, `deploy/cloud-init.yaml`, `deploy/cloud-init-canary.yaml`: VM bootstrap (VM 1 / canary VM 2)
 - `deploy/test.sh`: scenario verification
-- `deploy/e2e.sh`, `deploy/e2e-inflight.py`: end-to-end checks on the real gateway (sections A-G; E uses the Python helper)
+- `deploy/e2e.sh`, `deploy/e2e-inflight.py`: end-to-end checks on the real gateway (sections A-F; D uses the Python helper)
 - `deploy/canary-check.sh`: sends 100 consecutive requests to one URI and prints the count per server (from `x-backend-srv`)
 - `deploy/lb-check.sh`: sends N requests 6 at a time and prints the count and average time per server, and the total time (server selection on 8110–8130)
 - `deploy/cleanup.sh`: deletes the resource group (`--dry-run` lists only, `--yes` skips the prompt)

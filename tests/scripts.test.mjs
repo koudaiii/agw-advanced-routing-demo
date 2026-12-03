@@ -202,3 +202,17 @@ for (const page of pages) {
     }
   });
 }
+
+// e2e.sh groups its checks A–F (D covers weight changes, both new requests and in-flight connections).
+test("e2e.sh check IDs and sections use groups A–F", () => {
+  const src = readFileSync(new URL("deploy/e2e.sh", root), "utf8");
+  const ids = [...src.matchAll(/\b(?:report (?:PASS|FAIL|OBSERVE)|expect(?:_count)?) +([A-Z]\d+[a-z]?)\b/g)].map((m) => m[1]);
+  assert.ok(ids.length > 40);
+  assert.deepEqual(ids.filter((id) => !/^[A-F]/.test(id)), []);
+  const sections = [...src.matchAll(/^\s*echo "== ([A-Z])\./gm)].map((m) => m[1]);
+  assert.deepEqual([...new Set(sections)].sort(), ["A", "B", "C", "D", "E", "F"]);
+  for (const f of ["docs/agw-e2e-faq.html", "docs/agw-e2e-faq_ja.html", "README.md", "README_ja.md"]) {
+    const doc = readFileSync(new URL(f, root), "utf8");
+    assert.doesNotMatch(doc, /\bG\d|A[–〜-]G\b|D[–〜-]G\b/, f);
+  }
+});

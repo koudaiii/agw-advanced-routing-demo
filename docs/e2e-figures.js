@@ -12,16 +12,16 @@
   // ---- the five figures ---------------------------------------------------------------------------------------
   const specs = {};
 
-  // G: four temporary rules on port 80. Colored: /g-neg without X-G, which the docs did not cover.
+  // F: four temporary rules on port 80. Colored: /g-neg without X-G, which the docs did not cover.
   const ok = (srv) => ({ en: `${srv} ✔`, ja: `${srv} ✔` });
   const exp = (hit) => hit ? { en: "match → srv-api-v2", ja: "一致 → srv-api-v2" } : { en: "no match → srv-web", ja: "不一致 → srv-web" };
   const unknown = { en: "not stated in the docs", ja: "資料に記載なし" };
   specs.matcher = {
     w: 960, h: 300, color: C.api,
-    title: { en: "G: a request without X-G to /g-neg reaches srv-api-v2", ja: "G: X-G なしで /g-neg に送った要求は srv-api-v2 に届いた" },
+    title: { en: "F: a request without X-G to /g-neg reaches srv-api-v2", ja: "F: X-G なしで /g-neg に送った要求は srv-api-v2 に届いた" },
     caption: {
-      en: "G adds four temporary rules (dashed) to port 80. The colored route is the case the docs did not answer: a request without the header matched the negated condition.",
-      ja: "G はポート 80 に一時的なルールを 4 つ足します (破線)。色を付けた経路は資料に答えがなかった場合で、ヘッダーが無い要求も否定の条件に一致しました。",
+      en: "F adds four temporary rules (dashed) to port 80. The colored route is the case the docs did not answer: a request without the header matched the negated condition.",
+      ja: "F はポート 80 に一時的なルールを 4 つ足します (破線)。色を付けた経路は資料に答えがなかった場合で、ヘッダーが無い要求も否定の条件に一致しました。",
     },
     groups: [{ x: 800, y: 50, w: 150, h: 242, label: "VM 1 (192.168.1.10)" }],
     boxes: [
@@ -106,13 +106,13 @@
     },
   };
 
-  // E: slow servers added to both canary pools so that responses are in flight during the weight change.
+  // D: slow servers added to both canary pools so that responses are in flight during the weight change.
   specs.inflight = {
     w: 960, h: 340, color: C.slow,
-    title: { en: "E: a request in flight during the update finishes; idle connections are closed", ja: "E: 更新中に処理中の要求は最後まで返り、待機中の接続は閉じられる" },
+    title: { en: "D: a request in flight during the update finishes; idle connections are closed", ja: "D: 更新中に処理中の要求は最後まで返り、待機中の接続は閉じられる" },
     caption: {
-      en: "E adds a slow server to each canary pool for a while (dashed; a second IP on each VM, port 8095) and changes the weights 70:30 → 90:10 while 10 keep-alive connections send 100 requests. On the time axis, the idle connections closed about 12 s after the PUT started in runs 1 and 2; the last in-flight response came about 18 s after it in run 3 (15-second responses; 2026-11-30).",
-      ja: "E は、カナリアの 2 つのプールに遅いサーバーを一時的に足し (破線。各 VM の 2 つめの IP、8095 番)、張りっぱなしの接続 10 本で 100 件を送りながら重みを 70:30 → 90:10 と変えます。時間軸の 12 秒は、待機中の接続が閉じられた時点 (1 回目と 2 回目)、18 秒は、応答に 15 秒かけた 3 回目で処理中の最後の応答が返った時点です (2026-11-30)。",
+      en: "D adds a slow server to each canary pool for a while (dashed; a second IP on each VM, port 8095) and changes the weights 70:30 → 90:10 while 10 keep-alive connections send 100 requests. On the time axis, the idle connections closed about 12 s after the PUT started in runs 1 and 2; the last in-flight response came about 18 s after it in run 3 (15-second responses; 2026-11-30).",
+      ja: "D は、カナリアの 2 つのプールに遅いサーバーを一時的に足し (破線。各 VM の 2 つめの IP、8095 番)、張りっぱなしの接続 10 本で 100 件を送りながら重みを 70:30 → 90:10 と変えます。時間軸の 12 秒は、待機中の接続が閉じられた時点 (1 回目と 2 回目)、18 秒は、応答に 15 秒かけた 3 回目で処理中の最後の応答が返った時点です (2026-11-30)。",
     },
     groups: [{ x: 780, y: 20, w: 170, h: 100, label: "VM 1" }, { x: 780, y: 135, w: 170, h: 100, label: "VM 2" }],
     boxes: [
@@ -135,21 +135,21 @@
     table: {
       head: head({ en: "Connection at the update", ja: "更新の時点での接続" }, H.exp, { en: "Actual (2026-11-30, three runs)", ja: "実際 (2026-11-30、3 回)" }),
       rows: [
-        { cells: [{ en: "Idle (between requests)", ja: "待機中 (要求の合間)" }, { en: "not known (E3 observes it)", ja: "不明 (E3 で観察)" },
+        { cells: [{ en: "Idle (between requests)", ja: "待機中 (要求の合間)" }, { en: "not known (D6 observes it)", ja: "不明 (D6 で観察)" },
           { en: "closed without notice ~12 s after the PUT; the next request on it fails (RemoteDisconnected)", ja: "PUT の約 12 秒後に予告なく閉じられ、その接続で次に送った要求が失敗 (RemoteDisconnected)" }], mark: true },
-        [{ en: "In flight (waiting for a slow response)", ja: "処理中 (遅い応答を待っている)" }, { en: "not cut (E1)", ja: "切られない (E1)" },
+        [{ en: "In flight (waiting for a slow response)", ja: "処理中 (遅い応答を待っている)" }, { en: "not cut (D4)", ja: "切られない (D4)" },
           { en: "200 in full, with Connection: close; 15 s responses too", ja: "最後まで 200 で返り、Connection: close が付く。15 秒の応答も同じ" }],
       ],
     },
   };
 
-  // F: cookie affinity turned on for the canary's backend settings; client X keeps its cookies.
+  // E: cookie affinity turned on for the canary's backend settings; client X keeps its cookies.
   specs.affinity = {
     w: 960, h: 230, color: C.web,
-    title: { en: "F: client X with the pool cookie stays on srv-web until its pool's weight is 0", ja: "F: プール用の Cookie を持つクライアント X は、プールの重みが 0 になるまで srv-web のまま" },
+    title: { en: "E: client X with the pool cookie stays on srv-web until its pool's weight is 0", ja: "E: プール用の Cookie を持つクライアント X は、プールの重みが 0 になるまで srv-web のまま" },
     caption: {
-      en: "F turns cookie affinity on for hs-pool-web for a while (dashed). X got its cookies at 90:10 on srv-web; the weights then go to 10:90 and 0:100 (2026-12-01).",
-      ja: "F は hs-pool-web の Cookie アフィニティを一時的に有効にします (破線)。X は 90:10 のときに srv-web で Cookie を受け取り、その後に重みを 10:90、0:100 と変えます (2026-12-01)。",
+      en: "E turns cookie affinity on for hs-pool-web for a while (dashed). X got its cookies at 90:10 on srv-web; the weights then go to 10:90 and 0:100 (2026-12-01).",
+      ja: "E は hs-pool-web の Cookie アフィニティを一時的に有効にします (破線)。X は 90:10 のときに srv-web で Cookie を受け取り、その後に重みを 10:90、0:100 と変えます (2026-12-01)。",
     },
     groups: [{ x: 800, y: 10, w: 150, h: 70, label: "VM 1" }, { x: 800, y: 145, w: 150, h: 70, label: "VM 2" }],
     boxes: [
@@ -169,7 +169,7 @@
         [{ en: "10:90, X (with cookies)", ja: "10:90、X (Cookie あり)" }, { en: "stays on srv-web", ja: "srv-web のまま" }, { en: "srv-web 100 / 100", ja: "srv-web 100 / 100" }],
         [{ en: "10:90, no cookie", ja: "10:90、Cookie なし" }, { en: "about 90% srv-canary", ja: "約 90% が srv-canary" }, { en: "srv-canary 90, srv-web 10", ja: "srv-canary 90、srv-web 10" }],
         { cells: [{ en: "0:100, X (with cookies)", ja: "0:100、X (Cookie あり)" },
-          { en: "first version of F: stays (FAIL); Learn: weight 0 invalidates the pool cookie", ja: "最初の版の F: そのまま (FAIL)。Learn: 重み 0 でプール用の Cookie は無効" },
+          { en: "first version of E: stays (FAIL); Learn: weight 0 invalidates the pool cookie", ja: "最初の版の E: そのまま (FAIL)。Learn: 重み 0 でプール用の Cookie は無効" },
           { en: "srv-canary 100 / 100", ja: "srv-canary 100 / 100" }], mark: true },
       ],
     },
