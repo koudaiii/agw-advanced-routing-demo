@@ -879,7 +879,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       <p>While E runs, port 80's default pool (<code>pool-web</code>, which also uses <code>hs-pool-web</code>) has
         affinity on too. Port 8140 is a separate, permanent environment with affinity on (checked by C3–C5 without
         changing anything).</p>
-      <p>Results on 2026-12-01 (over phone tethering): X received two cookies,
+      <p>Results on 2026-12-01: X received two cookies,
         <code>ApplicationGatewayPoolAffinity</code> (the pool) and <code>ApplicationGatewayAffinity</code> (the server).
         At 10:90, X stayed on <code>srv-web</code> for 100 of 100 requests while requests without a cookie went 90 to
         <code>srv-canary</code> and 10 to <code>srv-web</code>; at 0:100, X went to <code>srv-canary</code> for 100 of
@@ -978,7 +978,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         requests to them. A match goes to <code>srv-api-v2</code>; no match falls to the default <code>srv-web</code>.
       </p>
       <figure class="e2e-fig" data-fig="matcher"></figure>
-      <p>Results on 2026-12-01 (over phone tethering), as in the table: with <code>ignoreCase: false</code> the
+      <p>Results on 2026-12-01, as in the table: with <code>ignoreCase: false</code> the
         condition is case-sensitive. With <code>negate: true</code> it matches when the pattern does not, and a request
         without the header or query name matches too. <code>negate</code> turns around the result after
         <code>ignoreCase</code>: <code>ABC</code> is not matched by <code>/g-neg</code> (case ignored, so the pattern

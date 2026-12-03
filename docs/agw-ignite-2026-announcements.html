@@ -140,7 +140,6 @@ Up to 10,000 condition sets per gateway</code></pre>
 }</code></pre>
 <h3 id="s4-2">Limits and notes <a class="hlink" href="#s4-2" aria-label="Link to this heading">#</a></h3>
 <ul><li>Basic listeners only. Multisite listeners and L4 (TCP/TLS proxy) are not supported</li><li>WAF is evaluated before routing. A WAF policy is per gateway or listener; it cannot be associated per rule</li><li>Rewrite sets are applied after the routing decision, before the request is sent to the backend</li><li>The portal's gateway creation wizard cannot configure it. After creation, update an existing Basic rule to Advanced</li><li>The priority of an Advanced rule is separate from the priority of an ordinary routing rule</li></ul>
-<p class="note"><strong>Conflicting information</strong> the Learn overview page still has a sentence saying "only Header conditions during the public preview". The condition list on the same page, the Azure Update, and the product blog all state five types. The published demo environment also worked with, among others, an AND of a Header (regular expression) and a Path condition, so this summary treats all five types as supported. Check in the portal or API before use.</p>
 <p class="note"><strong>Use cases</strong> A/B tests and canaries (header), API versioning (query / header), multitenancy (tenant ID header), read/write split (method), internal and partner paths (client IP), mobile split (User-Agent).</p>
 </section>
 <section id="s5"><h2>3. Advanced load balancing <a class="hlink" href="#s5" aria-label="Link to this heading">#</a></h2>

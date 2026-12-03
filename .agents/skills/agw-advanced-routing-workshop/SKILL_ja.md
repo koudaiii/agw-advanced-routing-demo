@@ -93,7 +93,7 @@ cd deploy && AGW_PUBLIC_IP=<deploy.sh が表示したパブリック IP> ./test.
 
 ### 実機での e2e の確認 (`e2e.sh`)
 
-`test.sh` はシナリオを流すだけです。`deploy/e2e.sh` は、シミュレーターが前提にしている挙動を実機で確かめ、PASS / FAIL / OBSERVE を表示します。実行のしかた、各セクションが確かめること、結果の読み方、実機でつまずいた点は、e2e の FAQ にまとめてあります: `docs/agw-e2e-faq_ja.html` (公開版: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html)。D、E を実行する前に読んでください。
+`test.sh` はシナリオを流すだけです。`deploy/e2e.sh` は、シミュレーターが前提にしている挙動を実機で確かめ、PASS / FAIL / OBSERVE を表示します。区分 A〜F ごとに、確かめること、手順、補足、実機での結果を e2e の FAQ にまとめてあります: `docs/agw-e2e-faq_ja.html` (公開版: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html)。D〜F を実行する前に読んでください。
 
 ```bash
 AGW_PUBLIC_IP=<IP> ./deploy/e2e.sh                                   # A〜C: ゲートウェイを何も変えない
@@ -104,7 +104,6 @@ AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # F も: �
 ```
 
 - D〜F は `az rest` でゲートウェイを一時的に変え (`az login` と python3 が必要)、最後に元に戻します。途中で失敗しても戻します。
-- D〜F は、テザリングか Azure 内から実行してください。家庭の回線によっては新しい接続の 1 割ほどがタイムアウトし、ゲートウェイと関係なく FAIL になります。どの回線を使っているかは、ゲートウェイから見た送信元 IP (バックエンドの JSON の `x-forwarded-for`) で確かめます。
 
 ## 4. ライブデモ
 
@@ -311,7 +310,7 @@ cd deploy && ./cleanup.sh --yes       # 確認なしで削除 (端末がない�
 - `backend/server.js`、`backend/pools.conf`、`backend/pools-canary.conf`: バックエンドとサーバー定義
 - `agw-routing-simulator.html`: 予測と実機の応答の比較、テスト要求、負荷分散シミュレーション (英語 / 日本語)
 - `docs/agw-advanced-routing-demo-guide.html` (英語)、`docs/agw-advanced-routing-demo-guide_ja.html` (日本語): 参加者向けガイド
-- `docs/agw-e2e-faq.html` (英語)、`docs/agw-e2e-faq_ja.html` (日本語): `e2e.sh` の実行のしかた、各セクションが確かめること、実機での結果
+- `docs/agw-e2e-faq.html` (英語)、`docs/agw-e2e-faq_ja.html` (日本語): 区分 A〜F ごとの確かめること、手順、補足、実機での結果
 - `README.md` (英語)、`README_ja.md` (日本語)
 
 ## 参考文献

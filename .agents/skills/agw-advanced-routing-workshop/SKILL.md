@@ -98,7 +98,7 @@ cd deploy && AGW_PUBLIC_IP=<public IP printed by deploy.sh> ./test.sh
 
 ### End-to-end checks (`e2e.sh`)
 
-`test.sh` replays the scenarios; `deploy/e2e.sh` checks the behavior the simulator only assumes and prints PASS / FAIL / OBSERVE. How to run it, what each section checks, how to read the results, and what went wrong on real runs are in the e2e FAQ: `docs/agw-e2e-faq.html` (published: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html). Read it before running D, D, or E.
+`test.sh` replays the scenarios; `deploy/e2e.sh` checks the behavior the simulator only assumes and prints PASS / FAIL / OBSERVE. The e2e FAQ lists what each group A–F checks, and for each group the steps, notes, and the results on the real gateway: `docs/agw-e2e-faq.html` (published: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html). Read it before running D, E, or F.
 
 ```bash
 AGW_PUBLIC_IP=<IP> ./deploy/e2e.sh                                   # A-C: changes nothing on the gateway
@@ -109,7 +109,6 @@ AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # also F: r
 ```
 
 - D, E, and F change the gateway for a while through `az rest` (needs `az login` and python3) and put it back at the end, also after a failure.
-- Run D-F over phone tethering or from Azure. On some home networks about 1 in 10 new connections times out, which fails these checks for reasons unrelated to the gateway. Check the client IP the gateway sees (`x-forwarded-for` in the backend's JSON) to confirm the network in use.
 
 ## 4. Live demo
 
@@ -316,7 +315,7 @@ cd deploy && ./cleanup.sh --yes       # deletes without the prompt (needed when 
 - `backend/server.js`, `backend/pools.conf`, `backend/pools-canary.conf`: backend and server definitions
 - `agw-routing-simulator.html`: prediction versus real response, test requests, load distribution simulation (English / Japanese)
 - `docs/agw-advanced-routing-demo-guide.html` (English), `docs/agw-advanced-routing-demo-guide_ja.html` (Japanese): guide for participants
-- `docs/agw-e2e-faq.html` (English), `docs/agw-e2e-faq_ja.html` (Japanese): how to run `e2e.sh`, what each section checks, and the results on the real gateway
+- `docs/agw-e2e-faq.html` (English), `docs/agw-e2e-faq_ja.html` (Japanese): what each group A–F checks, with its steps, notes, and results on the real gateway
 - `README.md` (English), `README_ja.md` (Japanese)
 
 ## References

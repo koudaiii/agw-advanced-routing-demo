@@ -846,7 +846,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </ol>
       <p>E の間は、80 番の既定のプール (<code>pool-web</code>。これも <code>hs-pool-web</code> を使う) でもアフィニティが有効になります。ポート 8140
         は、アフィニティを常に有効にした別の環境で、構成を変えずに C3〜C5 で確かめます。</p>
-      <p>2026-12-01 にテザリング経由で実行した結果は次のとおりです。X は、プール用の <code>ApplicationGatewayPoolAffinity</code> とサーバー用の
+      <p>2026-12-01 に実行した結果は次のとおりです。X は、プール用の <code>ApplicationGatewayPoolAffinity</code> とサーバー用の
         <code>ApplicationGatewayAffinity</code> の 2 つの Cookie を受け取りました。10:90 では、X は 100 件すべてが <code>srv-web</code>
         に届き、Cookie を持たないリクエストは <code>srv-canary</code> に 90 件、<code>srv-web</code> に 10 件届きました。0:100 では、X は 100 件すべてが
         <code>srv-canary</code> に届きました。最初の版の E は 0:100 で E2 を確かめ、X が <code>srv-web</code> のままだと期待して FAIL になりました (100
@@ -940,7 +940,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         (<code>MATCHER=1</code>) は、ポート 80 のマップにルールを 4 つ一時的に足し、それぞれ専用のパスに限ったうえでリクエストを送ります。一致したリクエストは <code>srv-api-v2</code>
         に、一致しなかったリクエストは既定の <code>srv-web</code> に届きます。</p>
       <figure class="e2e-fig" data-fig="matcher"></figure>
-      <p>2026-12-01 の結果 (テザリング経由) は表のとおりです。<code>ignoreCase: false</code> を指定すると、大文字と小文字を区別します。<code>negate: true</code>
+      <p>2026-12-01 の結果は表のとおりです。<code>ignoreCase: false</code> を指定すると、大文字と小文字を区別します。<code>negate: true</code>
         を指定すると、パターンに一致しないときに条件が成り立ち、ヘッダーやクエリの名前が無いリクエストも一致します。<code>negate</code> は <code>ignoreCase</code>
         を適用した結果を反転します。そのため <code>ABC</code> は、<code>/g-neg</code> では (区別しないのでパターンに一致し) 不一致になり、<code>/g-negcs</code>
         では一致します。F は最後にルールを消し (F9)、途中で失敗したときも D〜E と同じ終了時の処理で消します。F のルールがすでにあって F0 が FAIL

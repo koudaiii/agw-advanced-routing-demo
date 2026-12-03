@@ -101,10 +101,6 @@ expect_count() { # id, label, server, min, max, port, path, curl args...
 # overwritten (the PUT fails with 412 instead).
 # A CLI update on 2026-11-30 removed every multi-pool setting on the gateway (#148).
 # Needs az login and python3.
-#
-# The monitor runs where this script runs, so the client's own network path counts too: a path that drops
-# connections fails D1 for reasons unrelated to the weight change. Run D from Azure (Cloud Shell or a VM)
-# for a clean result.
 RG="${RG:-rg-agw-advrouting-demo}"
 AGW="${AGW:-agwdemo-agw}"
 API_VERSION="${API_VERSION:-2026-03-01}"
