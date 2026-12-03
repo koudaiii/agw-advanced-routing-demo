@@ -367,7 +367,7 @@
             <tr>
               <th scope="col">Part</th>
               <th scope="col">Checks</th>
-              <th scope="col">Changes the configuration</th>
+              <th scope="col">Conclusion</th>
               <th scope="col">Steps and results</th>
             </tr>
           </thead>
@@ -375,37 +375,37 @@
             <tr>
               <td>A</td>
               <td>Advanced rule matching: each request reaches the expected server (ports 80 and 8100)</td>
-              <td>No</td>
+              <td>Regex conditions ignore case; value lists do not</td>
               <td><a href="#checks-a">Steps</a>, <a href="#results-a">Results</a></td>
             </tr>
             <tr>
               <td>B</td>
               <td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all eight listeners</td>
-              <td>No</td>
+              <td>403 on every listener</td>
               <td><a href="#results-b">Results</a></td>
             </tr>
             <tr>
               <td>C</td>
               <td>Counted checks: splits and affinity behave as configured (ports 8090, 8080, 8140)</td>
-              <td>No</td>
+              <td>Splits and affinity match the configuration</td>
               <td><a href="#checks-c">Steps</a>, <a href="#results-c">Results</a></td>
             </tr>
             <tr>
               <td>D</td>
               <td>Changing the canary weights cuts neither new requests nor connections in progress</td>
-              <td>Changes the weights for a while (with <code>INFLIGHT=1</code>, both canary pools too)</td>
+              <td>No request is dropped, but idle connections are closed</td>
               <td><a href="#checks-d">Steps</a>, <a href="#results-d">Results</a></td>
             </tr>
             <tr>
               <td>E</td>
               <td>With cookie affinity on the canary, what a weight change does to clients that hold the cookie</td>
-              <td>Turns affinity on for <code>hs-pool-web</code> and changes the weights for a while</td>
+              <td>Clients with the cookie stay until the weight is 0</td>
               <td><a href="#affinity">Details</a>, <a href="#results-e">Results</a></td>
             </tr>
             <tr>
               <td>F</td>
               <td>How the regex condition options <code>ignoreCase</code> and <code>negate</code> decide a match</td>
-              <td>Adds four rules to port 80 for a while</td>
+              <td><code>negate</code> inverts the result after <code>ignoreCase</code></td>
               <td><a href="#checks-f">Steps</a>, <a href="#results-f">Results</a></td>
             </tr>
           </tbody>

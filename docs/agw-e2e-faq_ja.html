@@ -364,7 +364,7 @@
             <tr>
               <th scope="col">区分</th>
               <th scope="col">内容</th>
-              <th scope="col">構成の変更</th>
+              <th scope="col">結論</th>
               <th scope="col">手順と結果</th>
             </tr>
           </thead>
@@ -372,37 +372,37 @@
             <tr>
               <td>A</td>
               <td>高度なルールの照合で、要求が期待どおりのサーバーに届くか (ポート 80 と 8100)</td>
-              <td>なし</td>
+              <td>正規表現は大文字と小文字を区別せず、値のリストは区別する</td>
               <td><a href="#checks-a">手順</a>、<a href="#results-a">結果</a></td>
             </tr>
             <tr>
               <td>B</td>
               <td>WAF の User-Agent のルール (<code>BlockDemoUA</code>) が、8 つのリスナーすべてで 403 を返すか</td>
-              <td>なし</td>
+              <td>すべてのリスナーで 403 を返す</td>
               <td><a href="#results-b">結果</a></td>
             </tr>
             <tr>
               <td>C</td>
               <td>件数による確認で、比率やアフィニティが設定どおりか (ポート 8090、8080、8140)</td>
-              <td>なし</td>
+              <td>比率もアフィニティも設定どおり</td>
               <td><a href="#checks-c">手順</a>、<a href="#results-c">結果</a></td>
             </tr>
             <tr>
               <td>D</td>
               <td>カナリアの重みを変えても、新しい要求も処理中の接続も切れないか</td>
-              <td>重みを一時的に変える (<code>INFLIGHT=1</code> では両方のカナリアのプールも)</td>
+              <td>リクエストは落ちないが、待機中のコネクションは閉じられる</td>
               <td><a href="#checks-d">手順</a>、<a href="#results-d">結果</a></td>
             </tr>
             <tr>
               <td>E</td>
               <td>Cookie アフィニティを有効にしたカナリアで、重みを変えると Cookie を持つクライアントがどうなるか</td>
-              <td><code>hs-pool-web</code> のアフィニティと重みを一時的に変える</td>
+              <td>Cookie を持つクライアントは、重みが 0 になるまで移らない</td>
               <td><a href="#affinity">説明</a>、<a href="#results-e">結果</a></td>
             </tr>
             <tr>
               <td>F</td>
               <td>正規表現の条件のオプション <code>ignoreCase</code> と <code>negate</code> が、どう判定されるか</td>
-              <td>ポート 80 にルールを 4 つ一時的に足す</td>
+              <td><code>negate</code> は <code>ignoreCase</code> の判定のあとで結果を反転する</td>
               <td><a href="#checks-f">手順</a>、<a href="#results-f">結果</a></td>
             </tr>
           </tbody>
