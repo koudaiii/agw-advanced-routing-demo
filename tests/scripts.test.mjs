@@ -20,6 +20,17 @@ for (const script of ["e2e.sh", "test.sh", "canary-check.sh", "lb-check.sh"]) {
   });
 }
 
+// The old form was FRONTEND=<IP>:8080; the same value in AGW_PUBLIC_IP would make every URL invalid (IP:8080:80).
+for (const script of ["e2e.sh", "test.sh", "canary-check.sh", "lb-check.sh"]) {
+  test(`${script} stops and names PORT when AGW_PUBLIC_IP has a port`, () => {
+    const r = run(script, { AGW_PUBLIC_IP: "192.0.2.1:8080", PORT: "8110" });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /AGW_PUBLIC_IP/);
+    assert.match(r.stderr, /PORT/);
+    assert.equal(r.stdout, "");
+  });
+}
+
 test("lb-check.sh stops and names PORT when it is not set", () => {
   const r = run("lb-check.sh", { AGW_PUBLIC_IP: "192.0.2.1" });
   assert.notEqual(r.status, 0);

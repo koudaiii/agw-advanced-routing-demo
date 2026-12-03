@@ -2,6 +2,10 @@
 # Sends the simulator's demo scenarios to the real gateway and prints which server answered.
 set -uo pipefail
 : "${AGW_PUBLIC_IP:?Set AGW_PUBLIC_IP to the Application Gateway public IP address, without a port (deploy.sh prints it at the end)}"
+case "$AGW_PUBLIC_IP" in *:*)
+  echo "AGW_PUBLIC_IP takes the IP address only ($AGW_PUBLIC_IP has a port); the scripts add the port (canary-check.sh and lb-check.sh take it as PORT=)" >&2
+  exit 2 ;;
+esac
 B="http://$AGW_PUBLIC_IP"
 DESKTOP_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/131.0"
 IPHONE_UA="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"
