@@ -104,7 +104,7 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 
 <section id="need"><h2>実行に何が必要か <a class="hlink" href="#need" aria-label="この見出しへのリンク">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">対象</th><th scope="col">必要なもの</th></tr></thead><tbody>
-<tr><td>A〜C (構成を変えない確認)</td><td><code>deploy.sh</code> でデプロイ済みの環境と、そのフロントエンド IP。手元には bash と curl があればよい</td></tr>
+<tr><td>A〜C (構成を変えない確認)</td><td><code>deploy.sh</code> でデプロイ済みの環境と、その Application Gateway のパブリック IP アドレス。手元には bash と curl があればよい</td></tr>
 <tr><td>D〜G (ゲートウェイを変える)</td><td>上に加えて <code>az login</code> と python3。対象のサブスクリプションを既定にしておく。Azure CLI のバージョンは問わない (<code>az rest</code> と <code>az account show</code> しか使わない)</td></tr>
 </tbody></table></div>
 <p>デプロイの直後は、VM の初期化 (cloud-init) が終わるまで 502 が返ることがあります。先に <code>test.sh</code> を実行し、すべて 200 (WAF の行は 403) になってから <code>e2e.sh</code> を実行してください。</p>
@@ -112,13 +112,13 @@ h1:hover .hlink,h2:hover .hlink,h3:hover .hlink,h4:hover .hlink,.hlink:focus-vis
 
 <section id="run"><h2>どう実行するか <a class="hlink" href="#run" aria-label="この見出しへのリンク">#</a></h2>
 <pre><code>cd deploy
-FRONTEND=&lt;フロントエンド IP&gt; ./e2e.sh                                # A〜C (数分)
-FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)
-FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 ./e2e.sh                     # A〜C と E (10〜15 分)
-FRONTEND=&lt;フロントエンド IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E の応答を 15 秒にする
-FRONTEND=&lt;フロントエンド IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A〜C と F (10〜15 分)
-FRONTEND=&lt;フロントエンド IP&gt; MATCHER=1 ./e2e.sh                        # A〜C と G (5〜10 分)</code></pre>
-<p><code>FRONTEND</code> にはポートを付けません。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8140) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./e2e.sh                                # A〜C (数分)
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh   # A〜C と D (20〜40 分)
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; INFLIGHT=1 ./e2e.sh                     # A〜C と E (10〜15 分)
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E の応答を 15 秒にする
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A〜C と F (10〜15 分)
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; MATCHER=1 ./e2e.sh                        # A〜C と G (5〜10 分)</code></pre>
+<p><code>AGW_PUBLIC_IP</code> には、Application Gateway のパブリック IP アドレス (例: <code>203.0.113.10</code>) をポートを付けずに指定します。<code>deploy.sh</code> が最後に表示し、あとからは <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code> で確かめられます。ポートは、スクリプトがリスナーごとに付けて送ります。値は <code>deploy/listeners.sh</code> の <code>LISTENER_&lt;NAME&gt;_PORT</code> (80、8080、8090、8100、8110〜8140) で、ポートが違うゲートウェイでは環境変数で上書きします (例: <code>LISTENER_CANARY_PORT=9080</code>)。そのほかの設定は環境変数で変えられます。</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">変数</th><th scope="col">既定値</th><th scope="col">意味</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>C と D2 で、比率を数えるために送る件数</td></tr>
 <tr><td><code>CANARY_STEPS</code></td><td>(なし)</td><td>指定したときだけ D を実行する。<code>web:canary</code> の重みを空白区切りで並べる。最後に必ず 90:10 に戻す</td></tr>
@@ -239,7 +239,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
 <p>いちばん簡単なのは Azure Cloud Shell (Bash) です。<code>az login</code> 済みで python3 と curl もあるので、リポジトリを取得してそのまま実行できます。</p>
 <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
 cd agw-advanced-routing-demo/deploy
-FRONTEND=&lt;フロントエンド IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
 <p>Cloud Shell のセッションは、操作がないまましばらくたつと切れます。D は 20〜40 分かかるので、実行中はときどきターミナルを操作してください。途中で切れた場合は、重みが 90:10 に戻っていない可能性があります。もう一度 <code>CANARY_STEPS="90:10"</code> で実行するか、<code>deploy.sh</code> を再実行してください。</p>
 </section>
 

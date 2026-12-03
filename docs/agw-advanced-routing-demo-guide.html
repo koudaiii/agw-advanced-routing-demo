@@ -1071,8 +1071,9 @@ DynamicUser=yes</code></pre>
 
       <h3 id="agw-2">4.2 Verification <a class="hlink" href="#agw-2" aria-label="Link to this heading">#</a></h3>
       <p>Use <code>deploy/test.sh</code> and <code>deploy/canary-check.sh</code>.</p>
-      <pre><code>FRONTEND=&lt;frontend IP&gt; ./test.sh
-FRONTEND=&lt;frontend IP&gt;:8080 ./canary-check.sh /app/home 100</code></pre>
+      <pre><code>AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./test.sh
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./canary-check.sh canary /app/home 100</code></pre>
+      <p><code>AGW_PUBLIC_IP</code> is the Application Gateway's public IP address (for example, <code>203.0.113.10</code>), without a port. <code>deploy.sh</code> prints it at the end; to look it up later, run <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code>. <code>canary-check.sh</code> and <code>lb-check.sh</code> take the listener name as their first argument (<code>http</code>, <code>canary</code>, <code>priority</code>, <code>flag</code>, <code>rr</code>, <code>rr-slow</code>, <code>lc</code>, <code>affinity</code>). Each listener's port is <code>LISTENER_&lt;NAME&gt;_PORT</code> in <code>deploy/listeners.sh</code>, the same as <code>main.bicep</code>; for a gateway with other ports, override it from the environment (for example, <code>LISTENER_CANARY_PORT=9080</code>).</p>
       <pre><code>Default                HTTP 200  srv-web
 Tenant                 HTTP 200  srv-tenant
 Partner                HTTP 200  srv-partner
@@ -1103,13 +1104,13 @@ Affinity (:8140)       HTTP 200  srv-aff-a     ← or srv-aff-b</code></pre>
         <code>canary-check.sh</code> counts the <code>x-backend-srv</code> response header, which shows the server
         names.
       </p>
-      <pre><code>FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # normal
+      <pre><code>AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./canary-check.sh priority /app/home 100   # normal
 # stop srv-primary on VM 2, then wait 2–3 minutes
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"
-FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # stopped
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./canary-check.sh priority /app/home 100   # stopped
 # start it again, then wait 2–3 minutes
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl start agw-srv@srv-primary"
-FRONTEND=&lt;frontend IP&gt;:8090 ./canary-check.sh /app/home 100   # restored</code></pre>
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./canary-check.sh priority /app/home 100   # restored</code></pre>
       <p>Expected (example):</p>
       <pre><code>normal     all 100 requests: srv-primary (VM 2)
 stopped    all 100 requests: srv-standby (VM 1)
@@ -1123,10 +1124,10 @@ restored   all 100 requests: srv-primary (VM 2)</code></pre>
         everything else to the default <code>pool-flag-off</code> (<code>srv-flag-off</code>, VM 1 port 8089).
         <code>x-backend-srv</code> shows the server names.
       </p>
-      <pre><code>curl -s -D - -o /dev/null http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
-curl -s -D - -o /dev/null -H "X-Feature: other" http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
-curl -s -D - -o /dev/null -H "X-Feature: new" http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv
-curl -s -D - -o /dev/null -H "X-Feature: NEW" http://&lt;frontend IP&gt;:8100/ | grep -i x-backend-srv</code></pre>
+      <pre><code>curl -s -D - -o /dev/null http://&lt;gateway public IP&gt;:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: other" http://&lt;gateway public IP&gt;:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: new" http://&lt;gateway public IP&gt;:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: NEW" http://&lt;gateway public IP&gt;:8100/ | grep -i x-backend-srv</code></pre>
       <pre><code>no header         x-backend-srv: srv-flag-off  (flag off)
 X-Feature: other  x-backend-srv: srv-flag-off  (flag off)
 X-Feature: new    x-backend-srv: srv-flag-on   (flag on)
@@ -1147,9 +1148,9 @@ X-Feature: NEW    x-backend-srv: srv-flag-off  (flag off)</code></pre>
         (waits 3 s) and <code>srv-fast</code>, so about half of the requests wait. 8130 uses Least Connections over the
         same two servers, so new requests avoid the slow one. <code>x-backend-srv</code> shows the server that answered.
       </p>
-      <pre><code>FRONTEND=&lt;frontend IP&gt;:8110 ./lb-check.sh /app/home 100 6
-FRONTEND=&lt;frontend IP&gt;:8120 ./lb-check.sh /app/home 100 6
-FRONTEND=&lt;frontend IP&gt;:8130 ./lb-check.sh /app/home 100 6</code></pre>
+      <pre><code>AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./lb-check.sh rr /app/home 100 6
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./lb-check.sh rr-slow /app/home 100 6
+AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./lb-check.sh lc /app/home 100 6</code></pre>
       <table>
         <thead>
           <tr>
@@ -1191,8 +1192,8 @@ FRONTEND=&lt;frontend IP&gt;:8130 ./lb-check.sh /app/home 100 6</code></pre>
         servers. The first answer sets the affinity cookie (<code>ApplicationGatewayAffinity</code>), and a client that
         sends it back reaches the same server every time.
       </p>
-      <pre><code>curl -s -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home | grep -i x-backend-srv                 # alternates
-curl -s -c jar -b jar -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home | grep -i x-backend-srv   # repeat: the same server</code></pre>
+      <pre><code>curl -s -o /dev/null -D - http://&lt;gateway public IP&gt;:8140/app/home | grep -i x-backend-srv                 # alternates
+curl -s -c jar -b jar -o /dev/null -D - http://&lt;gateway public IP&gt;:8140/app/home | grep -i x-backend-srv   # repeat: the same server</code></pre>
       <p class="note">The simulator's test requests come from the browser, which cannot send the cookie, so on 8140 they
         spread over both servers. Show the stickiness with curl, or run <code>deploy/e2e.sh</code> (checks C3–C5; see
         the <a href="agw-e2e-faq.html?lang=en#affinity">FAQ</a>).</p>
@@ -1231,9 +1232,9 @@ curl -s -c jar -b jar -o /dev/null -D - http://&lt;frontend IP&gt;:8140/app/home
         <li><strong>Review</strong> → <strong>Save</strong>.</li>
       </ol>
       <h4 id="agw-7">Test <a class="hlink" href="#agw-7" aria-label="Link to this heading">#</a></h4>
-      <pre><code>curl http://&lt;FRONTEND-IP&gt;/                              # default pool
-curl -H "X-App-Version: v2" http://&lt;FRONTEND-IP&gt;/      # v2 pool
-curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # default pool</code></pre>
+      <pre><code>curl http://&lt;gateway public IP&gt;/                              # default pool
+curl -H "X-App-Version: v2" http://&lt;gateway public IP&gt;/      # v2 pool
+curl -H "X-App-Version: none" http://&lt;gateway public IP&gt;/    # default pool</code></pre>
       <h4 id="agw-8">Mistakes that actually happened <a class="hlink" href="#agw-8"
           aria-label="Link to this heading">#</a></h4>
       <ul>
@@ -1257,7 +1258,7 @@ curl -H "X-App-Version: none" http://&lt;FRONTEND-IP&gt;/    # default pool</cod
       <ol>
         <li>Pick a scenario in the simulator and select [Send request] → explain the route diagram, the match / no match
           per rule, and the simulated response</li>
-        <li>Copy "Send the same request with curl", replace <code>&lt;FRONTEND-IP&gt;</code> with the real IP, and run
+        <li>Copy "Send the same request with curl", replace <code>&lt;AGW_PUBLIC_IP&gt;</code> with the real IP, and run
           it</li>
         <li>Show that the real <code>x-backend-srv</code> header, or the color and server name of the page opened in a
           browser, equals the server in the simulator's "Response" (pool › server)</li>
@@ -1425,14 +1426,14 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
             <td>8</td>
             <td>Canary (port 8080)</td>
             <td>"Canary (port 8080)" → the weighted prediction (90:10)</td>
-            <td><code>FRONTEND=&lt;IP&gt;:8080 ./canary-check.sh /app/home 100</code> → about 90 srv-web, 10 srv-canary
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./canary-check.sh canary /app/home 100</code> → about 90 srv-web, 10 srv-canary
               (measured: 91 / 9)</td>
           </tr>
           <tr>
             <td>9</td>
             <td>Priority-based selection (port 8090)</td>
             <td>"Priority (port 8090)" → Primary (VM 2) while healthy, Standby (VM 1) when stopped</td>
-            <td><code>FRONTEND=&lt;IP&gt;:8090 ./canary-check.sh /app/home 100</code> → srv-primary (VM 2) normally.
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./canary-check.sh priority /app/home 100</code> → srv-primary (VM 2) normally.
               Stop <code>agw-srv@srv-primary</code> on VM 2 and after 2–3 minutes it is srv-standby (VM 1). Only port
               8090 is affected. Start it again afterwards</td>
           </tr>
@@ -1449,7 +1450,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
             <td>Server selection (ports 8110 / 8120 / 8130)</td>
             <td>"Round Robin (port 8110)", "Round Robin with a slow server (port 8120)", "Least Connections (port 8130)"
               → test requests show the count and average time per server, and the total time</td>
-            <td><code>FRONTEND=&lt;IP&gt;:8130 ./lb-check.sh /app/home 100 6</code> → srv-slow 10 or fewer. On 8120
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./lb-check.sh lc /app/home 100 6</code> → srv-slow 10 or fewer. On rr-slow
               about half, and a much longer total time</td>
           </tr>
           <tr>
@@ -1512,7 +1513,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
           </tr>
           <tr>
             <td>Port 8080 is not 90:10</td>
-            <td>With few requests the counts drift. Check 100 or more with <code>./canary-check.sh /app/home 100</code>.
+            <td>With few requests the counts drift. Check 100 or more with <code>./canary-check.sh canary /app/home 100</code>.
               Check the weights of rule <code>canary-split</code> in map <code>canaryMap</code> (a portal edit goes back
               to the definition on <code>deploy.sh</code>)</td>
           </tr>

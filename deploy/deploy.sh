@@ -29,12 +29,12 @@ echo "== Resource group"
 az group create -n "$RG" -l "$LOCATION" -o none
 
 echo "== Deploying main.bicep (Application Gateway provisioning takes several minutes)"
-FRONTEND_IP="$(az deployment group create -g "$RG" -n "agw-advrouting-$(date +%Y%m%d%H%M%S)" \
+AGW_PUBLIC_IP="$(az deployment group create -g "$RG" -n "agw-advrouting-$(date +%Y%m%d%H%M%S)" \
   -f "$HERE/main.bicep" \
   --parameters location="$LOCATION" prefix="$PREFIX" \
                wafBlockCidr="$WAF_BLOCK_CIDR" sshPublicKey="$(cat "$SSH_KEY_FILE")" \
   --query properties.outputs.frontendIp.value -o tsv)"
 
 echo
-echo "Done. Frontend: http://$FRONTEND_IP/"
-echo "Run: FRONTEND=$FRONTEND_IP $HERE/test.sh"
+echo "Done. Application Gateway public IP: $AGW_PUBLIC_IP (http://$AGW_PUBLIC_IP/)"
+echo "Run: AGW_PUBLIC_IP=$AGW_PUBLIC_IP $HERE/test.sh"

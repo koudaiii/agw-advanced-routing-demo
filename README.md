@@ -66,10 +66,11 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 | `deploy/make-cloud-init.sh` / `cloud-init.yaml` | Bootstrap data for backend VM 1 (embeds `backend/server.js`). Installs Node.js 26 (current LTS) from NodeSource |
 | `deploy/nodesource-repo.gpg.key` | Signing key of the NodeSource apt repository, embedded in both bootstrap files. Fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4` |
 | `deploy/cloud-init-canary.yaml` | Bootstrap data for canary VM 2 (generated from `backend/pools-canary.conf`) |
-| `deploy/canary-check.sh` | Sends 100 consecutive requests to one URI and prints the count and share per server from `x-backend-srv`. For the canary use `FRONTEND=<IP>:8080` |
-| `deploy/lb-check.sh` | Sends N requests to one URI, 6 at a time by default, and prints the count, share, and average time per server, then the total time. For server selection use `FRONTEND=<IP>:8110`, `:8120`, or `:8130` |
+| `deploy/canary-check.sh` | Sends 100 consecutive requests to one URI and prints the count and share per server from `x-backend-srv`. The first argument is the listener; for the canary use `./canary-check.sh canary` |
+| `deploy/lb-check.sh` | Sends N requests to one URI, 6 at a time by default, and prints the count, share, and average time per server, then the total time. For server selection use `./lb-check.sh rr` (or `rr-slow`, `lc`) |
+| `deploy/listeners.sh` | The listener ports, one variable per listener (`LISTENER_<NAME>_PORT`, defaults from `main.bicep`). `e2e.sh`, `test.sh`, `canary-check.sh`, and `lb-check.sh` read it |
 | `deploy/test.sh` | Sends the simulator's scenarios to the real gateway with curl and lists which server answered. |
-| `deploy/e2e.sh` | End-to-end checks on the real gateway for behavior the simulator assumes: rule overlap, case, duplicate headers, path normalization, query strings, WAF on every listener, and pool selection counts. Prints PASS / FAIL / OBSERVE (not yet confirmed). It does not change the gateway: `FRONTEND=<IP> ./e2e.sh`. How to run it and read the results: [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html) (`docs/agw-e2e-faq.html`) |
+| `deploy/e2e.sh` | End-to-end checks on the real gateway for behavior the simulator assumes: rule overlap, case, duplicate headers, path normalization, query strings, WAF on every listener, and pool selection counts. Prints PASS / FAIL / OBSERVE (not yet confirmed). It does not change the gateway: `AGW_PUBLIC_IP=<IP> ./e2e.sh`. How to run it and read the results: [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html) (`docs/agw-e2e-faq.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | Agent skill for running the workshop (see "Running the workshop with an AI agent"). `.claude/skills` links here |
 | `docs/images/` | Screenshots used in this README |
 | `.github/workflows/pages.yml` / `.github/pages/build.sh` | Publishes only the build guide and the Ignite 2026 summary to GitHub Pages. The simulator is not published, because it can send many requests to any URL; links to it point to its file in this repository. The top page (`index.html`) is a copy of the English guide; it opens the Japanese guide in a Japanese browser. Needs Settings → Pages → Source: "GitHub Actions"; with "Deploy from a branch", the whole repository, including the simulator, would be published |
@@ -80,11 +81,13 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 az login
 cd deploy
 ./deploy.sh
-FRONTEND=<frontend IP printed by deploy.sh> ./test.sh
-FRONTEND=<frontend IP>:8080 ./canary-check.sh /app/home 100   # 100 requests to port 8080, count per server
+AGW_PUBLIC_IP=<public IP printed by deploy.sh> ./test.sh
+AGW_PUBLIC_IP=<gateway public IP> ./canary-check.sh canary /app/home 100   # 100 requests to listener-canary (port 8080), count per server
 ```
 
-Deployment takes about 15–20 minutes, because creating and updating an Application Gateway is slow. Open `http://<frontend IP>/app/home` in a browser to see the page of the server that answered. To add headers, use curl or a browser extension such as ModHeader.
+`AGW_PUBLIC_IP` is the Application Gateway's public IP address (for example, `203.0.113.10`), without a port. `deploy.sh` prints it at the end; to look it up later, run `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv`. `canary-check.sh` and `lb-check.sh` take the listener name as their first argument (`http`, `canary`, `priority`, `flag`, `rr`, `rr-slow`, `lc`, `affinity`). Each listener's port is `LISTENER_<NAME>_PORT` in `deploy/listeners.sh`, the same as `main.bicep`; for a gateway with other ports, override it from the environment (for example, `LISTENER_CANARY_PORT=9080`).
+
+Deployment takes about 15–20 minutes, because creating and updating an Application Gateway is slow. Open `http://<gateway public IP>/app/home` in a browser to see the page of the server that answered. To add headers, use curl or a browser extension such as ModHeader.
 
 Deployment uses Bicep (`main.bicep`, ARM API `Microsoft.Network/applicationGateways@2026-03-01`). The advanced routing commands (`az network application-gateway advanced-routing-set` / `advanced-routing-map`) are available in Azure CLI 2.92.0 and later. Use them to read the deployed condition sets and rules (see section 5.1 of the guide). They do not show the pool weights, priority pools, or Least Connections, and their update commands must not be used on this gateway (see Notes; read those settings with `az rest` at API 2026-03-01, guide section 5.1).
 
@@ -126,13 +129,13 @@ The server of `pool-canary` (`srv-canary`) runs on VM 2 (192.168.1.11), port 808
 
 The rule `rule-priority` (Advanced, priority 300) uses the map `priorityMap`. In the map, the rule `priority-split` matches every path and uses `pool-primary` (`srv-primary` on VM 2, port 8088, priority 1). When the healthy servers of `pool-primary` fall below the minimum healthy percentage of 60%, it switches to `pool-standby` (`srv-standby` on VM 1, port 8088, priority 2). The default target is `pool-standby`. Each pool has one server, so the switch is for the whole pool.
 
-- Check: `FRONTEND=<IP>:8090 ./canary-check.sh /app/home 100`
+- Check: `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100`
 - Stop and restore by hand: `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` stops the server `srv-primary` on VM 2. The switch takes about 2–3 minutes. `systemctl start agw-srv@srv-primary` restores it, and requests go to `pool-primary` again. The server serves port 8090 only, so the other ports are not affected.
 - The simulator's "Test requests" button sends the request in the form (method, path, query, and headers, the same as "Send request") the chosen number of times and counts which pool and server answered (for example `pool-primary › srv-primary`). The results appear under "Real response". A request with no response within 10 seconds is counted as failed.
 
 ### Feature flag (port 8100)
 
-The client turns the flag on with a header. Requests with `X-Feature: new` go to `pool-flag-on` (`srv-flag-on`, VM 2 port 8089). Everything else goes to the default `pool-flag-off` (`srv-flag-off`, VM 1 port 8089). Check: `curl -H "X-Feature: new" http://<FRONTEND-IP>:8100/`. Exact header values are case-sensitive: `X-Feature: NEW` goes to `pool-flag-off` (checked on the real gateway on 2026-11-26). Regex conditions, by contrast, ignore case (see Notes).
+The client turns the flag on with a header. Requests with `X-Feature: new` go to `pool-flag-on` (`srv-flag-on`, VM 2 port 8089). Everything else goes to the default `pool-flag-off` (`srv-flag-off`, VM 1 port 8089). Check: `curl -H "X-Feature: new" http://<gateway public IP>:8100/`. Exact header values are case-sensitive: `X-Feature: NEW` goes to `pool-flag-off` (checked on the real gateway on 2026-11-26). Regex conditions, by contrast, ignore case (see Notes).
 
 This is not an A/B test: the client chooses, and there is no random split. A statistical A/B test is tracked in issue #27.
 
@@ -147,9 +150,9 @@ These three ports show how the gateway picks a server inside one pool, and what 
 | 8130 | `rule-lc` / `pool-lc` | the same two servers as 8120 | Least Connections: new requests avoid the slow server |
 
 ```bash
-FRONTEND=<IP>:8110 ./lb-check.sh /app/home 100 6   # about half each, short total time
-FRONTEND=<IP>:8120 ./lb-check.sh /app/home 100 6   # srv-slow about half, total about 25 s or more
-FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6   # srv-slow 10 or fewer, total much shorter than 8120
+AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6   # about half each, short total time
+AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6   # srv-slow about half, total about 25 s or more
+AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow 10 or fewer, total much shorter than rr-slow
 ```
 
 - `lb-check.sh` keeps 6 requests open at a time and prints the count, share, and average time per server, then the total time. Least Connections only differs from Round Robin while a slow server still holds earlier requests, so the requests must overlap. `canary-check.sh` sends one at a time and cannot show it.
@@ -179,7 +182,7 @@ The simulator's preset "Cookie affinity (port 8140)" explains this, but its test
 ## Tests
 
 ```bash
-node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs tests/pools-conf.test.mjs
+node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs tests/pools-conf.test.mjs tests/scripts.test.mjs
 ```
 
 - `backend/server.test.js`: the backend's delay, health check, and CORS preflight.
@@ -192,8 +195,8 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
 
 - WAF runs before routing. A request whose User-Agent contains `agw-block-demo` gets 403 from any client. The rule is in the template as `BlockDemoUA` (priority 12).
   ```bash
-  curl -i -A "agw-block-demo" http://<FRONTEND>/app/home   # → 403
-  curl -i http://<FRONTEND>/app/home                        # → 200
+  curl -i -A "agw-block-demo" http://<gateway public IP>/app/home   # → 403
+  curl -i http://<gateway public IP>/app/home                        # → 200
   ```
   The source IP rule (`BlockDemoIp`) is also there. Source IPs differ per environment, so the demo uses the User-Agent rule.
 - Known issue: a POST without a body is blocked by WAF (managed rules, DRS 2.1) and returns 403. A POST with a JSON body, GET, and PUT pass. The partner scenario in the tests and the simulator uses GET. The rule ID that blocks it has not been identified.

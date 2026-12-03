@@ -65,8 +65,10 @@ az network application-gateway show-backend-health -g rg-agw-advrouting-demo -n 
 ## 3. 疎通確認
 
 ```bash
-cd deploy && FRONTEND=<deploy.sh が表示した IP> ./test.sh
+cd deploy && AGW_PUBLIC_IP=<deploy.sh が表示したパブリック IP> ./test.sh
 ```
+
+`AGW_PUBLIC_IP` には、Application Gateway のパブリック IP アドレス (例: `203.0.113.10`) を、ポートを付けずに指定します。`deploy.sh` が最後に表示します。あとから確かめるときは `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv` を実行します。`canary-check.sh` と `lb-check.sh` は、最初の引数で送り先のリスナー名 (`http`、`canary`、`priority`、`flag`、`rr`、`rr-slow`、`lc`、`affinity`) を受け取ります。各リスナーのポートは `deploy/listeners.sh` の `LISTENER_<NAME>_PORT` で、`main.bicep` と同じ値です。ポートが違うゲートウェイでは、環境変数で上書きします (例: `LISTENER_CANARY_PORT=9080`)。
 
 **期待結果** (実機で確認済み。送信元 IP には依存しません):
 
@@ -94,11 +96,11 @@ cd deploy && FRONTEND=<deploy.sh が表示した IP> ./test.sh
 `test.sh` はシナリオを流すだけです。`deploy/e2e.sh` は、シミュレーターが前提にしている挙動を実機で確かめ、PASS / FAIL / OBSERVE を表示します。実行のしかた、各セクションが確かめること、結果の読み方、実機でつまずいた点は、e2e の FAQ にまとめてあります: `docs/agw-e2e-faq_ja.html` (公開版: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html)。D、E、F を実行する前に読んでください。
 
 ```bash
-FRONTEND=<IP> ./deploy/e2e.sh                                   # A〜C: ゲートウェイを何も変えない
-FRONTEND=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # D も: カナリアの重みを順に変える
-FRONTEND=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # E も: 重みの変更中の処理中の要求
-FRONTEND=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # F も: 重み付けのプール選択と Cookie アフィニティ
-FRONTEND=<IP> MATCHER=1 ./deploy/e2e.sh                         # G も: 正規表現の ignoreCase / negate
+AGW_PUBLIC_IP=<IP> ./deploy/e2e.sh                                   # A〜C: ゲートウェイを何も変えない
+AGW_PUBLIC_IP=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # D も: カナリアの重みを順に変える
+AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # E も: 重みの変更中の処理中の要求
+AGW_PUBLIC_IP=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # F も: 重み付けのプール選択と Cookie アフィニティ
+AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # G も: 正規表現の ignoreCase / negate
 ```
 
 - D〜G は `az rest` でゲートウェイを一時的に変え (`az login` と python3 が必要)、最後に元に戻します。途中で失敗しても戻します。
@@ -106,7 +108,7 @@ FRONTEND=<IP> MATCHER=1 ./deploy/e2e.sh                         # G も: 正規�
 
 ## 4. ライブデモ
 
-ブラウザーで `agw-routing-simulator.html` を開き、ゲートウェイ URL に `http://<FRONTEND>` を入れると、予測と実機の応答が並んで表示されます (`backend/server.js` は CORS 対応済み)。シミュレーターはブラウザーの言語に合わせて日本語か英語で表示し、ヘッダーの言語リンクで切り替えられます。
+ブラウザーで `agw-routing-simulator.html` を開き、ゲートウェイ URL に `http://<ゲートウェイのパブリック IP>` を入れると、予測と実機の応答が並んで表示されます (`backend/server.js` は CORS 対応済み)。シミュレーターはブラウザーの言語に合わせて日本語か英語で表示し、ヘッダーの言語リンクで切り替えられます。
 
 - 実機モードの予測は、プリセットの IP ではなく、ゲートウェイが見ている送信元 IP (`X-Forwarded-For`) を使います。
 - ブラウザーは User-Agent ヘッダーを設定できません。「モバイル」と「WAF ブロック」は `curl -A` で見せます。
@@ -124,8 +126,8 @@ FRONTEND=<IP> MATCHER=1 ./deploy/e2e.sh                         # G も: 正規�
 WAF は、ルーティングより前に要求を遮断します。テンプレートが作る User-Agent のルール `BlockDemoUA` (優先度 12) を使います。どのクライアントからでも再現でき、CLI での変更も要りません。
 
 ```bash
-curl -i -A "agw-block-demo" http://<FRONTEND>/app/home   # → 403 (ルーティングの前に遮断)
-curl -i http://<FRONTEND>/app/home                        # → 200 (比較用)
+curl -i -A "agw-block-demo" http://<ゲートウェイのパブリック IP>/app/home   # → 403 (ルーティングの前に遮断)
+curl -i http://<ゲートウェイのパブリック IP>/app/home                        # → 200 (比較用)
 ```
 
 シミュレーターでは「WAF ブロック」プリセットで同じ結果を予測します。送信元 IP で遮断する `BlockDemoIp` (198.51.100.0/24) もテンプレートにありますが、送信元 IP は環境で変わるため、デモでは User-Agent のルールを使います。
@@ -135,8 +137,8 @@ curl -i http://<FRONTEND>/app/home                        # → 200 (比較用)
 ### カナリア (ポート 8080)
 
 ```bash
-cd deploy && FRONTEND=<IP>:8080 ./canary-check.sh /app/home 100   # → srv-web 約 90 件、srv-canary 約 10 件 (実機確認: 91 / 9)
-cd deploy && FRONTEND=<IP>      ./canary-check.sh /app/home 100   # → ポート 80: 高度なルール、振り分けなし
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh canary /app/home 100   # → srv-web 約 90 件、srv-canary 約 10 件 (実機確認: 91 / 9)
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh http /app/home 100   # → ポート 80: 高度なルール、振り分けなし
 ```
 
 重みは期待値です。件数が少ないと 90 / 10 からずれます。
@@ -164,7 +166,7 @@ cd deploy && FRONTEND=<IP>      ./canary-check.sh /app/home 100   # → ポー�
 
 | 状態 | 期待 | 手順 |
 |---|---|---|
-| 正常 | 100 件すべて `srv-primary` (VM 2 の 8088 番) | `FRONTEND=<IP>:8090 ./canary-check.sh /app/home 100` |
+| 正常 | 100 件すべて `srv-primary` (VM 2 の 8088 番) | `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100` |
 | `srv-primary` 停止 | 約 2〜3 分後、100 件すべて `srv-standby` (VM 1 の 8088 番) | 下のコマンドで停止し、2〜3 分待つ |
 | 復旧 | 100 件すべて `srv-primary` に戻る | 下のコマンドで起動し、2〜3 分待つ |
 
@@ -191,7 +193,7 @@ az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --c
 | `:80/` + `X-Feature: new` | srv-web (ポート 80 には機能フラグのルールがない) |
 
 ```bash
-curl -s -D - -o /dev/null -H "X-Feature: new" http://<FRONTEND-IP>:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: new" http://<ゲートウェイのパブリック IP>:8100/ | grep -i x-backend-srv
 ```
 
 - シミュレーターの「機能フラグ (オフ)」「機能フラグ (オン)」プリセットで、同じ結果を予測します。
@@ -208,9 +210,9 @@ curl -s -D - -o /dev/null -H "X-Feature: new" http://<FRONTEND-IP>:8100/ | grep 
 | 8130 | `rule-lc` / `pool-lc` (Least Connections) | 8120 と同じ 2 台 | `srv-slow` が 10 件以下。所要時間は 8120 より明らかに短い |
 
 ```bash
-cd deploy && FRONTEND=<IP>:8110 ./lb-check.sh /app/home 100 6
-cd deploy && FRONTEND=<IP>:8120 ./lb-check.sh /app/home 100 6
-cd deploy && FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6
 ```
 
 - Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出ます。`lb-check.sh` とシミュレーターのテスト要求は、同時に 6 件を保って送ります。1 件ずつ送る `canary-check.sh` では差が出ません。

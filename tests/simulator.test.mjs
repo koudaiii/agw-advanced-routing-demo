@@ -314,7 +314,7 @@ for (const lang of ["en", "ja"]) {
     const r = await page(`t.preset("port 8140|ポート 8140"); await t.send(); const a = { hidden: t.$("curlCookie").hidden, text: t.$("curlCookie").textContent };
       t.preset("port 8110|ポート 8110"); await t.send(); return { ...a, hidden8110: t.$("curlCookie").hidden };`);
     assert.equal(r.hidden, false);
-    assert.match(r.text, /curl -vi -H 'Cookie: ApplicationGatewayAffinity=<[^>]+>' 'http:\/\/<FRONTEND-IP>:8140\/app\/home'/);
+    assert.match(r.text, /curl -vi -H 'Cookie: ApplicationGatewayAffinity=<[^>]+>' 'http:\/\/<AGW_PUBLIC_IP>:8140\/app\/home'/);
     assert.match(r.text, /Set-Cookie/);
     assert.equal(r.hidden8110, true);
   });

@@ -70,8 +70,10 @@ az network application-gateway show-backend-health -g rg-agw-advrouting-demo -n 
 ## 3. Verify
 
 ```bash
-cd deploy && FRONTEND=<IP printed by deploy.sh> ./test.sh
+cd deploy && AGW_PUBLIC_IP=<public IP printed by deploy.sh> ./test.sh
 ```
+
+`AGW_PUBLIC_IP` is the Application Gateway's public IP address (for example, `203.0.113.10`), without a port. `deploy.sh` prints it at the end; to look it up later, run `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv`. `canary-check.sh` and `lb-check.sh` take the listener name as their first argument (`http`, `canary`, `priority`, `flag`, `rr`, `rr-slow`, `lc`, `affinity`). Each listener's port is `LISTENER_<NAME>_PORT` in `deploy/listeners.sh`, the same as `main.bicep`; for a gateway with other ports, override it from the environment (for example, `LISTENER_CANARY_PORT=9080`).
 
 **Expected results** (confirmed on the real gateway; they do not depend on the source IP):
 
@@ -99,11 +101,11 @@ cd deploy && FRONTEND=<IP printed by deploy.sh> ./test.sh
 `test.sh` replays the scenarios; `deploy/e2e.sh` checks the behavior the simulator only assumes and prints PASS / FAIL / OBSERVE. How to run it, what each section checks, how to read the results, and what went wrong on real runs are in the e2e FAQ: `docs/agw-e2e-faq.html` (published: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html). Read it before running D, E, or F.
 
 ```bash
-FRONTEND=<IP> ./deploy/e2e.sh                                   # A-C: changes nothing on the gateway
-FRONTEND=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # also D: canary weights changed live
-FRONTEND=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # also E: in-flight requests during a weight change
-FRONTEND=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # also F: weighted pools with cookie affinity
-FRONTEND=<IP> MATCHER=1 ./deploy/e2e.sh                         # also G: regex options ignoreCase / negate
+AGW_PUBLIC_IP=<IP> ./deploy/e2e.sh                                   # A-C: changes nothing on the gateway
+AGW_PUBLIC_IP=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # also D: canary weights changed live
+AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # also E: in-flight requests during a weight change
+AGW_PUBLIC_IP=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # also F: weighted pools with cookie affinity
+AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # also G: regex options ignoreCase / negate
 ```
 
 - D, E, F, and G change the gateway for a while through `az rest` (needs `az login` and python3) and put it back at the end, also after a failure.
@@ -111,7 +113,7 @@ FRONTEND=<IP> MATCHER=1 ./deploy/e2e.sh                         # also G: regex 
 
 ## 4. Live demo
 
-Open `agw-routing-simulator.html` in a browser and enter `http://<FRONTEND>` as the gateway URL. The simulator then shows its prediction next to the real response (`backend/server.js` has CORS enabled). The simulator shows English or Japanese from the browser language; the language link in the header switches it.
+Open `agw-routing-simulator.html` in a browser and enter `http://<gateway public IP>` as the gateway URL. The simulator then shows its prediction next to the real response (`backend/server.js` has CORS enabled). The simulator shows English or Japanese from the browser language; the language link in the header switches it.
 
 - In live mode the prediction uses the source IP that the gateway sees (`X-Forwarded-For`), not the IP of the preset.
 - A browser cannot set the User-Agent header. Show the "Mobile" and "WAF block" scenarios with `curl -A`.
@@ -129,8 +131,8 @@ Suggested order:
 WAF blocks a request before routing. Use the User-Agent rule `BlockDemoUA` (priority 12) that the template creates. It works from any client and needs no CLI changes.
 
 ```bash
-curl -i -A "agw-block-demo" http://<FRONTEND>/app/home   # → 403 (blocked before routing)
-curl -i http://<FRONTEND>/app/home                        # → 200 (for comparison)
+curl -i -A "agw-block-demo" http://<gateway public IP>/app/home   # → 403 (blocked before routing)
+curl -i http://<gateway public IP>/app/home                        # → 200 (for comparison)
 ```
 
 The simulator predicts the same result with the "WAF block" preset. `BlockDemoIp` (198.51.100.0/24, by source IP) is also in the template; source IPs differ per environment, so the demo uses the User-Agent rule.
@@ -140,8 +142,8 @@ The simulator predicts the same result with the "WAF block" preset. `BlockDemoIp
 ### Canary (port 8080)
 
 ```bash
-cd deploy && FRONTEND=<IP>:8080 ./canary-check.sh /app/home 100   # → about 90 srv-web, 10 srv-canary (measured: 91 / 9)
-cd deploy && FRONTEND=<IP>      ./canary-check.sh /app/home 100   # → port 80: advanced rules, no split
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh canary /app/home 100   # → about 90 srv-web, 10 srv-canary (measured: 91 / 9)
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh http /app/home 100   # → port 80: advanced rules, no split
 ```
 
 The weights are expected values. With few requests the counts drift from 90 / 10.
@@ -169,7 +171,7 @@ The weights are expected values. With few requests the counts drift from 90 / 10
 
 | State | Expected | How |
 |---|---|---|
-| Normal | All 100 requests to `srv-primary` (VM 2 :8088) | `FRONTEND=<IP>:8090 ./canary-check.sh /app/home 100` |
+| Normal | All 100 requests to `srv-primary` (VM 2 :8088) | `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100` |
 | `srv-primary` stopped | After about 2–3 minutes, all 100 to `srv-standby` (VM 1 :8088) | Stop with the command below, wait 2–3 minutes |
 | Restored | All 100 back to `srv-primary` | Start with the command below, wait 2–3 minutes |
 
@@ -196,7 +198,7 @@ The client turns the flag on with a header. The rule `flag-on` (priority 10) sen
 | `:80/` + `X-Feature: new` | srv-web (port 80 has no feature flag rule) |
 
 ```bash
-curl -s -D - -o /dev/null -H "X-Feature: new" http://<FRONTEND-IP>:8100/ | grep -i x-backend-srv
+curl -s -D - -o /dev/null -H "X-Feature: new" http://<gateway public IP>:8100/ | grep -i x-backend-srv
 ```
 
 - The simulator's "Feature flag (off)" and "Feature flag (on)" presets predict the same.
@@ -213,9 +215,9 @@ These ports show how the gateway picks a server inside one pool, and what happen
 | 8130 | `rule-lc` / `pool-lc` (Least Connections) | the same two servers as 8120 | `srv-slow` 10 or fewer, total much shorter than 8120 |
 
 ```bash
-cd deploy && FRONTEND=<IP>:8110 ./lb-check.sh /app/home 100 6
-cd deploy && FRONTEND=<IP>:8120 ./lb-check.sh /app/home 100 6
-cd deploy && FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6
 ```
 
 - Least Connections only differs from Round Robin while the slow server still holds earlier requests. `lb-check.sh` and the simulator's test requests keep 6 open at a time; `canary-check.sh` sends one at a time and cannot show it.
