@@ -56,3 +56,43 @@ for (const page of pages) {
     assert.doesNotMatch(src, /\bFRONTEND\b/);
   });
 }
+
+// deploy/listeners.sh defines each listener's port once (LISTENER_<NAME>_PORT, defaults from main.bicep).
+function sh(cmd, env = {}) {
+  const clean = { PATH: process.env.PATH, HOME: process.env.HOME };
+  return spawnSync("bash", ["-c", cmd], { cwd: root, env: { ...clean, ...env }, encoding: "utf8", timeout: 10000 });
+}
+
+function bicepListenerPorts() {
+  const src = readFileSync(new URL("deploy/main.bicep", root), "utf8");
+  const ports = Object.fromEntries([...src.matchAll(/name: '(port-[\w-]+)'\s*properties: \{\s*port: (\d+)/g)].map((m) => [m[1], m[2]]));
+  return [...src.matchAll(/name: 'listener-([a-z-]+)'[\s\S]*?frontendPorts\/(port-[\w-]+)'/g)].map((m) => [m[1], ports[m[2]]]);
+}
+
+test("listeners.sh defaults match the frontend ports in main.bicep", () => {
+  const listeners = bicepListenerPorts();
+  assert.equal(listeners.length, 8);
+  for (const [name, port] of listeners) {
+    const r = sh(`source deploy/listeners.sh && listener_port ${name}`);
+    assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    assert.equal(r.stdout.trim(), port, name);
+  }
+});
+
+test("listener_port uses an override from the environment", () => {
+  const r = sh("source deploy/listeners.sh && listener_port canary", { LISTENER_CANARY_PORT: "9080" });
+  assert.equal(r.stdout.trim(), "9080");
+});
+
+test("listener_port rejects an unknown name and lists the valid ones", () => {
+  const r = sh("source deploy/listeners.sh && listener_port canry");
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /Unknown listener "canry"/);
+  assert.match(r.stderr, /rr-slow/);
+});
+
+test("listeners.sh rejects a port that is not a number", () => {
+  const r = sh("source deploy/listeners.sh", { LISTENER_CANARY_PORT: "abc" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /LISTENER_CANARY_PORT/);
+});
