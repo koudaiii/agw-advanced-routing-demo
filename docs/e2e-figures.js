@@ -18,10 +18,10 @@
   const unknown = { en: "not stated in the docs", ja: "資料に記載なし" };
   specs.matcher = {
     w: 960, h: 300, color: C.api,
-    title: { en: "F: a request without X-G to /g-neg reaches srv-api-v2", ja: "F: X-G なしで /g-neg に送った要求は srv-api-v2 に届いた" },
+    title: { en: "F: a request without X-G to /g-neg reaches srv-api-v2", ja: "F: X-G なしで /g-neg に送ったリクエストは srv-api-v2 に届いた" },
     caption: {
       en: "F adds four temporary rules (dashed) to port 80. The colored route is the case the docs did not answer: a request without the header matched the negated condition.",
-      ja: "F はポート 80 に一時的なルールを 4 つ足します (破線)。色を付けた経路は資料に答えがなかった場合で、ヘッダーが無い要求も否定の条件に一致しました。",
+      ja: "F はポート 80 に一時的なルールを 4 つ足します (破線)。色を付けた経路は資料に答えがなかった場合で、ヘッダーが無いリクエストも否定の条件に一致しました。",
     },
     groups: [{ x: 800, y: 50, w: 150, h: 242, label: "VM 1 (192.168.1.10)" }],
     boxes: [
@@ -46,7 +46,7 @@
       ["default", "pool-web"], ["pool-api-v2", "srv-api-v2", 1], ["pool-web", "srv-web"],
     ],
     table: {
-      mono: true, head: [{ en: "Request", ja: "要求" }, { en: "Expected", ja: "予想" }, { en: "Actual (2026-12-01)", ja: "実際 (2026-12-01)" }],
+      mono: true, head: [{ en: "Request", ja: "リクエスト" }, { en: "Expected", ja: "予想" }, { en: "Actual (2026-12-01)", ja: "実際 (2026-12-01)" }],
       rows: [
         ["/g-case  X-G: abc", exp(true), ok("srv-api-v2")],
         ["/g-case  X-G: ABC", exp(false), ok("srv-web")],
@@ -79,14 +79,14 @@
   // D: the canary weights change step by step while requests keep coming.
   specs.restore = {
     w: 960, h: 200, color: C.canary,
-    title: { en: "D: the canary weights change step by step; no request fails", ja: "D: カナリアの重みを段階的に変えても、要求は 1 件も失敗しない" },
+    title: { en: "D: the canary weights change step by step; no request fails", ja: "D: カナリアの重みを段階的に変えても、リクエストは 1 件も失敗しない" },
     caption: {
       en: "D changes only the weights of canary-split (dashed) and sets 90:10 again at the end. During the four changes, a monitor on VM 1 sent 2,240 requests each to ports 8080 and 80; none failed (2026-11-30).",
       ja: "D は canary-split の重みだけを一時的に変え (破線)、最後に 90:10 に戻します。4 回の変更の間に VM 1 から 8080 番と 80 番へそれぞれ 2,240 件を送り、失敗は 0 件でした (2026-11-30)。",
     },
     groups: [{ x: 780, y: 8, w: 170, h: 82, label: "VM 1" }, { x: 780, y: 104, w: 170, h: 82, label: "VM 2" }],
     boxes: [
-      ...front(":8080", null, { en: "a request every moment", ja: "要求を送り続ける" }, 78),
+      ...front(":8080", null, { en: "a request every moment", ja: "リクエストを送り続ける" }, 78),
       { id: "canary-split", kind: "rule", x: 385, y: 78, w: 210, h: 44, label: "canary-split", sub: "70:30 → 50:50 → 0:100 → 90:10", temp: true, hit: true },
       { id: "pool-web", kind: "pool", x: 630, y: 40, w: 120, h: 30, label: "pool-web", hit: true, color: C.web },
       { id: "pool-canary", kind: "pool", x: 630, y: 132, w: 120, h: 30, label: "pool-canary", hit: true },
@@ -109,10 +109,10 @@
   // D: slow servers added to both canary pools so that responses are in flight during the weight change.
   specs.inflight = {
     w: 960, h: 340, color: C.slow,
-    title: { en: "D: a request in flight during the update finishes; idle connections are closed", ja: "D: 更新中に処理中の要求は最後まで返り、待機中の接続は閉じられる" },
+    title: { en: "D: a request in flight during the update finishes; idle connections are closed", ja: "D: 更新中に処理中のリクエストは最後まで返り、待機中の接続は閉じられる" },
     caption: {
       en: "D adds a slow server to each canary pool for a while (dashed; a second IP on each VM, port 8095) and changes the weights 70:30 → 90:10 while 10 keep-alive connections send 100 requests. On the time axis, the idle connections closed about 12 s after the PUT started in runs 1 and 2; the last in-flight response came about 18 s after it in run 3 (15-second responses; 2026-11-30).",
-      ja: "D は、カナリアの 2 つのプールに遅いサーバーを一時的に足し (破線。各 VM の 2 つめの IP、8095 番)、張りっぱなしの接続 10 本で 100 件を送りながら重みを 70:30 → 90:10 と変えます。時間軸の 12 秒は、待機中の接続が閉じられた時点 (1 回目と 2 回目)、18 秒は、応答に 15 秒かけた 3 回目で処理中の最後の応答が返った時点です (2026-11-30)。",
+      ja: "D は、カナリアの 2 つのプールに遅いサーバーを一時的に足し (破線。各 VM の 2 つめの IP、8095 番)、張りっぱなしの接続 10 本で 100 件を送りながら重みを 70:30 → 90:10 と変えます。時間軸の 12 秒は、待機中の接続が閉じられた時点 (1 回目と 2 回目)、18 秒は、レスポンスに 15 秒かけた 3 回目で処理中の最後のレスポンスが返った時点です (2026-11-30)。",
     },
     groups: [{ x: 780, y: 20, w: 170, h: 100, label: "VM 1" }, { x: 780, y: 135, w: 170, h: 100, label: "VM 2" }],
     boxes: [
@@ -130,15 +130,15 @@
     axis: { x: 120, y: 285, w: 720, max: 20, marks: [
       { t: 0, label: { en: "PUT starts", ja: "PUT 開始" } },
       { t: 12, label: { en: "idle connections closed", ja: "待機中の接続を閉じる" }, color: ERR },
-      { t: 18, label: { en: "last in-flight response", ja: "処理中の最後の応答" }, color: C.slow },
+      { t: 18, label: { en: "last in-flight response", ja: "処理中の最後のレスポンス" }, color: C.slow },
     ] },
     table: {
       head: head({ en: "Connection at the update", ja: "更新の時点での接続" }, H.exp, { en: "Actual (2026-11-30, three runs)", ja: "実際 (2026-11-30、3 回)" }),
       rows: [
-        { cells: [{ en: "Idle (between requests)", ja: "待機中 (要求の合間)" }, { en: "not known (D6 observes it)", ja: "不明 (D6 で観察)" },
-          { en: "closed without notice ~12 s after the PUT; the next request on it fails (RemoteDisconnected)", ja: "PUT の約 12 秒後に予告なく閉じられ、その接続で次に送った要求が失敗 (RemoteDisconnected)" }], mark: true },
-        [{ en: "In flight (waiting for a slow response)", ja: "処理中 (遅い応答を待っている)" }, { en: "not cut (D4)", ja: "切られない (D4)" },
-          { en: "200 in full, with Connection: close; 15 s responses too", ja: "最後まで 200 で返り、Connection: close が付く。15 秒の応答も同じ" }],
+        { cells: [{ en: "Idle (between requests)", ja: "待機中 (リクエストの合間)" }, { en: "not known (D6 observes it)", ja: "不明 (D6 で観察)" },
+          { en: "closed without notice ~12 s after the PUT; the next request on it fails (RemoteDisconnected)", ja: "PUT の約 12 秒後に予告なく閉じられ、その接続で次に送ったリクエストが失敗 (RemoteDisconnected)" }], mark: true },
+        [{ en: "In flight (waiting for a slow response)", ja: "処理中 (遅いレスポンスを待っている)" }, { en: "not cut (D4)", ja: "切られない (D4)" },
+          { en: "200 in full, with Connection: close; 15 s responses too", ja: "最後まで 200 で返り、Connection: close が付く。15 秒のレスポンスも同じ" }],
       ],
     },
   };
@@ -181,7 +181,7 @@
     title: { en: "A no-op Azure CLI rule update removed every multi-pool setting", ja: "値を変えない Azure CLI の rule update で、複数プールの設定がすべて消えた" },
     caption: {
       en: "After az network application-gateway advanced-routing-map rule update … --priority 10 (the same value) with Azure CLI 2.93.0 on 2026-11-30, the struck-through settings were gone, and port 8080 sent everything to srv-canary until deploy.sh ran again.",
-      ja: "2026-11-30 に Azure CLI 2.93.0 で az network application-gateway advanced-routing-map rule update … --priority 10 (同じ値) を実行した後、取り消し線の設定が消え、deploy.sh を再実行するまで 8080 番の要求はすべて srv-canary に送られました。",
+      ja: "2026-11-30 に Azure CLI 2.93.0 で az network application-gateway advanced-routing-map rule update … --priority 10 (同じ値) を実行した後、取り消し線の設定が消え、deploy.sh を再実行するまで 8080 番のリクエストはすべて srv-canary に送られました。",
     },
     groups: [{ x: 820, y: 20, w: 130, h: 70, label: "VM 2" }],
     boxes: [
@@ -203,7 +203,7 @@
     table: {
       head: head({ en: "Port: setting before", ja: "ポート: 更新前の設定" }, { en: "Expected after the no-op update", ja: "値を変えない更新の後の予想" }, { en: "Actual (2026-11-30)", ja: "実際 (2026-11-30)" }),
       rows: [
-        { cells: [{ en: ":8080: weights 90:10", ja: ":8080: 重み 90:10" }, { en: "unchanged", ja: "変わらない" }, { en: "weights gone; every request to srv-canary", ja: "重みが消え、すべての要求が srv-canary へ" }], mark: true },
+        { cells: [{ en: ":8080: weights 90:10", ja: ":8080: 重み 90:10" }, { en: "unchanged", ja: "変わらない" }, { en: "weights gone; every request to srv-canary", ja: "重みが消え、すべてのリクエストが srv-canary へ" }], mark: true },
         [{ en: ":8090: pool-primary, then pool-standby below 60%", ja: ":8090: pool-primary、60% を下回ると pool-standby" }, { en: "unchanged", ja: "変わらない" }, { en: "priority pools and minimum healthy percentage gone", ja: "優先度のプールと最小正常割合が消えた" }],
         [{ en: ":8130: Least Connections on pool-lc", ja: ":8130: pool-lc の Least Connections" }, { en: "unchanged", ja: "変わらない" }, { en: "gone", ja: "消えた" }],
       ],

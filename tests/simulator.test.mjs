@@ -776,7 +776,7 @@ for (const [file, lang] of [["agw-e2e-faq.html", "en"], ["agw-e2e-faq_ja.html", 
   });
   test(`the FAQ draws five figures in page order (${lang})`, { skip }, async () => {
     const f = await figures(file, lang);
-    assert.deepEqual(f.map((x) => x.id), ["restore", "inflight", "cli", "affinity", "matcher"]);
+    assert.deepEqual(f.map((x) => x.id), ["restore", "cli", "inflight", "affinity", "matcher"]);
     for (const x of f) assert.ok(x.title && x.hit > 0 && x.rows > 0, x.id);
     const by = Object.fromEntries(f.map((x) => [x.id, x]));
     assert.equal(by.inflight.temp, 2);

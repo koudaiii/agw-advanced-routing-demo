@@ -359,7 +359,7 @@
           <tbody>
             <tr>
               <td>A</td>
-              <td>高度なルールの照合で、要求が期待どおりのサーバーに届くか (ポート 80 と 8100)</td>
+              <td>高度なルールの照合で、リクエストが期待どおりのサーバーに届くか (ポート 80 と 8100)</td>
               <td>正規表現は大文字と小文字を区別せず、値のリストは区別する</td>
               <td><a href="#checks-a">手順と結果</a></td>
             </tr>
@@ -377,7 +377,7 @@
             </tr>
             <tr>
               <td>D</td>
-              <td>カナリアの重みを変えても、新しい要求も処理中の接続も切れないか</td>
+              <td>カナリアの重みを変えても、新しいリクエストも処理中の接続も切れないか</td>
               <td>リクエストは落ちないが、待機中のコネクションは閉じられる</td>
               <td><a href="#checks-d">手順と結果</a></td>
             </tr>
@@ -439,17 +439,17 @@ AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; N=200 ./e2e.sh
 #                (既定 rg-agw-advrouting-demo / agwdemo-agw。deploy.sh の既定値と同じ)
 #   API_VERSION  ゲートウェイの GET と PUT に使う API バージョン (既定 2026-03-01)
 
-# A〜C と D の要求の確認 (20〜40 分)。CANARY_STEPS に web:canary の重みを空白区切りで並べ、順に変える。
+# A〜C と D のリクエストの確認 (20〜40 分)。CANARY_STEPS に web:canary の重みを空白区切りで並べ、順に変える。
 # 最後に必ず 90:10 に戻す。D2 も比率を数えるために N 件送る
 #   SETTLE       更新が終わってから比率を数え始めるまでの秒数 (既定 30)
-#   WATCH_KEEP   監視ログ (時刻、ポート、HTTP コード、応答時間、curl のエラー) を残すファイル名 (既定は残さない)
+#   WATCH_KEEP   監視ログ (時刻、ポート、HTTP コード、レスポンス時間、curl のエラー) を残すファイル名 (既定は残さない)
 AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh
 AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:30 50:50 0:100" WATCH_KEEP=watch.log ./e2e.sh
 
 # A〜C と D の接続の確認 (10〜15 分)
-#   SLOW_DELAY_MS  D で足す遅いサーバーの応答時間 (ミリ秒、既定 3000)。要求タイムアウト (20 秒) より短くする
+#   SLOW_DELAY_MS  D で足す遅いサーバーのレスポンス時間 (ミリ秒、既定 3000)。リクエスト タイムアウト (20 秒) より短くする
 AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; INFLIGHT=1 ./e2e.sh
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # 応答を 15 秒にする
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # レスポンスを 15 秒にする
 
 # A〜C と E (10〜15 分)
 AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; POOL_AFFINITY=1 ./e2e.sh
@@ -485,19 +485,19 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <p>実際の値は、応答の <code>x-backend-srv</code> ヘッダーがあれば <code>srv=サーバー名</code>、リダイレクトなら
-        <code>loc=Location</code>、どちらもなければ <code>code=HTTP コード</code> の形です。件数を数える確認 (C、D2) では、応答がなかった要求を
+      <p>実際の値は、レスポンスの <code>x-backend-srv</code> ヘッダーがあれば <code>srv=サーバー名</code>、リダイレクトなら
+        <code>loc=Location</code>、どちらもなければ <code>code=HTTP コード</code> の形です。件数を数える確認 (C、D2) では、レスポンスがなかったリクエストを
         <code>code=ERR</code> として数えます。</p>
       <h3 id="checks-a">A: 高度なルールの照合 <a class="hlink" href="#checks-a" aria-label="この見出しへのリンク">#</a></h3>
       <h4 id="checks-a-steps">手順 <a class="hlink" href="#checks-a-steps" aria-label="この見出しへのリンク">#</a></h4>
-      <p>ポートの記載がない要求は、ポート 80 に送ります。</p>
+      <p>ポートの記載がないリクエストは、ポート 80 に送ります。</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th scope="col">項目</th>
               <th scope="col">確かめる点</th>
-              <th scope="col">送る要求</th>
+              <th scope="col">送るリクエスト</th>
               <th scope="col">期待する結果</th>
             </tr>
           </thead>
@@ -601,7 +601,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
             <tr>
               <td>A10, A10b</td>
               <td>GET 以外のメソッド</td>
-              <td>API v2 の要求 (<code>X-Api-Version: 2</code>) を POST と HEAD で送る</td>
+              <td>API v2 のリクエスト (<code>X-Api-Version: 2</code>) を POST と HEAD で送る</td>
               <td>どちらも <code>srv-api-v2</code> に届く。メソッドが変わってもルールに一致する</td>
             </tr>
           </tbody>
@@ -626,7 +626,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
             <tr>
               <th scope="col">項目</th>
               <th scope="col">確かめる点</th>
-              <th scope="col">送る要求</th>
+              <th scope="col">送るリクエスト</th>
               <th scope="col">期待する結果</th>
             </tr>
           </thead>
@@ -647,7 +647,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
               <td>C3</td>
               <td>Cookie アフィニティ (Cookie なし)</td>
               <td>ポート 8140 に Cookie を持たずに N 件</td>
-              <td><code>srv-aff-a</code> と <code>srv-aff-b</code> の両方が応答する</td>
+              <td><code>srv-aff-a</code> と <code>srv-aff-b</code> の両方がレスポンスを返す</td>
             </tr>
             <tr>
               <td>C4</td>
@@ -672,7 +672,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </ul>
       <h3 id="checks-d">D: カナリアの重みの変更 <a class="hlink" href="#checks-d" aria-label="この見出しへのリンク">#</a></h3>
       <h4 id="checks-d-steps">手順 <a class="hlink" href="#checks-d-steps" aria-label="この見出しへのリンク">#</a></h4>
-      <p>要求の確認 (D1〜D3) は <code>CANARY_STEPS</code> を指定したとき、接続の確認 (D0、D4〜D7) は <code>INFLIGHT=1</code> のときだけ実行します。「要求」は重みを変えている間に新しく届く要求、「接続」は重みを変えた時点で処理中の要求と張りっぱなしの接続です。</p>
+      <p>リクエストの確認 (D1〜D3) は <code>CANARY_STEPS</code> を指定したとき、接続の確認 (D0、D4〜D7) は <code>INFLIGHT=1</code> のときだけ実行します。「リクエスト」は重みを変えている間に新しく届くリクエスト、「接続」は重みを変えた時点で処理中のリクエストと張りっぱなしの接続です。</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -680,7 +680,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
               <th scope="col">対象</th>
               <th scope="col">項目</th>
               <th scope="col">確かめる点</th>
-              <th scope="col">送る要求</th>
+              <th scope="col">送るリクエスト</th>
               <th scope="col">期待する結果</th>
             </tr>
           </thead>
@@ -689,18 +689,18 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
               <td>準備</td>
               <td>D0</td>
               <td>準備</td>
-              <td>両方のカナリアのプールに、応答の遅いサーバー (<code>SLOW_DELAY_MS</code>) を一時的に足す</td>
-              <td>遅いサーバーがポート 8080 で応答する</td>
+              <td>両方のカナリアのプールに、レスポンスの遅いサーバー (<code>SLOW_DELAY_MS</code>) を一時的に足す</td>
+              <td>遅いサーバーがポート 8080 でレスポンスを返す</td>
             </tr>
             <tr>
-              <td>要求</td>
+              <td>リクエスト</td>
               <td>D1</td>
-              <td>更新中に要求が落ちないか</td>
-              <td><code>CANARY_STEPS</code> の重みに順に変え、そのあいだポート 8080 と 80 に要求を送り続ける</td>
-              <td>どちらのポートでも失敗した要求が 0 件</td>
+              <td>更新中にリクエストが落ちないか</td>
+              <td><code>CANARY_STEPS</code> の重みに順に変え、そのあいだポート 8080 と 80 にリクエストを送り続ける</td>
+              <td>どちらのポートでも失敗したリクエストが 0 件</td>
             </tr>
             <tr>
-              <td>要求</td>
+              <td>リクエスト</td>
               <td>D2</td>
               <td>変えた後の比率</td>
               <td>重みを変えて <code>SETTLE</code> 秒待ち、ポート 8080 に N 件</td>
@@ -709,22 +709,22 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
             <tr>
               <td>接続</td>
               <td>D4</td>
-              <td>処理中の要求</td>
+              <td>処理中のリクエスト</td>
               <td>張りっぱなしの接続でポート 8080 に 100 件を送り、その最中に重みを 70:30 に変える</td>
-              <td>応答を待っている要求が 1 件も切られない</td>
+              <td>レスポンスを待っているリクエストが 1 件も切られない</td>
             </tr>
             <tr>
               <td>接続</td>
               <td>D5</td>
               <td>タイムアウトとエラー</td>
-              <td>D4 と同じ要求</td>
+              <td>D4 と同じリクエスト</td>
               <td>タイムアウトも 4xx/5xx も 0 件</td>
             </tr>
             <tr>
               <td>接続</td>
               <td>D6</td>
               <td>待機中の接続</td>
-              <td>D4 と同じ要求</td>
+              <td>D4 と同じリクエスト</td>
               <td>OBSERVE。更新で閉じられた待機中の接続の数を表示する (タイミングで変わるため合否は判定しない)</td>
             </tr>
             <tr>
@@ -744,7 +744,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-      <h4 id="restore">要求の確認で、ゲートウェイをどう変えて元に戻すか <a class="hlink" href="#restore" aria-label="この見出しへのリンク">#</a></h4>
+      <h4 id="restore">リクエストの確認で、ゲートウェイをどう変えて元に戻すか <a class="hlink" href="#restore" aria-label="この見出しへのリンク">#</a></h4>
       <p>D は、実機のゲートウェイの <code>canaryMap</code> / <code>canary-split</code> の重みだけを書き換えます。<code>main.bicep</code> は 90:10
         のままで、スクリプトの終了時 (途中で失敗した場合も) に 90:10 へ戻します。戻せなかった場合はそう表示するので、<code>deploy.sh</code> を再実行して構成を Bicep の状態に戻してください。
       </p>
@@ -761,17 +761,25 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </ol>
       <p>D の前に重みを読み、<code>canary-split</code> に <code>pool-web</code> と <code>pool-canary</code> が見つからなければ、何も変えずに D0 を
         FAIL として止まります。</p>
-      <h4 id="inflight">接続の確認で、処理中の要求や張っている接続はどうなるか <a class="hlink" href="#inflight" aria-label="この見出しへのリンク">#</a></h4>
-      <p>D の要求の確認の監視は、要求のたびに新しい接続を張るので、すでに張っている接続のことはわかりません。D の接続の確認 (<code>INFLIGHT=1</code>) は、張りっぱなしの接続 (keep-alive) 10 本で 10
-        件ずつ、合わせて 100 件を送りながら、重みを 70:30 に変えて 90:10 に戻します。応答が終わる前に更新が進むよう、カナリアの 2 つのプールに、応答が遅いサーバーを 1
-        台ずつ一時的に足します。応答にかかる時間は <code>SLOW_DELAY_MS</code> で決まります (既定は 3,000 ミリ秒)。</p>
+      <p>Azure CLI を使わないのは、次の理由からです。2026-11-30 に実機で、Azure CLI 2.93.0 で同じ値を書き戻すだけの更新 (<code>advanced-routing-map rule update ... --priority 10</code>)
+        を試しました。更新したのはカナリアのルール 1 つでしたが、ゲートウェイ全体の複数プールの設定 (カナリアの重み、優先度ベースのプールと最低正常率、<code>pool-lc</code> の Least
+        Connections) がすべて消えました。その後、8080 番のリクエストはすべて <code>srv-canary</code> に送られ、<code>deploy.sh</code> を再実行するまで戻りませんでした。
+      </p>
+      <figure class="e2e-fig" data-fig="cli"></figure>
+      <p class="note">このデモのゲートウェイを CLI で変更するわけにはいきません。CLI の <code>show</code> や <code>list</code>
+        でも、重みや優先度のプールは表示されません。構成全体を読むときは、<code>az rest --method get --url ".../applicationGateways/&lt;名前&gt;?api-version=2026-03-01"</code>
+        を使います。</p>
+      <h4 id="inflight">接続の確認で、処理中のリクエストや張っている接続はどうなるか <a class="hlink" href="#inflight" aria-label="この見出しへのリンク">#</a></h4>
+      <p>D のリクエストの確認の監視は、リクエストのたびに新しい接続を張るので、すでに張っている接続のことはわかりません。D の接続の確認 (<code>INFLIGHT=1</code>) は、張りっぱなしの接続 (keep-alive) 10 本で 10
+        件ずつ、合わせて 100 件を送りながら、重みを 70:30 に変えて 90:10 に戻します。レスポンスが終わる前に更新が進むよう、カナリアの 2 つのプールに、レスポンスが遅いサーバーを 1
+        台ずつ一時的に足します。レスポンスにかかる時間は <code>SLOW_DELAY_MS</code> で決まります (既定は 3,000 ミリ秒)。</p>
       <figure class="e2e-fig" data-fig="inflight"></figure>
       <p>プールに登録できるのはアドレスだけで、ポートはプールの HTTP 設定 (<code>hs-pool-web</code>、8080 番) で決まります。そこで D は、VM 1 と VM 2 の既存の NIC に 2
         つめのプライベート IP を足し、その IP の 8080 番を、一時的に起動する遅いサーバーへ転送します (VM 1 は <code>srv-slow-web</code>、VM 2 は
         <code>srv-slow-canary</code>。どちらも 8095 番)。8120 番と 8130 番のデモで使う既存の <code>srv-slow</code> には手を入れません。終了時には、プール、VM
-        の転送、NIC の IP を順に消します。<code>pool-web</code> は 80 番の既定のプールでもあるので、D の間は 80 番の既定の要求も半分ほどが 3 秒かかります。NIC に IP
+        の転送、NIC の IP を順に消します。<code>pool-web</code> は 80 番の既定のプールでもあるので、D の間は 80 番の既定のリクエストも半分ほどが 3 秒かかります。NIC に IP
         を足している間、既存の通信 (8080 番と 80 番) は 1 件も失敗しませんでした。</p>
-      <p>2026-11-30 に 3 回実行した結果は次のとおりです。1 回目は手作業、2 回目と 3 回目は D として実行しました。3 回目は、応答に 15 秒かかるようにしました
+      <p>2026-11-30 に 3 回実行した結果は次のとおりです。1 回目は手作業、2 回目と 3 回目は D として実行しました。3 回目は、レスポンスに 15 秒かかるようにしました
         (<code>SLOW_DELAY_MS=15000</code>)。</p>
       <div class="table-wrap">
         <table>
@@ -785,13 +793,13 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </thead>
           <tbody>
             <tr>
-              <td>待機中 (要求の合間)</td>
+              <td>待機中 (リクエストの合間)</td>
               <td>5 本</td>
               <td>6 本</td>
               <td>0 本</td>
             </tr>
             <tr>
-              <td>処理中 (遅い応答を待っている途中)</td>
+              <td>処理中 (遅いレスポンスを待っている途中)</td>
               <td>5 本</td>
               <td>4 本</td>
               <td>10 本</td>
@@ -800,43 +808,24 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         </table>
       </div>
       <ul>
-        <li>待機中の接続: 更新の途中 (PUT の開始から約 12 秒後) に、予告なく一斉に閉じられた。その接続で次に送った要求は、送った直後に失敗した (<code>RemoteDisconnected</code>)
+        <li>待機中の接続: 更新の途中 (PUT の開始から約 12 秒後) に、予告なく一斉に閉じられた。その接続で次に送ったリクエストは、送った直後に失敗した (<code>RemoteDisconnected</code>)
         </li>
-        <li>処理中の接続: 応答は最後まで 200 で返り、その応答に <code>Connection: close</code> が付いて、接続が閉じられた</li>
+        <li>処理中の接続: レスポンスは最後まで 200 で返り、そのレスポンスに <code>Connection: close</code> が付いて、接続が閉じられた</li>
       </ul>
-      <p>どの回も、処理中の要求が途中で切られたことはなく、タイムアウトや 4xx/5xx もありませんでした。3 回目は、更新の時点で 10 本すべてが 15 秒の応答を待っていて、10 件とも 15.1〜15.2
-        秒で最後まで返りました。更新の開始から約 18 秒後に返った応答もありました。つまり、処理中の要求が 15
-        秒かかる場合でも、ゲートウェイは応答が終わるまで待ってから接続を閉じていました。「長い処理だと切られる」という挙動は、要求タイムアウト (このデモの HTTP 設定では 20 秒) より短い範囲では見られませんでした。20
-        秒以上かかる処理は、重みを変えなくても要求タイムアウトで失敗するので、確認の対象外です。挙動は、既存のサーバー (<code>srv-web</code>) と、カナリアのサーバー
+      <p>どの回も、処理中のリクエストが途中で切られたことはなく、タイムアウトや 4xx/5xx もありませんでした。3 回目は、更新の時点で 10 本すべてが 15 秒のレスポンスを待っていて、10 件とも 15.1〜15.2
+        秒で最後まで返りました。更新の開始から約 18 秒後に返ったレスポンスもありました。つまり、処理中のリクエストが 15
+        秒かかる場合でも、ゲートウェイはレスポンスが終わるまで待ってから接続を閉じていました。「長い処理だと切られる」という挙動は、リクエスト タイムアウト (このデモの HTTP 設定では 20 秒) より短い範囲では見られませんでした。20
+        秒以上かかる処理は、重みを変えなくてもリクエスト タイムアウトで失敗するので、確認の対象外です。挙動は、既存のサーバー (<code>srv-web</code>) と、カナリアのサーバー
         (<code>srv-canary</code>) と、遅いサーバーとで同じでした。何も更新しない状態で同じ 100 件を送ったときは、閉じられた接続は 0 本でした。</p>
-      <p>このため、重みの変更でサービスが止まる時間はありません。ただし、更新の時点で待機していた接続は閉じられるので、閉じられた接続を使い回して送り直さないクライアントでは、その接続で送った次の要求が 1
-        件エラーになります。ブラウザーや多くの HTTP ライブラリは、GET のように何度送っても結果が変わらない要求なら自動で送り直すことが多いので、利用者には見えない可能性が高いと考えられます。この点は、D で使った
+      <p>このため、重みの変更でサービスが止まる時間はありません。ただし、更新の時点で待機していた接続は閉じられるので、閉じられた接続を使い回して送り直さないクライアントでは、その接続で送った次のリクエストが 1
+        件エラーになります。ブラウザーや多くの HTTP ライブラリは、GET のように何度送っても結果が変わらないリクエストなら自動で送り直すことが多いので、利用者には見えない可能性が高いと考えられます。この点は、D で使った
         Python の <code>http.client</code> (送り直さない) でしか確かめていません。</p>
-      <h4 id="cli">重みを Azure CLI で変えないのはなぜか <a class="hlink" href="#cli" aria-label="この見出しへのリンク">#</a></h4>
-      <p>Azure CLI 2.93.0 の <code>az network application-gateway</code> 系のコマンドは、どれも API バージョン 2026-01-01
-        以前を使います。高度な負荷分散に必要な 2026-03-01 より古く、CLI のスキーマには重み、優先度のプール、<code>serverSelectionAlgorithm</code> がありません。CLI
-        の更新コマンドも、内部ではゲートウェイ全体を GET して PUT し直すので、スキーマにない設定は PUT の内容から落ちます。</p>
-      <figure class="e2e-fig" data-fig="cli"></figure>
-      <p>2026-11-30 に実機で、同じ値を書き戻すだけの更新 (<code>advanced-routing-map rule update ... --priority 10</code>)
-        を試しました。更新したのはカナリアのルール 1 つでしたが、ゲートウェイ全体の複数プールの設定 (カナリアの重み、優先度ベースのプールと最低正常率、<code>pool-lc</code> の Least
-        Connections) がすべて消えました。その後、8080 番の要求はすべて <code>srv-canary</code> に送られ、<code>deploy.sh</code> を再実行するまで戻りませんでした。
-      </p>
-      <p class="note">このデモのゲートウェイを CLI で変更するわけにはいきません。CLI の <code>show</code> や <code>list</code>
-        でも、重みや優先度のプールは表示されません。構成全体を読むときは、<code>az rest --method get --url ".../applicationGateways/&lt;名前&gt;?api-version=2026-03-01"</code>
-        を使います。</p>
-      <h4 id="azure">Azure 内から実行するには <a class="hlink" href="#azure" aria-label="この見出しへのリンク">#</a></h4>
-      <p>いちばん簡単なのは Azure Cloud Shell (Bash) です。<code>az login</code> 済みで python3 と curl もあるので、リポジトリを取得してそのまま実行できます。</p>
-      <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
-cd agw-advanced-routing-demo/deploy
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
-      <p>Cloud Shell のセッションは、操作がないまましばらくたつと切れます。D は 20〜40 分かかるので、実行中はときどきターミナルを操作してください。途中で切れた場合は、重みが 90:10
-        に戻っていない可能性があります。もう一度 <code>CANARY_STEPS="90:10"</code> で実行するか、<code>deploy.sh</code> を再実行してください。</p>
       <h4 id="checks-d-results">結果 (2026-11-30) <a class="hlink" href="#checks-d-results" aria-label="この見出しへのリンク">#</a></h4>
       <ul>
-        <li>70:30 → 50:50 → 0:100 → 90:10 と変えても、要求は 1 件も落ちなかった。VM 1 から 8080 番と 80 番にそれぞれ 2,240 件を送り、失敗は 0 件</li>
+        <li>70:30 → 50:50 → 0:100 → 90:10 と変えても、リクエストは 1 件も落ちなかった。VM 1 から 8080 番と 80 番にそれぞれ 2,240 件を送り、失敗は 0 件</li>
         <li>更新は 1 回 24〜56 秒で、比率は更新が終わる前に切り替わった</li>
-        <li>処理中の要求は切られない。返している途中の応答は最後まで返り、<code>Connection: close</code> が付く。15 秒かかる応答も最後まで返った</li>
-        <li>待機中の keep-alive の接続は予告なく閉じられる。送り直さないクライアントでは、次の要求が 1 件エラーになる (<a href="#inflight">処理中の要求と接続</a>を参照)</li>
+        <li>処理中のリクエストは切られない。返している途中のレスポンスは最後まで返り、<code>Connection: close</code> が付く。15 秒かかるレスポンスも最後まで返った</li>
+        <li>待機中の keep-alive の接続は予告なく閉じられる。送り直さないクライアントでは、次のリクエストが 1 件エラーになる (<a href="#inflight">処理中のリクエストと接続</a>を参照)</li>
       </ul>
       <h3 id="checks-e">E: 重み付けと Cookie アフィニティ <a class="hlink" href="#checks-e" aria-label="この見出しへのリンク">#</a></h3>
       <h4 id="affinity">手順 <a class="hlink" href="#affinity" aria-label="この見出しへのリンク">#</a></h4>
@@ -850,16 +839,16 @@ AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:3
           を有効にする (D と同じく <code>az rest</code> と If-Match)</li>
         <li>Cookie 用のファイルを持つクライアント X が、<code>srv-web</code> に届くまで 8080 番に送る (最大 20 回。外れたら Cookie 用のファイルを作り直す)。E1
           (OBSERVE) に、X が受け取った Cookie を出す</li>
-        <li>重みを 10:90 にする。E2: Cookie を持つ X の要求は、すべて <code>srv-web</code> のまま届く。E3: Cookie を持たない要求は、C2 と同じく 80〜97% が
+        <li>重みを 10:90 にする。E2: Cookie を持つ X のリクエストは、すべて <code>srv-web</code> のまま届く。E3: Cookie を持たないリクエストは、C2 と同じく 80〜97% が
           <code>srv-canary</code> に届く</li>
-        <li>重みを 0:100 にする。E5: Cookie を持つ X の要求は、すべて <code>srv-canary</code> に届く</li>
+        <li>重みを 0:100 にする。E5: Cookie を持つ X のリクエストは、すべて <code>srv-canary</code> に届く</li>
         <li>重みを 90:10 に、アフィニティを無効に戻す。途中で失敗しても、終了時の処理で同じように戻す。E4 で両方を確かめる</li>
       </ol>
       <p>E の間は、80 番の既定のプール (<code>pool-web</code>。これも <code>hs-pool-web</code> を使う) でもアフィニティが有効になります。ポート 8140
         は、アフィニティを常に有効にした別の環境で、構成を変えずに C3〜C5 で確かめます。</p>
       <p>2026-12-01 にテザリング経由で実行した結果は次のとおりです。X は、プール用の <code>ApplicationGatewayPoolAffinity</code> とサーバー用の
         <code>ApplicationGatewayAffinity</code> の 2 つの Cookie を受け取りました。10:90 では、X は 100 件すべてが <code>srv-web</code>
-        に届き、Cookie を持たない要求は <code>srv-canary</code> に 90 件、<code>srv-web</code> に 10 件届きました。0:100 では、X は 100 件すべてが
+        に届き、Cookie を持たないリクエストは <code>srv-canary</code> に 90 件、<code>srv-web</code> に 10 件届きました。0:100 では、X は 100 件すべてが
         <code>srv-canary</code> に届きました。最初の版の E は 0:100 で E2 を確かめ、X が <code>srv-web</code> のままだと期待して FAIL になりました (100
         件すべてが <code>srv-canary</code>)。これは上の重み 0 の規則どおりの結果なので、E をここに書いた手順に改めました。</p>
       <p>ポート 8140 では、Cookie を手で送る (<code>curl -H 'Cookie: ApplicationGatewayAffinity=…'</code>) と、ゲートウェイが値をどう扱うかがわかりました。
@@ -868,9 +857,9 @@ AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:3
         <table>
           <thead>
             <tr>
-              <th>要求の Cookie</th>
-              <th>応答したサーバー</th>
-              <th>応答の <code>Set-Cookie</code></th>
+              <th>リクエストの Cookie</th>
+              <th>レスポンスを返したサーバー</th>
+              <th>レスポンスの <code>Set-Cookie</code></th>
             </tr>
           </thead>
           <tbody>
@@ -895,19 +884,19 @@ AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:3
       <h4 id="checks-e-results">結果 (2026-12-01) <a class="hlink" href="#checks-e-results" aria-label="この見出しへのリンク">#</a></h4>
       <ul>
         <li><code>hs-pool-web</code> でアフィニティを有効にすると、クライアントは <code>ApplicationGatewayPoolAffinity</code> も受け取る</li>
-        <li>10:90 に変えた後も、Cookie を持つクライアントは <code>srv-web</code> のまま (100 件中 100 件)。Cookie なしの要求は 90% が <code>srv-canary</code> に届いた</li>
+        <li>10:90 に変えた後も、Cookie を持つクライアントは <code>srv-web</code> のまま (100 件中 100 件)。Cookie なしのリクエストは 90% が <code>srv-canary</code> に届いた</li>
         <li>0:100 に変えると、Cookie を持つクライアントも <code>srv-canary</code> に移った (100 件中 100 件)。重み 0 でプール用の Cookie は無効になる (<a href="#affinity">E の項目</a>を参照)</li>
       </ul>
       <h3 id="checks-f">F: ignoreCase と negate <a class="hlink" href="#checks-f" aria-label="この見出しへのリンク">#</a></h3>
       <h4 id="checks-f-steps">手順 <a class="hlink" href="#checks-f-steps" aria-label="この見出しへのリンク">#</a></h4>
-      <p><code>MATCHER=1</code> のときだけ実行します。ポート 80 に一時的なルールを 4 つ足し、一致すれば <code>srv-api-v2</code>、しなければ <code>srv-web</code> が応答します。</p>
+      <p><code>MATCHER=1</code> のときだけ実行します。ポート 80 に一時的なルールを 4 つ足し、一致すれば <code>srv-api-v2</code>、しなければ <code>srv-web</code> がレスポンスを返します。</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th scope="col">項目</th>
               <th scope="col">確かめる点</th>
-              <th scope="col">送る要求</th>
+              <th scope="col">送るリクエスト</th>
               <th scope="col">期待する結果</th>
             </tr>
           </thead>
@@ -947,12 +936,12 @@ AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; CANARY_STEPS="70:3
       </div>
       <h4 id="matcher">ignoreCase と negate の何を確かめるか <a class="hlink" href="#matcher" aria-label="この見出しへのリンク">#</a></h4>
       <p>デモの正規表現の条件は <code>ignoreCase</code> と <code>negate</code> を書いておらず、ゲートウェイが <code>ignoreCase: true</code> と
-        <code>negate: false</code> を補います。SDK のリファレンスは 2 つのオプションを一文ずつ説明しているだけで、ヘッダーが無い要求が否定の条件に一致するかは書いていません。F
-        (<code>MATCHER=1</code>) は、ポート 80 のマップにルールを 4 つ一時的に足し、それぞれ専用のパスに限ったうえで要求を送ります。一致した要求は <code>srv-api-v2</code>
-        に、一致しなかった要求は既定の <code>srv-web</code> に届きます。</p>
+        <code>negate: false</code> を補います。SDK のリファレンスは 2 つのオプションを一文ずつ説明しているだけで、ヘッダーが無いリクエストが否定の条件に一致するかは書いていません。F
+        (<code>MATCHER=1</code>) は、ポート 80 のマップにルールを 4 つ一時的に足し、それぞれ専用のパスに限ったうえでリクエストを送ります。一致したリクエストは <code>srv-api-v2</code>
+        に、一致しなかったリクエストは既定の <code>srv-web</code> に届きます。</p>
       <figure class="e2e-fig" data-fig="matcher"></figure>
       <p>2026-12-01 の結果 (テザリング経由) は表のとおりです。<code>ignoreCase: false</code> を指定すると、大文字と小文字を区別します。<code>negate: true</code>
-        を指定すると、パターンに一致しないときに条件が成り立ち、ヘッダーやクエリの名前が無い要求も一致します。<code>negate</code> は <code>ignoreCase</code>
+        を指定すると、パターンに一致しないときに条件が成り立ち、ヘッダーやクエリの名前が無いリクエストも一致します。<code>negate</code> は <code>ignoreCase</code>
         を適用した結果を反転します。そのため <code>ABC</code> は、<code>/g-neg</code> では (区別しないのでパターンに一致し) 不一致になり、<code>/g-negcs</code>
         では一致します。F は最後にルールを消し (F9)、途中で失敗したときも D〜E と同じ終了時の処理で消します。F のルールがすでにあって F0 が FAIL
         になったときは、前回の実行が消す前に止まっています。<code>deploy.sh</code> を再実行してください。</p>

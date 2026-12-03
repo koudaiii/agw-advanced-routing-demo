@@ -775,6 +775,17 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </ol>
       <p>Before changing anything, D reads the weights. If <code>canary-split</code> does not have <code>pool-web</code>
         and <code>pool-canary</code>, it stops with D0 FAIL and changes nothing.</p>
+      <p>D does not use the Azure CLI for this. On November 30, 2026, a no-op Azure CLI 2.93.0 update on the real gateway
+        (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule,
+        yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum
+        healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to
+        <code>srv-canary</code> until <code>deploy.sh</code> ran again.
+      </p>
+      <figure class="e2e-fig" data-fig="cli"></figure>
+      <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code>
+        commands do not show the weights or priority pools either. To read the whole configuration, use
+        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.
+      </p>
       <h4 id="inflight">What the connection checks do to in-flight requests and open connections <a class="hlink" href="#inflight" aria-label="Link to this heading">#</a></h4>
       <p>The monitor in D's request checks opens a new connection per request, so it says nothing about connections that are already open. D's connection checks
         (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change
@@ -836,32 +847,6 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         are closed, so a client that reuses such a connection and does not retry gets one error for its next request on
         it. Browsers and many HTTP libraries retry idempotent requests such as GET on their own, so users probably do
         not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by D.
-      </p>
-      <h4 id="cli">Why the weights are not changed with the Azure CLI <a class="hlink" href="#cli" aria-label="Link to this heading">#</a></h4>
-      <p>Every <code>az network application-gateway</code> command in Azure CLI 2.93.0 uses API version 2026-01-01 or
-        older. That is older than the 2026-03-01 that advanced load balancing needs, and the CLI's schema has no
-        weights, priority pools, or <code>serverSelectionAlgorithm</code>. The CLI's update commands also GET the whole
-        gateway and PUT it back, so settings missing from the schema are dropped from the PUT.</p>
-      <figure class="e2e-fig" data-fig="cli"></figure>
-      <p>On November 30, 2026, a no-op update on the real gateway
-        (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule,
-        yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum
-        healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to
-        <code>srv-canary</code> until <code>deploy.sh</code> ran again.
-      </p>
-      <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code>
-        commands do not show the weights or priority pools either. To read the whole configuration, use
-        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.
-      </p>
-      <h4 id="azure">Running D from inside Azure <a class="hlink" href="#azure" aria-label="Link to this heading">#</a></h4>
-      <p>The easiest way is Azure Cloud Shell (Bash). It is already signed in and has python3 and curl, so clone the
-        repository and run the script:</p>
-      <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
-cd agw-advanced-routing-demo/deploy
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
-      <p>A Cloud Shell session ends after a while without input, and D takes 20–40 minutes, so touch the terminal now
-        and then. If the session ends in the middle, the weights may not be back at 90:10. Run the script again with
-        <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.
       </p>
       <h4 id="checks-d-results">Results (2026-11-30) <a class="hlink" href="#checks-d-results" aria-label="Link to this heading">#</a></h4>
       <ul>
