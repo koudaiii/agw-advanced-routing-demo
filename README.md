@@ -152,7 +152,7 @@ These three ports show how the gateway picks a server inside one pool, and what 
 ```bash
 AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6   # about half each, short total time
 AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6   # srv-slow about half, total about 25 s or more
-AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow 10 or fewer, total much shorter than 8120
+AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow 10 or fewer, total much shorter than rr-slow
 ```
 
 - `lb-check.sh` keeps 6 requests open at a time and prints the count, share, and average time per server, then the total time. Least Connections only differs from Round Robin while a slow server still holds earlier requests, so the requests must overlap. `canary-check.sh` sends one at a time and cannot show it.

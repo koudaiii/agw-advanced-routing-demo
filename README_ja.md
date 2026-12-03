@@ -152,7 +152,7 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 ```bash
 AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6   # 約半分ずつ。所要時間は短い
 AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6   # srv-slow が約半分。所要時間は約 25 秒以上
-AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow は 10 件以下。所要時間は 8120 より明らかに短い
+AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow は 10 件以下。所要時間は rr-slow より明らかに短い
 ```
 
 - `lb-check.sh` は同時に 6 件を保って送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出るため、要求を重ねて送る必要があります。1 件ずつ送る `canary-check.sh` では差が出ません。

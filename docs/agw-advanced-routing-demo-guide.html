@@ -1450,7 +1450,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
             <td>Server selection (ports 8110 / 8120 / 8130)</td>
             <td>"Round Robin (port 8110)", "Round Robin with a slow server (port 8120)", "Least Connections (port 8130)"
               → test requests show the count and average time per server, and the total time</td>
-            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./lb-check.sh lc /app/home 100 6</code> → srv-slow 10 or fewer. On 8120
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./lb-check.sh lc /app/home 100 6</code> → srv-slow 10 or fewer. On rr-slow
               about half, and a much longer total time</td>
           </tr>
           <tr>

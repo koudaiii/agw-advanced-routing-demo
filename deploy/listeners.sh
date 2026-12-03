@@ -21,9 +21,10 @@ unset _name _var
 
 # Prints the port of a listener given its name without "listener-" (e.g. canary, rr-slow).
 listener_port() {
-  local var
-  case " $LISTENER_NAMES " in
-    *" $1 "*) ;;
+  local var=""
+  case "$1" in *" "*) ;; *) case " $LISTENER_NAMES " in *" $1 "*) var=ok ;; esac ;; esac
+  case "$var" in
+    ok) ;;
     *) echo "Unknown listener \"$1\". Use one of: $LISTENER_NAMES" >&2; return 2 ;;
   esac
   var="LISTENER_$(printf '%s' "$1" | tr 'a-z-' 'A-Z_')_PORT"

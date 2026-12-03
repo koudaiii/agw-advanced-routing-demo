@@ -1374,7 +1374,7 @@ if (req.method === &quot;OPTIONS&quot; &amp;&amp; req.headers[&quot;access-contr
             <td>サーバー選択 (ポート 8110 / 8120 / 8130)</td>
             <td>「Round Robin (ポート 8110)」「Round Robin 遅いサーバーあり (ポート 8120)」「Least Connections (ポート 8130)」→
               テスト要求で、サーバーごとの件数と平均の時間、全体の所要時間を見る</td>
-            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./lb-check.sh lc /app/home 100 6</code> → srv-slow は 10 件以下。8120
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./lb-check.sh lc /app/home 100 6</code> → srv-slow は 10 件以下。rr-slow
               では約半分で、所要時間がずっと長い</td>
           </tr>
           <tr>

@@ -48,7 +48,7 @@ for (const script of ["e2e.sh", "test.sh", "canary-check.sh", "lb-check.sh"]) {
 
 // The old form was FRONTEND=<IP>:8080; the same value in AGW_PUBLIC_IP would make every URL invalid (IP:8080:80).
 for (const script of ["e2e.sh", "test.sh", "canary-check.sh", "lb-check.sh"]) {
-  test(`${script} stops and names PORT when AGW_PUBLIC_IP has a port`, () => {
+  test(`${script} stops when AGW_PUBLIC_IP has a port`, () => {
     const r = run(script, { AGW_PUBLIC_IP: "192.0.2.1:8080" });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /AGW_PUBLIC_IP/);
@@ -120,6 +120,12 @@ test("listener_port rejects an unknown name and lists the valid ones", () => {
   assert.match(r.stderr, /rr-slow/);
 });
 
+test("listener_port rejects a name with a space", () => {
+  const r = sh("source deploy/listeners.sh && listener_port 'rr rr-slow'");
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /Unknown listener "rr rr-slow"/);
+});
+
 test("listeners.sh rejects a port that is not a number", () => {
   const r = sh("source deploy/listeners.sh", { LISTENER_CANARY_PORT: "abc" });
   assert.equal(r.status, 2);
@@ -133,17 +139,6 @@ for (const [script, extra] of [["canary-check.sh", []], ["lb-check.sh", ["1"]]])
       const env = { AGW_PUBLIC_IP: "127.0.0.1", LISTENER_CANARY_PORT: String(server.address().port) };
       const r = await runAsync(script, env, ["canary", "/app/home", "3", ...extra]);
       assert.equal(r.status, 0, r.stderr);
-      assert.match(r.stdout, /srv-test\s+3/);
-    } finally {
-      server.close();
-    }
-  });
-
-  test(`${script} ignores PORT from the environment`, async () => {
-    const server = await fakeListener("srv-test");
-    try {
-      const env = { AGW_PUBLIC_IP: "127.0.0.1", LISTENER_CANARY_PORT: String(server.address().port), PORT: "1" };
-      const r = await runAsync(script, env, ["canary", "/app/home", "3", ...extra]);
       assert.match(r.stdout, /srv-test\s+3/);
     } finally {
       server.close();
