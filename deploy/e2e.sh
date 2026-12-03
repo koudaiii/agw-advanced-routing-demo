@@ -21,6 +21,7 @@
 # F turns affinity on for hs-pool-web for the duration and off again at the end (same needs).
 # G adds four temporary rules to advancedRoutingMap1 and removes them at the end (same needs).
 # RG and AGW default to rg-agw-advrouting-demo / agwdemo-agw (deploy.sh defaults).
+# Listener ports come from listeners.sh (the main.bicep ports); override one with LISTENER_<NAME>_PORT=<port>.
 # Exit code: 0 when no check failed, 1 otherwise.
 set -uo pipefail
 : "${AGW_PUBLIC_IP:?Set AGW_PUBLIC_IP to the Application Gateway public IP address, without a port (deploy.sh prints it at the end)}"
@@ -28,6 +29,7 @@ case "$AGW_PUBLIC_IP" in *:*)
   echo "AGW_PUBLIC_IP takes the IP address only ($AGW_PUBLIC_IP has a port); the scripts take the port from the listener (LISTENER_<NAME>_PORT in listeners.sh)" >&2
   exit 2 ;;
 esac
+source "$(dirname "$0")/listeners.sh"
 N="${N:-100}"
 DESKTOP_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/131.0"
 IPHONE_UA="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"
@@ -201,7 +203,7 @@ watch_start() {
   WATCH_LOG="$(mktemp)"
   (
     while :; do
-      for port in 8080 80; do
+      for port in "$LISTENER_CANARY_PORT" "$LISTENER_HTTP_PORT"; do
         # Fields: epoch port code seconds [curl error message]
         line="$(curl -s -o /dev/null --max-time 5 -A "$DESKTOP_UA" \
           -w "%{http_code} %{time_total} %{errormsg}" "http://$AGW_PUBLIC_IP:$port/app/home" 2>/dev/null)"
@@ -251,7 +253,7 @@ canary_steps() {
   echo "   current weights: $before"
   trap on_exit EXIT
   watch_start
-  local step web new t0 t1 f8080 f80 want got
+  local step web new t0 t1 fc fh want got
   for step in $CANARY_STEPS 90:10; do
     web="${step%%:*}" new="${step##*:}"
     t0="$(date +%s)"
@@ -260,17 +262,17 @@ canary_steps() {
     fi
     t1="$(date +%s)"
     sleep "$SETTLE"
-    f8080="$(watch_failures_since "$t0" 8080)" f80="$(watch_failures_since "$t0" 80)"
-    if [ "$f8080" -eq 0 ] && [ "$f80" -eq 0 ]; then
-      pass=$((pass + 1)); report PASS D1 "No failed requests while setting $step" "0 on :8080 / :80" "update $((t1 - t0)) s, max $(watch_max_time_since "$t0" 8080) s"
+    fc="$(watch_failures_since "$t0" "$LISTENER_CANARY_PORT")" fh="$(watch_failures_since "$t0" "$LISTENER_HTTP_PORT")"
+    if [ "$fc" -eq 0 ] && [ "$fh" -eq 0 ]; then
+      pass=$((pass + 1)); report PASS D1 "No failed requests while setting $step" "0 on :$LISTENER_CANARY_PORT / :$LISTENER_HTTP_PORT" "update $((t1 - t0)) s, max $(watch_max_time_since "$t0" "$LISTENER_CANARY_PORT") s"
     else
-      fail=$((fail + 1)); report FAIL D1 "No failed requests while setting $step" "0 on :8080 / :80" ":8080 $f8080, :80 $f80 (update $((t1 - t0)) s)"
-      [ "$f8080" -gt 0 ] && echo "        :8080 $(watch_failure_detail "$t0" 8080)"
-      [ "$f80" -gt 0 ] && echo "        :80 $(watch_failure_detail "$t0" 80)"
+      fail=$((fail + 1)); report FAIL D1 "No failed requests while setting $step" "0 on :$LISTENER_CANARY_PORT / :$LISTENER_HTTP_PORT" ":$LISTENER_CANARY_PORT $fc, :$LISTENER_HTTP_PORT $fh (update $((t1 - t0)) s)"
+      [ "$fc" -gt 0 ] && echo "        :$LISTENER_CANARY_PORT $(watch_failure_detail "$t0" "$LISTENER_CANARY_PORT")"
+      [ "$fh" -gt 0 ] && echo "        :$LISTENER_HTTP_PORT $(watch_failure_detail "$t0" "$LISTENER_HTTP_PORT")"
     fi
     want=$((N * web / (web + new)))
     expect_count D2 "Split after $step (srv-web)" srv-web \
-      $(( want - N / 10 < 0 ? 0 : want - N / 10 )) $(( want + N / 10 > N ? N : want + N / 10 )) 8080 /app/home
+      $(( want - N / 10 < 0 ? 0 : want - N / 10 )) $(( want + N / 10 > N ? N : want + N / 10 )) "$LISTENER_CANARY_PORT" /app/home
     # Requests between steps belong to the next step's window, so start a new log (kept if WATCH_KEEP is set).
     [ -n "${WATCH_KEEP:-}" ] && { echo "# step $step: update $t0..$t1"; cat "$WATCH_LOG"; } >> "$WATCH_KEEP"
     : > "$WATCH_LOG"
@@ -377,11 +379,11 @@ inflight_setup() {
   for _ in $(seq 1 18); do
     # Not probe(): its 10 s limit is shorter than a slow response.
     seen="$(for i in 1 2 3 4 5 6; do curl -s -o /dev/null -D - --max-time $((SLOW_DELAY_MS / 1000 + 10)) \
-      -A "$DESKTOP_UA" "http://$AGW_PUBLIC_IP:8080/app/home" | tr -d '\r'; done)"
+      -A "$DESKTOP_UA" "http://$AGW_PUBLIC_IP:$LISTENER_CANARY_PORT/app/home" | tr -d '\r'; done)"
     [[ "$seen" == *"x-backend-srv: srv-slow-"* ]] && return 0
     sleep 10
   done
-  echo "   the slow servers did not answer on :8080 within 3 minutes" >&2
+  echo "   the slow servers did not answer on :$LISTENER_CANARY_PORT within 3 minutes" >&2
   return 1
 }
 
@@ -416,12 +418,12 @@ inflight_check() {
   trap on_exit EXIT
   echo "   adding a slow server (${SLOW_DELAY_MS} ms) to pool-web and pool-canary; this takes a few minutes"
   if ! inflight_setup; then
-    fail=$((fail + 1)); report FAIL E0 "Add slow servers to both canary pools" "slow servers answer on :8080" "setup failed"
+    fail=$((fail + 1)); report FAIL E0 "Add slow servers to both canary pools" "slow servers answer on :$LISTENER_CANARY_PORT" "setup failed"
     inflight_teardown; return
   fi
-  pass=$((pass + 1)); report PASS E0 "Add slow servers to both canary pools" "slow servers answer on :8080" "ready (${SLOW_DELAY_MS} ms)"
+  pass=$((pass + 1)); report PASS E0 "Add slow servers to both canary pools" "slow servers answer on :$LISTENER_CANARY_PORT" "ready (${SLOW_DELAY_MS} ms)"
   log="$(mktemp)"
-  python3 "$HERE/e2e-inflight.py" --host "$AGW_PUBLIC_IP" --port 8080 --timeout $((SLOW_DELAY_MS / 1000 + 15)) > "$log" 2>&1 &
+  python3 "$HERE/e2e-inflight.py" --host "$AGW_PUBLIC_IP" --port "$LISTENER_CANARY_PORT" --timeout $((SLOW_DELAY_MS / 1000 + 15)) > "$log" 2>&1 &
   local cpid=$!
   sleep 2
   set_weights 70 30 || { fail=$((fail + 1)); report FAIL E0 "Set weights 70:30" "update succeeds" "az error"; }
@@ -515,7 +517,7 @@ pool_affinity_check() {
   jar="$(mktemp)"; srv=""
   for _ in $(seq 1 20); do
     : > "$jar"
-    srv="$(probe 8080 /app/home -c "$jar" -b "$jar")"
+    srv="$(probe "$LISTENER_CANARY_PORT" /app/home -c "$jar" -b "$jar")"
     [ "$srv" = "srv=srv-web" ] && break
   done
   if [ "$srv" != "srv=srv-web" ]; then
@@ -524,20 +526,20 @@ pool_affinity_check() {
   fi
   pass=$((pass + 1)); report PASS F0 "Client X reaches srv-web with affinity on" "srv=srv-web" "ready"
   names="$(awk '(!/^#/ || /^#HttpOnly_/) && NF >= 7 {printf "%s%s", sep, $6; sep=" "}' "$jar")"
-  observe=$((observe + 1)); report OBSERVE F1 "Cookies X got from :8080 with affinity on" "(names)" "${names:-none}"
+  observe=$((observe + 1)); report OBSERVE F1 "Cookies X got from :$LISTENER_CANARY_PORT with affinity on" "(names)" "${names:-none}"
   # A weight change that keeps pool-web above 0: X's pool cookie still holds.
   set_weights 10 90 || { fail=$((fail + 1)); report FAIL F2 "Set weights 10:90" "update succeeds" "az error"; }
-  tally="$(for _ in $(seq 1 "$N"); do probe 8080 /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
+  tally="$(for _ in $(seq 1 "$N"); do probe "$LISTENER_CANARY_PORT" /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
   if [ "$tally" = "srv=srv-web:$N" ]; then
     pass=$((pass + 1)); report PASS F2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
   else
     fail=$((fail + 1)); report FAIL F2 "After 10:90, X (cookie) stays on srv-web" "srv=srv-web:$N" "$tally"
   fi
   # New sessions follow the new weights; accept 80%-97% like C2.
-  expect_count F3 "After 10:90, no cookie: about 90% srv-canary" srv-canary $((N * 80 / 100)) $((N * 97 / 100)) 8080 /app/home
+  expect_count F3 "After 10:90, no cookie: about 90% srv-canary" srv-canary $((N * 80 / 100)) $((N * 97 / 100)) "$LISTENER_CANARY_PORT" /app/home
   # Weight 0 invalidates pool-web's cookie, so X is reassigned to the remaining pool.
   set_weights 0 100 || { fail=$((fail + 1)); report FAIL F5 "Set weights 0:100" "update succeeds" "az error"; }
-  tally="$(for _ in $(seq 1 "$N"); do probe 8080 /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
+  tally="$(for _ in $(seq 1 "$N"); do probe "$LISTENER_CANARY_PORT" /app/home -c "$jar" -b "$jar"; done | sort | uniq -c | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}')"
   if [ "$tally" = "srv=srv-canary:$N" ]; then
     pass=$((pass + 1)); report PASS F5 "After 0:100, X (cookie) moves to srv-canary" "srv=srv-canary:$N" "$tally"
   else
@@ -654,17 +656,17 @@ matcher_check() {
   # srv=srv-api-v2: the condition matched; srv=srv-web: it did not. Seen on the real gateway on 2026-12-01:
   # ignoreCase: false compares case-sensitively; negate: true matches when the pattern does not, and also when
   # the header or query name is missing; negate applies after ignoreCase (ABC is negated only with ignoreCase).
-  expect  G1a "ignoreCase false: X-G abc"            srv=srv-api-v2 80 /g-case         -H "X-G: abc"
-  expect  G1b "ignoreCase false: X-G ABC"            srv=srv-web    80 /g-case         -H "X-G: ABC"
-  expect  G2a "negate: X-G xyz"                      srv=srv-api-v2 80 /g-neg          -H "X-G: xyz"
-  expect  G2b "negate: X-G abc"                      srv=srv-web    80 /g-neg          -H "X-G: abc"
-  expect  G2c "negate: X-G ABC (ignoreCase default)" srv=srv-web    80 /g-neg          -H "X-G: ABC"
-  expect  G2d "negate: no X-G header"                srv=srv-api-v2 80 /g-neg
-  expect  G3a "negate + ignoreCase false: X-G ABC"   srv=srv-api-v2 80 /g-negcs        -H "X-G: ABC"
-  expect  G3b "negate + ignoreCase false: X-G abc"   srv=srv-web    80 /g-negcs        -H "X-G: abc"
-  expect  G4a "negate query: g=xyz"                  srv=srv-api-v2 80 "/g-negq?g=xyz"
-  expect  G4b "negate query: g=abc"                  srv=srv-web    80 "/g-negq?g=abc"
-  expect  G4c "negate query: no g"                   srv=srv-api-v2 80 /g-negq
+  expect  G1a "ignoreCase false: X-G abc"            srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-case         -H "X-G: abc"
+  expect  G1b "ignoreCase false: X-G ABC"            srv=srv-web    "$LISTENER_HTTP_PORT" /g-case         -H "X-G: ABC"
+  expect  G2a "negate: X-G xyz"                      srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: xyz"
+  expect  G2b "negate: X-G abc"                      srv=srv-web    "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: abc"
+  expect  G2c "negate: X-G ABC (ignoreCase default)" srv=srv-web    "$LISTENER_HTTP_PORT" /g-neg          -H "X-G: ABC"
+  expect  G2d "negate: no X-G header"                srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-neg
+  expect  G3a "negate + ignoreCase false: X-G ABC"   srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-negcs        -H "X-G: ABC"
+  expect  G3b "negate + ignoreCase false: X-G abc"   srv=srv-web    "$LISTENER_HTTP_PORT" /g-negcs        -H "X-G: abc"
+  expect  G4a "negate query: g=xyz"                  srv=srv-api-v2 "$LISTENER_HTTP_PORT" "/g-negq?g=xyz"
+  expect  G4b "negate query: g=abc"                  srv=srv-web    "$LISTENER_HTTP_PORT" "/g-negq?g=abc"
+  expect  G4c "negate query: no g"                   srv=srv-api-v2 "$LISTENER_HTTP_PORT" /g-negq
   matcher_restore
   local left; left="$(matcher_left)"
   if [ -z "$left" ]; then
@@ -683,74 +685,75 @@ on_exit() {
   canary_cleanup
 }
 
-echo "== A. Advanced rule matching (port 80 unless noted)"
+echo "== A. Advanced rule matching (listener-http, port $LISTENER_HTTP_PORT, unless noted)"
 # Confirmed on the real gateway on 2026-11-30 unless marked OBSERVE.
-expect  A1  "Partner + Tenant: lower priority value wins"   srv=srv-partner 80 /app/home -H "X-Partner-Id: fabrikam" -H "X-Tenant-Id: customer-1"
-expect  A1b "Tenant + Mobile UA: tenant (20) beats mobile (60)" srv=srv-tenant 80 /app/home -H "X-Tenant-Id: customer-1" -A "$IPHONE_UA"
-expect  A2  "Header name is case-insensitive"               srv=srv-partner 80 /api/orders -H "x-partner-id: fabrikam"
-expect  A3  "Value list is case-sensitive (Fabrikam)"       srv=srv-web     80 /api/orders -H "X-Partner-Id: Fabrikam"
-expect  A3b "Flag value NEW is not new (:8100)"             srv=srv-flag-off 8100 / -H "X-Feature: NEW"
-expect  A3c "Flag value New is not new (:8100)"             srv=srv-flag-off 8100 / -H "X-Feature: New"
-expect  A3d "Flag header name x-feature (:8100)"            srv=srv-flag-on  8100 / -H "x-feature: new"
-expect  A4  "Duplicate header: other, then fabrikam"        srv=srv-partner 80 /api/orders -H "X-Partner-Id: other" -H "X-Partner-Id: fabrikam"
-expect  A4b "Duplicate header: fabrikam, then other"        srv=srv-partner 80 /api/orders -H "X-Partner-Id: fabrikam" -H "X-Partner-Id: other"
-expect  A4c "Comma-joined value 'other, fabrikam' no match" srv=srv-web     80 /api/orders -H "X-Partner-Id: other, fabrikam"
-expect  A5  "Spaces around the value are trimmed (' 2 ')"   srv=srv-api-v2  80 /api/orders -H "X-Api-Version:  2 "
-expect  A6  "Tenant path /app (no slash)"                   srv=srv-tenant 80 /app      -H "X-Tenant-Id: customer-1"
-expect  A6b "Tenant path /app/"                             srv=srv-tenant 80 /app/     -H "X-Tenant-Id: customer-1"
-expect  A6c "Tenant path /application does not match"       srv=srv-web    80 /application -H "X-Tenant-Id: customer-1"
+expect  A1  "Partner + Tenant: lower priority value wins"   srv=srv-partner "$LISTENER_HTTP_PORT" /app/home -H "X-Partner-Id: fabrikam" -H "X-Tenant-Id: customer-1"
+expect  A1b "Tenant + Mobile UA: tenant (20) beats mobile (60)" srv=srv-tenant "$LISTENER_HTTP_PORT" /app/home -H "X-Tenant-Id: customer-1" -A "$IPHONE_UA"
+expect  A2  "Header name is case-insensitive"               srv=srv-partner "$LISTENER_HTTP_PORT" /api/orders -H "x-partner-id: fabrikam"
+expect  A3  "Value list is case-sensitive (Fabrikam)"       srv=srv-web     "$LISTENER_HTTP_PORT" /api/orders -H "X-Partner-Id: Fabrikam"
+expect  A3b "Flag value NEW is not new (:$LISTENER_FLAG_PORT)"             srv=srv-flag-off "$LISTENER_FLAG_PORT" / -H "X-Feature: NEW"
+expect  A3c "Flag value New is not new (:$LISTENER_FLAG_PORT)"             srv=srv-flag-off "$LISTENER_FLAG_PORT" / -H "X-Feature: New"
+expect  A3d "Flag header name x-feature (:$LISTENER_FLAG_PORT)"            srv=srv-flag-on  "$LISTENER_FLAG_PORT" / -H "x-feature: new"
+expect  A4  "Duplicate header: other, then fabrikam"        srv=srv-partner "$LISTENER_HTTP_PORT" /api/orders -H "X-Partner-Id: other" -H "X-Partner-Id: fabrikam"
+expect  A4b "Duplicate header: fabrikam, then other"        srv=srv-partner "$LISTENER_HTTP_PORT" /api/orders -H "X-Partner-Id: fabrikam" -H "X-Partner-Id: other"
+expect  A4c "Comma-joined value 'other, fabrikam' no match" srv=srv-web     "$LISTENER_HTTP_PORT" /api/orders -H "X-Partner-Id: other, fabrikam"
+expect  A5  "Spaces around the value are trimmed (' 2 ')"   srv=srv-api-v2  "$LISTENER_HTTP_PORT" /api/orders -H "X-Api-Version:  2 "
+expect  A6  "Tenant path /app (no slash)"                   srv=srv-tenant "$LISTENER_HTTP_PORT" /app      -H "X-Tenant-Id: customer-1"
+expect  A6b "Tenant path /app/"                             srv=srv-tenant "$LISTENER_HTTP_PORT" /app/     -H "X-Tenant-Id: customer-1"
+expect  A6c "Tenant path /application does not match"       srv=srv-web    "$LISTENER_HTTP_PORT" /application -H "X-Tenant-Id: customer-1"
 # Regex conditions ignore case: the gateway defaults propertyValueMatcher.ignoreCase to true (#149).
-expect  A6d "Path regex ignores case: /APP/home"            srv=srv-tenant 80 /APP/home -H "X-Tenant-Id: customer-1"
-expect  A6e "Tenant id customer-1x does not match"          srv=srv-web    80 /app/home -H "X-Tenant-Id: customer-1x"
-expect  A6f "Header regex ignores case: CUSTOMER-1"         srv=srv-tenant 80 /app/home -H "X-Tenant-Id: CUSTOMER-1"
-expect  A6g "Header regex ignores case: UA (IPHONE)"        srv=srv-mobile 80 /app/home -A "Mozilla/5.0 (IPHONE)"
-expect  A7  "Dot segments /app/../ are blocked by WAF"      code=403       80 /app/../api/orders -H "X-Api-Version: 2"
-expect  A7b "Dot segment /api/./orders is normalized"       srv=srv-api-v2 80 /api/./orders -H "X-Api-Version: 2"
-expect  A8  "Query value is case-sensitive (SUMMER)"        srv=srv-web    80 "/landing?campaign=SUMMER"
-expect  A8b "Query name is case-sensitive (Campaign)"       srv=srv-web    80 "/landing?Campaign=summer"
-expect  A8c "Duplicate query name: any value matches"       "loc=https://www.contoso.com/campaign?campaign=x&campaign=summer" 80 "/landing?campaign=x&campaign=summer"
-expect  A8d "Encoded query value is decoded (sum%6Der)"     "loc=https://www.contoso.com/campaign?campaign=sum%6Der" 80 "/landing?campaign=sum%6Der"
-expect  A9  "Campaign redirect keeps the query string"      "loc=https://www.contoso.com/campaign?campaign=summer&utm=mail" 80 "/landing?campaign=summer&utm=mail"
+expect  A6d "Path regex ignores case: /APP/home"            srv=srv-tenant "$LISTENER_HTTP_PORT" /APP/home -H "X-Tenant-Id: customer-1"
+expect  A6e "Tenant id customer-1x does not match"          srv=srv-web    "$LISTENER_HTTP_PORT" /app/home -H "X-Tenant-Id: customer-1x"
+expect  A6f "Header regex ignores case: CUSTOMER-1"         srv=srv-tenant "$LISTENER_HTTP_PORT" /app/home -H "X-Tenant-Id: CUSTOMER-1"
+expect  A6g "Header regex ignores case: UA (IPHONE)"        srv=srv-mobile "$LISTENER_HTTP_PORT" /app/home -A "Mozilla/5.0 (IPHONE)"
+expect  A7  "Dot segments /app/../ are blocked by WAF"      code=403       "$LISTENER_HTTP_PORT" /app/../api/orders -H "X-Api-Version: 2"
+expect  A7b "Dot segment /api/./orders is normalized"       srv=srv-api-v2 "$LISTENER_HTTP_PORT" /api/./orders -H "X-Api-Version: 2"
+expect  A8  "Query value is case-sensitive (SUMMER)"        srv=srv-web    "$LISTENER_HTTP_PORT" "/landing?campaign=SUMMER"
+expect  A8b "Query name is case-sensitive (Campaign)"       srv=srv-web    "$LISTENER_HTTP_PORT" "/landing?Campaign=summer"
+expect  A8c "Duplicate query name: any value matches"       "loc=https://www.contoso.com/campaign?campaign=x&campaign=summer" "$LISTENER_HTTP_PORT" "/landing?campaign=x&campaign=summer"
+expect  A8d "Encoded query value is decoded (sum%6Der)"     "loc=https://www.contoso.com/campaign?campaign=sum%6Der" "$LISTENER_HTTP_PORT" "/landing?campaign=sum%6Der"
+expect  A9  "Campaign redirect keeps the query string"      "loc=https://www.contoso.com/campaign?campaign=summer&utm=mail" "$LISTENER_HTTP_PORT" "/landing?campaign=summer&utm=mail"
 # -d '': a POST without a body is blocked by WAF (README, Notes).
-expect  A10 "POST matches API v2"                           srv=srv-api-v2 80 /api/orders/1001 -d '' -H "X-Api-Version: 2"
-expect  A10b "HEAD matches API v2"                          srv=srv-api-v2 80 /api/orders/1001 -I -H "X-Api-Version: 2"
+expect  A10 "POST matches API v2"                           srv=srv-api-v2 "$LISTENER_HTTP_PORT" /api/orders/1001 -d '' -H "X-Api-Version: 2"
+expect  A10b "HEAD matches API v2"                          srv=srv-api-v2 "$LISTENER_HTTP_PORT" /api/orders/1001 -I -H "X-Api-Version: 2"
 
 echo
 echo "== B. WAF on every listener (User-Agent rule BlockDemoUA)"
-for port in 80 8080 8090 8100 8110 8120 8130 8140; do
+for port in "$LISTENER_HTTP_PORT" "$LISTENER_CANARY_PORT" "$LISTENER_PRIORITY_PORT" "$LISTENER_FLAG_PORT" \
+  "$LISTENER_RR_PORT" "$LISTENER_RR_SLOW_PORT" "$LISTENER_LC_PORT" "$LISTENER_AFFINITY_PORT"; do
   expect "B1" "WAF blocks agw-block-demo on :$port" code=403 "$port" /app/home -A agw-block-demo
 done
 
 echo
 echo "== C. Pool selection counts ($N requests each)"
-expect_count C1 "Priority (:8090): all to srv-primary" srv-primary "$N" "$N" 8090 /app/home
+expect_count C1 "Priority (:$LISTENER_PRIORITY_PORT): all to srv-primary" srv-primary "$N" "$N" "$LISTENER_PRIORITY_PORT" /app/home
 # 90:10 split: accept 80%-97% on srv-web so a fair run does not fail by chance.
-expect_count C2 "Canary (:8080): about 90% srv-web" srv-web $((N * 80 / 100)) $((N * 97 / 100)) 8080 /app/home
+expect_count C2 "Canary (:$LISTENER_CANARY_PORT): about 90% srv-web" srv-web $((N * 80 / 100)) $((N * 97 / 100)) "$LISTENER_CANARY_PORT" /app/home
 
 # Port 8140: cookie-based affinity on hs-8084 (#144). Without a cookie Round Robin spreads the requests;
 # with the cookie the gateway set (kept in a cookie jar), every request reaches the same server.
 affinity_tally() { # curl args... -> "srv=a:N srv=b:M"
-  for _ in $(seq 1 "$N"); do probe 8140 /app/home "$@"; done | sort | uniq -c | sort -rn \
+  for _ in $(seq 1 "$N"); do probe "$LISTENER_AFFINITY_PORT" /app/home "$@"; done | sort | uniq -c | sort -rn \
     | awk '{printf "%s%s:%d", sep, $2, $1; sep=" "}'
 }
 tally="$(affinity_tally)"
 if [[ "$tally" == *"srv=srv-aff-a:"* && "$tally" == *"srv=srv-aff-b:"* ]]; then
-  pass=$((pass + 1)); report PASS C3 "Affinity (:8140) without a cookie: both servers" "srv-aff-a and srv-aff-b" "$tally"
+  pass=$((pass + 1)); report PASS C3 "Affinity (:$LISTENER_AFFINITY_PORT) without a cookie: both servers" "srv-aff-a and srv-aff-b" "$tally"
 else
-  fail=$((fail + 1)); report FAIL C3 "Affinity (:8140) without a cookie: both servers" "srv-aff-a and srv-aff-b" "$tally"
+  fail=$((fail + 1)); report FAIL C3 "Affinity (:$LISTENER_AFFINITY_PORT) without a cookie: both servers" "srv-aff-a and srv-aff-b" "$tally"
 fi
 jar="$(mktemp)"
 tally="$(affinity_tally -c "$jar" -b "$jar")"
 if [ "$(printf '%s\n' "$tally" | tr ' ' '\n' | grep -c '^srv=srv-aff-')" = 1 ]; then
-  pass=$((pass + 1)); report PASS C4 "Affinity (:8140) with the cookie: one server" "one of srv-aff-a / srv-aff-b" "$tally"
+  pass=$((pass + 1)); report PASS C4 "Affinity (:$LISTENER_AFFINITY_PORT) with the cookie: one server" "one of srv-aff-a / srv-aff-b" "$tally"
 else
-  fail=$((fail + 1)); report FAIL C4 "Affinity (:8140) with the cookie: one server" "one of srv-aff-a / srv-aff-b" "$tally"
+  fail=$((fail + 1)); report FAIL C4 "Affinity (:$LISTENER_AFFINITY_PORT) with the cookie: one server" "one of srv-aff-a / srv-aff-b" "$tally"
 fi
 rm -f "$jar"
 # The cookies the gateway sets (name and attributes, values left out).
-cookies="$(curl -s -o /dev/null -D - --max-time 10 -A "$DESKTOP_UA" "http://$AGW_PUBLIC_IP:8140/app/home" | tr -d '\r' \
+cookies="$(curl -s -o /dev/null -D - --max-time 10 -A "$DESKTOP_UA" "http://$AGW_PUBLIC_IP:$LISTENER_AFFINITY_PORT/app/home" | tr -d '\r' \
   | awk -F': ' 'tolower($1)=="set-cookie"{split($2, a, "="); rest=$2; sub(/^[^;]*;? ?/, "", rest); printf "%s%s[%s]", sep, a[1], rest; sep=" "}')"
-observe=$((observe + 1)); report OBSERVE C5 "Affinity (:8140): Set-Cookie names" "(attributes)" "${cookies:-none}"
+observe=$((observe + 1)); report OBSERVE C5 "Affinity (:$LISTENER_AFFINITY_PORT): Set-Cookie names" "(attributes)" "${cookies:-none}"
 
 if [ -n "${CANARY_STEPS:-}" ]; then
   canary_steps

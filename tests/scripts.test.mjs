@@ -157,3 +157,41 @@ for (const [script, extra] of [["canary-check.sh", []], ["lb-check.sh", ["1"]]])
     assert.equal(r.stdout, "");
   });
 }
+
+const LISTENERS = ["http", "canary", "priority", "flag", "rr", "rr-slow", "lc", "affinity"];
+const listenerVar = (name) => `LISTENER_${name.toUpperCase().replace(/-/g, "_")}_PORT`;
+
+test("test.sh sends each scenario to its listener's port variable", async () => {
+  const servers = await Promise.all(LISTENERS.map((name) => fakeListener(name)));
+  try {
+    const env = { AGW_PUBLIC_IP: "127.0.0.1" };
+    LISTENERS.forEach((name, i) => (env[listenerVar(name)] = String(servers[i].address().port)));
+    const r = await runAsync("test.sh", env);
+    assert.equal(r.status, 0, r.stderr);
+    const line = (label) => r.stdout.split("\n").find((l) => l.startsWith(label)) || "";
+    for (const [label, srv] of [["Default", "http"], ["Canary", "canary"], ["Feature flag off", "flag"],
+      ["Round Robin", "rr"], ["RR slow", "rr-slow"], ["Least conn", "lc"], ["Affinity", "affinity"]]) {
+      assert.match(line(label), new RegExp(`HTTP 200\\s+${srv}$`), label);
+    }
+    assert.match(r.stdout, /\.\/canary-check\.sh canary /);
+    assert.match(r.stdout, /\.\/lb-check\.sh lc /);
+  } finally {
+    servers.forEach((s) => s.close());
+  }
+});
+
+// e2e.sh needs a real gateway, so check its commands instead: every listener port comes from a variable.
+// Backend ports stay numbers: the iptables redirect of 8080 and the slow servers' 8095 in E.
+test("e2e.sh has no listener port numbers in its commands", () => {
+  const lines = readFileSync(new URL("deploy/e2e.sh", root), "utf8").split("\n")
+    .map((l, i) => [i + 1, l]).filter(([, l]) => !/^\s*#/.test(l));
+  const bad = lines.filter(([, l]) =>
+    /\bprobe (80|8\d{3})\b/.test(l) ||
+    /^\s*expect\s+\S+\s+"[^"]*"\s+\S+\s+(80|8\d{3})\s/.test(l) ||
+    /expect_count .* (80|8\d{3}) \/\w/.test(l) ||
+    /:(80|8\d{3})\/app/.test(l) ||
+    /--port (80|8\d{3})\b/.test(l) ||
+    /for port in \d/.test(l) ||
+    /watch_\w+ "\$t0" \d/.test(l));
+  assert.deepEqual(bad.map(([n, l]) => `${n}: ${l.trim()}`), []);
+});
