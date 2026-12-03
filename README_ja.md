@@ -200,19 +200,8 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
   ```
   送信元 IP による遮断 (`BlockDemoIp`) もあります。送信元 IP は環境で変わるため、デモでは User-Agent のルールを使います。
 - 既知の問題: 本文のない POST は、WAF (マネージド ルール DRS 2.1) に遮断されて 403 になります。本文 (JSON) を付けた POST、GET、PUT は通ります。テストとシミュレーターのパートナーのシナリオは GET で送ります。遮断しているルール ID は未特定です。
-- `deploy/e2e.sh` での確認 (2026-11-30、36 件すべて PASS):
-  - 正規表現の条件 (`propertyValueMatcher`) は、大文字と小文字を区別しません。テンプレートで省略すると、ゲートウェイが `ignoreCase: true` と `negate: false` を補います。`/APP/home`、`X-Tenant-Id: CUSTOMER-1`、`IPHONE` を含む User-Agent も一致します。値のリスト (`propertyValues`) は区別します (`Fabrikam`、`X-Feature: NEW`、`campaign=SUMMER`、`Campaign=summer` は一致しません)。シミュレーターも同じように照合します (#149)。`ignoreCase: false` を指定すると、正規表現の条件も大文字と小文字を区別します。`negate: true` を指定すると、パターンに一致しないときに条件が成り立ち、ヘッダーやクエリの名前が無い要求も一致します。`negate` は `ignoreCase` を適用した結果を反転します (2026-12-01 に `e2e.sh` の G で確認、#152。シミュレーターも同じように照合します)。
-  - ヘッダー: 同じヘッダーが複数あるときは、どれか 1 つが一致すれば一致します (順番は関係ありません)。カンマでまとめた値 (`other, fabrikam`) は一致しません。値の前後の空白は取り除かれます。
-  - パス: `/app/../api/orders` は WAF に遮断されます (403)。`/api/./orders` は正規化されてから照合され、一致します。
-  - クエリ文字列: 同じ名前が複数あるときは、どれかの値が一致すれば一致します。エンコードされた値 (`sum%6Der`) は、デコードしてから照合されます。リダイレクトは、送られたクエリ文字列をそのまま引き継ぎます。
-  - WAF の User-Agent のルールは、7 つのリスナーすべてで 403 を返します (後から足した 8140 番も `e2e.sh` で確かめます)。
-  - カナリアの割合の変更 (70:30 → 50:50 → 0:100 → 90:10、`CANARY_STEPS`) では、要求は 1 件も落ちませんでした。VM 1 から監視し、8080 番と 80 番にそれぞれ 2,240 件を送って失敗は 0 件でした。更新は 1 回 24〜56 秒で、比率は更新が終わる前に切り替わりました。セクション D は、Azure 内か、信頼できるネットワークから実行してください。ある家庭のネットワークからは、構成を何も変えなくても、どのポートでも接続の約 1 割がタイムアウトしました。同じ Mac をスマートフォンのテザリングにつないだ場合と、Azure 内の VM 1 から送った場合は、どちらもポートごとに 400 件中 0 件でした。接続はその家庭のネットワークの経路 (ルーターか ISP) で落ちていて、ゲートウェイが原因ではありません。テザリングにつないだ同じ Mac からは、D を含めて 44 件すべてが PASS しました。
-  - 重みの変更では、処理中の要求は切られません。返している途中の応答は最後まで返り、`Connection: close` が付きます。待機中の keep-alive の接続は予告なく閉じられるので、送り直さないクライアントでは、次の要求が 1 件エラーになります (セクション E、`INFLIGHT=1`、2026-11-30 に 3 回確認)。15 秒かかる応答 (`SLOW_DELAY_MS=15000`) も、最後まで返りました。詳しくは [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html#inflight) を参照してください。
-  - このゲートウェイの構成の変更に、Azure CLI 2.93.0 は使えません。同じ値を書き戻すだけの `advanced-routing-map rule update` (優先度を同じ値で更新) で、複数プールの設定 (カナリアの重み、優先度のプール、Least Connections) がすべて消えました。`deploy.sh` を再実行するまで、8080 番の要求はすべて `srv-canary` に送られました (#148)。`e2e.sh` は、代わりに `az rest` で API 2026-03-01 を使います。
-- Cookie アフィニティの確認 (2026-12-01、テザリング経由。`e2e.sh` A〜C: 39 件 PASS、`POOL_AFFINITY=1` 付き: 44 件 PASS):
-  - ポート 8140: Cookie なしの 100 件は `srv-aff-a` に 51 件、`srv-aff-b` に 49 件届き、Cookie 用ファイルを使った 100 件はすべて 1 台に届きました。ゲートウェイが発行する Cookie は `ApplicationGatewayAffinity=<32 桁の 16 進数>; Path=/` だけです (HTTP では `Secure` なし)。発行された値を送り返すと、別のゲートウェイ インスタンスを通っても同じサーバーに届き、`Set-Cookie` は付きません。ゲートウェイが発行していない値は Cookie なしと同じに扱われ、新しい Cookie が発行されます。Cookie は、そのままバックエンドにも渡されます。
-  - 重み付けのプール選択 (セクション F): `hs-pool-web` でアフィニティを有効にすると、クライアントは `ApplicationGatewayPoolAffinity` も受け取ります。10:90 に変えた後も、そのクライアントは `srv-web` のまま (100 件中 100 件) で、Cookie なしの要求は 90% が `srv-canary` に届きました。0:100 に変えると、`srv-canary` に移りました (100 件中 100 件)。Learn の高度な負荷分散のページのとおり、重み 0 でプール用の Cookie は無効になります。最初の版の F は 0:100 で固定されたままだと期待して FAIL になり、その後に手順を改めました。
-  - ブラウザーのページからは、この Cookie を送ることも読むこともできません (スクリプトから `Cookie` は設定できず、`Set-Cookie` は渡されず、ローカル ファイルからの要求はクロスサイトになる)。そのため、シミュレーターから 8140 番に送った要求は、常に 2 台に分かれます。シミュレーターは、確かめるための curl のコマンドを表示します。
+- `deploy/e2e.sh` で実機を確かめた結果 (2026-11-30、2026-12-01) は、A〜F ごとに [FAQ の「How to」](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html#run) にまとめています。
+- このゲートウェイの構成の変更に、Azure CLI 2.93.0 は使えません。同じ値を書き戻すだけの `advanced-routing-map rule update` で、複数プールの設定 (カナリアの重み、優先度のプール、Least Connections) がすべて消えました (#148)。`deploy.sh` を再実行すると戻ります。
 - ARM API の確認 (2026-11-20): テンプレートは API バージョン 2026-03-01、2026-05-01、2026-07-01 のどれでも検証に成功します。高度なルールは、単一プール (`backendAddressPool`) と複数プール (`backendAddressPoolsAndSettings` + `poolSelectionAlgorithm`) のどちらも指定できます。`loadDistributionPolicy` だけを指定すると、ARM は `ApplicationGatewayAdvancedRoutingRuleMustReference` で拒否します。Bicep 0.49.2 は `loadDistributionPolicy` を BCP037 で指摘します。
 - Microsoft Learn には「パブリック プレビュー中は Header 条件のみサポート」とも書かれています。Path、QueryString、ClientIP、Method の条件の作成に失敗した場合は、そのルールを Header 条件だけにしてください。
 - 後片付け: `deploy/cleanup.sh` でリソース グループを削除します (先にグループ名の入力を求めます)。`deploy/cleanup.sh --dry-run` は一覧表示だけ行い、`--yes` は確認を省きます。

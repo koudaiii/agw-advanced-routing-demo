@@ -93,18 +93,17 @@ cd deploy && AGW_PUBLIC_IP=<deploy.sh が表示したパブリック IP> ./test.
 
 ### 実機での e2e の確認 (`e2e.sh`)
 
-`test.sh` はシナリオを流すだけです。`deploy/e2e.sh` は、シミュレーターが前提にしている挙動を実機で確かめ、PASS / FAIL / OBSERVE を表示します。実行のしかた、各セクションが確かめること、結果の読み方、実機でつまずいた点は、e2e の FAQ にまとめてあります: `docs/agw-e2e-faq_ja.html` (公開版: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html)。D、E、F を実行する前に読んでください。
+`test.sh` はシナリオを流すだけです。`deploy/e2e.sh` は、シミュレーターが前提にしている挙動を実機で確かめ、PASS / FAIL / OBSERVE を表示します。区分 A〜F ごとに、確かめること、手順、補足、実機での結果を e2e の FAQ にまとめてあります: `docs/agw-e2e-faq_ja.html` (公開版: https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html)。D〜F を実行する前に読んでください。
 
 ```bash
 AGW_PUBLIC_IP=<IP> ./deploy/e2e.sh                                   # A〜C: ゲートウェイを何も変えない
 AGW_PUBLIC_IP=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # D も: カナリアの重みを順に変える
-AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # E も: 重みの変更中の処理中の要求
-AGW_PUBLIC_IP=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # F も: 重み付けのプール選択と Cookie アフィニティ
-AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # G も: 正規表現の ignoreCase / negate
+AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # D も: 重みの変更中の処理中の要求
+AGW_PUBLIC_IP=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # E も: 重み付けのプール選択と Cookie アフィニティ
+AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # F も: 正規表現の ignoreCase / negate
 ```
 
-- D〜G は `az rest` でゲートウェイを一時的に変え (`az login` と python3 が必要)、最後に元に戻します。途中で失敗しても戻します。
-- D〜G は、テザリングか Azure 内から実行してください。家庭の回線によっては新しい接続の 1 割ほどがタイムアウトし、ゲートウェイと関係なく FAIL になります。どの回線を使っているかは、ゲートウェイから見た送信元 IP (バックエンドの JSON の `x-forwarded-for`) で確かめます。
+- D〜F は `az rest` でゲートウェイを一時的に変え (`az login` と python3 が必要)、最後に元に戻します。途中で失敗しても戻します。
 
 ## 4. ライブデモ
 
@@ -233,7 +232,7 @@ curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-ba
 ```
 
 - シミュレーターのプリセット「Cookie アフィニティ (ポート 8140)」で説明を表示します。テスト要求はブラウザーから送るため Cookie を送れず、2 台に分かれて届きます。固定されることは curl で見せます。
-- `deploy/e2e.sh` で確かめられます (C3: Cookie なしで 2 台とも応答する、C4: Cookie 用ファイルを使うと 1 台に固定される、C5: 発行された Cookie)。`POOL_AFFINITY=1` を付けると、セクション F で、カナリアの重み付けとアフィニティの組み合わせも確かめます (e2e の FAQ `docs/agw-e2e-faq_ja.html` の「F は、重み付けと Cookie アフィニティの何を確かめるか」を参照)。重みの変更で移るのは新しいセッションだけで、重みを 0 にするとそのプールの Cookie は無効になり、クライアントは移ります (2026-12-01 に確認)。
+- `deploy/e2e.sh` で確かめられます (C3: Cookie なしで 2 台とも応答する、C4: Cookie 用ファイルを使うと 1 台に固定される、C5: 発行された Cookie)。`POOL_AFFINITY=1` を付けると、セクション E で、カナリアの重み付けとアフィニティの組み合わせも確かめます (e2e の FAQ `docs/agw-e2e-faq_ja.html` の「E は、重み付けと Cookie アフィニティの何を確かめるか」を参照)。重みの変更で移るのは新しいセッションだけで、重みを 0 にするとそのプールの Cookie は無効になり、クライアントは移ります (2026-12-01 に確認)。
 
 ## 6. 負荷分散シミュレーション (シミュレーター)
 
@@ -290,7 +289,7 @@ cd deploy && ./cleanup.sh --yes       # 確認なしで削除 (端末がない�
 | 優先度ベースと最小正常割合 | advanced-load-balancing: Priority-based selection | ポート 8090、`priorityMap`、VM 2 の `srv-primary` の停止と起動 |
 | ヘッダーによる機能フラグ | advanced-rules: Use cases | ポート 8100、`flagMap` |
 | サーバー選択 (RR、WRR、Least Connections) | advanced-load-balancing: Server selection | ポート 8110 / 8120 / 8130 と `lb-check.sh`、シミュレーターの「負荷分散」セクション (8120 / 8130 のプリセット) |
-| Cookie アフィニティと振り分けへの影響 (重みの変更で移るのは新しいセッションだけ、重み 0 でプール用の Cookie は無効) | advanced-load-balancing: How session affinity affects distribution | ポート 8140 と curl、`e2e.sh` の C3〜C5 と F (`POOL_AFFINITY=1`) |
+| Cookie アフィニティと振り分けへの影響 (重みの変更で移るのは新しいセッションだけ、重み 0 でプール用の Cookie は無効) | advanced-load-balancing: How session affinity affects distribution | ポート 8140 と curl、`e2e.sh` の C3〜C5 と E (`POOL_AFFINITY=1`) |
 
 ## 設計メモ: 外向き通信 (NAT Gateway)
 
@@ -304,14 +303,14 @@ cd deploy && ./cleanup.sh --yes       # 確認なしで削除 (端末がない�
 - `deploy/deploy.sh`: デプロイ
 - `deploy/make-cloud-init.sh`、`deploy/cloud-init.yaml`、`deploy/cloud-init-canary.yaml`: VM の初期化 (VM 1 / カナリア VM 2)
 - `deploy/test.sh`: シナリオの確認
-- `deploy/e2e.sh`、`deploy/e2e-inflight.py`: 実機での e2e の確認 (セクション A〜G。E は Python の補助スクリプトを使う)
+- `deploy/e2e.sh`、`deploy/e2e-inflight.py`: 実機での e2e の確認 (セクション A〜F。D は Python の補助スクリプトを使う)
 - `deploy/canary-check.sh`: 指定した URI に 100 回連続で送り、サーバー別の件数 (`x-backend-srv`) を表示
 - `deploy/lb-check.sh`: 件数分を同時 6 件で送り、サーバーごとの件数と平均の時間、全体の所要時間を表示 (8110〜8130 のサーバー選択)
 - `deploy/cleanup.sh`: リソース グループを削除 (`--dry-run` は一覧表示だけ、`--yes` は確認を省く)
 - `backend/server.js`、`backend/pools.conf`、`backend/pools-canary.conf`: バックエンドとサーバー定義
 - `agw-routing-simulator.html`: 予測と実機の応答の比較、テスト要求、負荷分散シミュレーション (英語 / 日本語)
 - `docs/agw-advanced-routing-demo-guide.html` (英語)、`docs/agw-advanced-routing-demo-guide_ja.html` (日本語): 参加者向けガイド
-- `docs/agw-e2e-faq.html` (英語)、`docs/agw-e2e-faq_ja.html` (日本語): `e2e.sh` の実行のしかた、各セクションが確かめること、実機での結果
+- `docs/agw-e2e-faq.html` (英語)、`docs/agw-e2e-faq_ja.html` (日本語): 区分 A〜F ごとの確かめること、手順、補足、実機での結果
 - `README.md` (英語)、`README_ja.md` (日本語)
 
 ## 参考文献

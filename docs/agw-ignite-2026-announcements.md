@@ -101,8 +101,6 @@ Limits and notes:
 - The portal's gateway creation wizard cannot configure it. After creation, update an existing Basic rule to Advanced
 - The priority of an Advanced rule is separate from the priority of an ordinary routing rule
 
-Conflicting information: the Learn overview page still has a sentence saying "only Header conditions during the public preview". The condition list on the same page, the Azure Update, and the product blog all state five types. The published demo environment also worked with, among others, an AND of a Header (regular expression) and a Path condition, so this summary treats all five types as supported. Check in the portal or API before use.
-
 Use cases: A/B tests and canaries (header), API versioning (query / header), multitenancy (tenant ID header), read/write split (method), internal and partner paths (client IP), mobile split (User-Agent).
 
 ## 3. Advanced load balancing

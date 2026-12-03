@@ -202,3 +202,60 @@ for (const page of pages) {
     }
   });
 }
+
+// e2e.sh groups its checks A–F (D covers weight changes, both new requests and in-flight connections).
+test("e2e.sh check IDs and sections use groups A–F", () => {
+  const src = readFileSync(new URL("deploy/e2e.sh", root), "utf8");
+  const ids = [...src.matchAll(/\b(?:report (?:PASS|FAIL|OBSERVE)|expect(?:_count)?) +([A-Z]\d+[a-z]?)\b/g)].map((m) => m[1]);
+  assert.ok(ids.length > 40);
+  assert.deepEqual(ids.filter((id) => !/^[A-F]/.test(id)), []);
+  const sections = [...src.matchAll(/^\s*echo "== ([A-Z])\./gm)].map((m) => m[1]);
+  assert.deepEqual([...new Set(sections)].sort(), ["A", "B", "C", "D", "E", "F"]);
+  for (const f of ["docs/agw-e2e-faq.html", "docs/agw-e2e-faq_ja.html", "README.md", "README_ja.md",
+                   ".agents/skills/agw-advanced-routing-workshop/SKILL.md", ".agents/skills/agw-advanced-routing-workshop/SKILL_ja.md"]) {
+    const doc = readFileSync(new URL(f, root), "utf8");
+    assert.doesNotMatch(doc, /\bG\d|A[–〜-]G\b|D[–〜-]G\b/, f);
+  }
+});
+
+// The FAQ reads per group: the checks table links each group, and each group runs from its steps to its
+// results. Confirmed results live in the FAQ, not in the README.
+for (const [f, res] of [["docs/agw-e2e-faq.html", "Results"], ["docs/agw-e2e-faq_ja.html", "結果"]]) {
+  test(`${f}: each group A–F goes from steps to results, linked from the checks table`, () => {
+    const doc = readFileSync(new URL(f, root), "utf8");
+    assert.doesNotMatch(doc, /<nav|id="results"|#results"|id="drops"|#drops"/);
+    const checks = doc.slice(doc.indexOf('<section id="checks">'), doc.indexOf("</section>", doc.indexOf('<section id="checks">')));
+    const run = doc.slice(doc.indexOf('<section id="run">'), doc.indexOf("</section>", doc.indexOf('<section id="run">')));
+    const groups = [...run.matchAll(/<h3 id="checks-([a-f])">/g)].map((m) => m[1]);
+    assert.deepEqual(groups, ["a", "b", "c", "d", "e", "f"]);
+    groups.forEach((k, i) => {
+      assert.match(checks, new RegExp(`href="#checks-${k}"`), k);
+      const start = run.indexOf(`<h3 id="checks-${k}">`);
+      const end = i < 5 ? run.indexOf(`<h3 id="checks-${groups[i + 1]}">`) : run.length;
+      const heads = [...run.slice(start, end).matchAll(/<h4 id="([^"]+)">([^<]*)/g)];
+      assert.equal(heads.at(-1)[1], `checks-${k}-results`, k);
+      assert.ok(heads.at(-1)[2].startsWith(res), k);
+    });
+  });
+}
+
+// Results do not repeat the steps table: a group whose checks all passed says so in one item.
+for (const f of ["docs/agw-e2e-faq.html", "docs/agw-e2e-faq_ja.html"]) {
+  test(`${f}: results for A and F do not restate the steps table`, () => {
+    const doc = readFileSync(new URL(f, root), "utf8");
+    for (const k of ["a", "f"]) {
+      const m = doc.match(new RegExp(`<h4 id="checks-${k}-results">[\\s\\S]*?<ul>([\\s\\S]*?)</ul>`));
+      const items = [...m[1].matchAll(/<li>/g)];
+      assert.ok(items.length <= 2, `${k}: ${items.length} items`);
+      assert.match(m[1], /PASS/, k);
+    }
+  });
+}
+
+test("e2e.sh and the FAQ say confirmed OBSERVE results go into the FAQ, not the README", () => {
+  for (const f of ["deploy/e2e.sh", "docs/agw-e2e-faq.html", "docs/agw-e2e-faq_ja.html"]) {
+    const src = readFileSync(new URL(f, root), "utf8");
+    assert.doesNotMatch(src, /record it in the README|goes into the README|README に書き/, f);
+    assert.doesNotMatch(src, /home network/, f);
+  }
+});

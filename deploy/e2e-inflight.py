@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Client for e2e.sh section E: keep-alive connections and in-flight requests during a gateway update.
+"""Client for e2e.sh section D: keep-alive connections and in-flight requests during a gateway update.
 
 CONNS keep-alive connections each send REQS requests (default 10 x 10 = 100), pausing between
 requests. A failed request is not retried, so the effect on a plain client shows; the next request

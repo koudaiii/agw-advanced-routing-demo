@@ -140,7 +140,6 @@ Application Gateway（Standard_v2 / WAF_v2）
 }</code></pre>
 <h3 id="s4-2">制約・注意 <a class="hlink" href="#s4-2" aria-label="この見出しへのリンク">#</a></h3>
 <ul><li>Basic リスナーのみ。マルチサイト リスナーと L4（TCP/TLS プロキシ）は非対応</li><li>WAF はルーティング前に評価される。WAF ポリシーは GW / リスナー単位で、ルール単位の関連付けはできない</li><li>書き換えセットはルーティング決定後、バックエンド送信前に適用される</li><li>ポータルの GW 作成ウィザードでは構成できない。作成後に既存の Basic ルールを Advanced に更新する</li><li>Advanced ルールの優先度は、通常のルーティング ルールの優先度とは別物</li></ul>
-<p class="note"><strong>情報の食い違い</strong>Learn の概要ページに「パブリック プレビュー中は Header 条件のみ」という一文が残っています。一方、同じページの条件一覧、Azure Update、製品ブログはいずれも 5 種類を明記しています。公開したデモ環境でも Header（正規表現）と Path の AND 条件などで動作を確認できたため、5 種類に対応していると判断しました。利用前にポータル / API で確認することを推奨します。</p>
 <p class="note"><strong>使いどころ</strong>A/B テスト・カナリア（ヘッダー）、API バージョニング（クエリ / ヘッダー）、マルチテナント（テナント ID ヘッダー）、読み書き分離（Method）、社内・パートナー経路（ClientIP）、モバイル分離（User-Agent）。</p>
 </section>
 <section id="s5"><h2>3. 高度な負荷分散 <a class="hlink" href="#s5" aria-label="この見出しへのリンク">#</a></h2>

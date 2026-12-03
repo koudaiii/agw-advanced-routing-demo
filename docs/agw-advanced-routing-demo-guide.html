@@ -1279,7 +1279,7 @@ az network application-gateway advanced-routing-set show -g $RG --gateway-name $
         multi-pool setting on the gateway, and port 8080 sent every request to <code>srv-canary</code> until
         <code>deploy.sh</code> ran again (#148). To change the gateway, run <code>deploy.sh</code>. To read the
         load-balancing settings, call API 2026-03-01 with <code>az rest</code>, as <code>e2e.sh</code> does (why: <a
-          href="agw-e2e-faq.html?lang=en#cli">FAQ</a>):
+          href="agw-e2e-faq.html?lang=en#restore">FAQ</a>):
       </p>
       <pre><code>ID=$(az network application-gateway show -g $RG -n $AGW --query id -o tsv)
 az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.advancedRoutingMaps"

@@ -341,31 +341,68 @@
       <p class="eyebrow">Application Gateway Advanced Routing demo</p>
       <h1 id="top">Real-gateway checks (e2e.sh) FAQ <a class="hlink" href="#top" aria-label="Link to this heading">#</a>
       </h1>
-      <p class="lead"><code>deploy/e2e.sh</code> checks on a real gateway the behavior that the simulator assumes. This
-        page covers how to run it, how to read the results, and what went wrong when it was run on November 30, 2026.
-      </p>
+      <p class="lead"><code>deploy/e2e.sh</code> is a script that checks the specification. This page collects what it
+        confirmed when it was run on a real gateway on November 30, 2026.</p>
       <p class="meta">Related: <a href="agw-advanced-routing-demo-guide.html?lang=en">Demo environment build guide</a>
         (building the environment, and <code>test.sh</code>)</p>
     </header>
 
-    <nav aria-label="Contents">
-      <h2 id="contents">Contents <a class="hlink" href="#contents" aria-label="Link to this heading">#</a></h2>
-      <ol>
-        <li><a href="#run">How do I run it and read the results?</a></li>
-        <li><a href="#checks">What does it check?</a></li>
-        <li><a href="#restore">Does D change the gateway, and does it restore it?</a></li>
-        <li><a href="#inflight">What happens to in-flight requests and open connections during an update?</a></li>
-        <li><a href="#affinity">What does F check about weighted selection and cookie affinity?</a></li>
-        <li><a href="#matcher">What does G check about ignoreCase and negate?</a></li>
-        <li><a href="#cli">Why not change the weights with the Azure CLI?</a></li>
-        <li><a href="#drops">Why does D1 fail, or ERR show up in the counts?</a></li>
-        <li><a href="#azure">How do I run D from inside Azure?</a></li>
-        <li><a href="#results">Where are the results?</a></li>
-      </ol>
-    </nav>
+    <section id="checks">
+      <h2>What we want to confirm <a class="hlink" href="#checks" aria-label="Link to this heading">#</a></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Part</th>
+              <th scope="col">Checks</th>
+              <th scope="col">Conclusion</th>
+              <th scope="col">Steps and results</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>A</td>
+              <td>Advanced rule matching: each request reaches the expected server (ports 80 and 8100)</td>
+              <td>Regex conditions ignore case; value lists do not</td>
+              <td><a href="#checks-a">Steps and results</a></td>
+            </tr>
+            <tr>
+              <td>B</td>
+              <td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all eight listeners</td>
+              <td>403 on every listener</td>
+              <td><a href="#checks-b">Steps and results</a></td>
+            </tr>
+            <tr>
+              <td>C</td>
+              <td>Counted checks: splits and affinity behave as configured (ports 8090, 8080, 8140)</td>
+              <td>Splits and affinity match the configuration</td>
+              <td><a href="#checks-c">Steps and results</a></td>
+            </tr>
+            <tr>
+              <td>D</td>
+              <td>Changing the canary weights cuts neither new requests nor connections in progress</td>
+              <td>No request is dropped, but idle connections are closed</td>
+              <td><a href="#checks-d">Steps and results</a></td>
+            </tr>
+            <tr>
+              <td>E</td>
+              <td>With cookie affinity on the canary, what a weight change does to clients that hold the cookie</td>
+              <td>Clients with the cookie stay until the weight is 0</td>
+              <td><a href="#checks-e">Steps and results</a></td>
+            </tr>
+            <tr>
+              <td>F</td>
+              <td>How the regex condition options <code>ignoreCase</code> and <code>negate</code> decide a match</td>
+              <td><code>negate</code> inverts the result after <code>ignoreCase</code></td>
+              <td><a href="#checks-f">Steps and results</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <section id="run">
-      <h2>How do I run it and read the results? <a class="hlink" href="#run" aria-label="Link to this heading">#</a></h2>
+      <h2>How to <a class="hlink" href="#run" aria-label="Link to this heading">#</a></h2>
       <p>What it needs depends on which parts are run.</p>
       <div class="table-wrap">
         <table>
@@ -381,7 +418,7 @@
               <td>An environment deployed with <code>deploy.sh</code> and its Application Gateway public IP address. Locally, bash and curl</td>
             </tr>
             <tr>
-              <td>D–G (changes to the gateway)</td>
+              <td>D–F (changes to the gateway)</td>
               <td>The above, plus <code>az login</code> (with the target subscription as the default) and python3. Any
                 Azure CLI version works; D only uses <code>az rest</code> and <code>az account show</code></td>
             </tr>
@@ -400,12 +437,12 @@
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; ./e2e.sh
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; N=200 ./e2e.sh
 
-# D–G change the gateway. Shared settings:
+# D–F change the gateway. Shared settings:
 #   RG / AGW     Resource group and gateway to change
 #                (default rg-agw-advrouting-demo / agwdemo-agw, the deploy.sh defaults)
 #   API_VERSION  API version for the gateway GET and PUT (default 2026-03-01)
 
-# A–C and D (20–40 minutes). CANARY_STEPS lists web:canary weights, space-separated, applied in order.
+# A–C and D's request checks (20–40 minutes). CANARY_STEPS lists web:canary weights, space-separated, applied in order.
 # The script always sets 90:10 again at the end. D2 also sends N requests to count the split
 #   SETTLE       Seconds to wait after an update before counting the split (default 30)
 #   WATCH_KEEP   File name to keep the monitor log in (time, port, HTTP code, response time, curl error;
@@ -413,16 +450,16 @@ AGW_PUBLIC_IP=&lt;gateway public IP&gt; N=200 ./e2e.sh
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" WATCH_KEEP=watch.log ./e2e.sh
 
-# A–C and E (10–15 minutes)
-#   SLOW_DELAY_MS  Response time (ms) of the slow servers E adds (default 3000). Keep it below the
+# A–C and D's connection checks (10–15 minutes)
+#   SLOW_DELAY_MS  Response time (ms) of the slow servers D adds (default 3000). Keep it below the
 #                  request timeout (20 s)
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 ./e2e.sh
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # 15-second responses
 
-# A–C and F (10–15 minutes)
+# A–C and E (10–15 minutes)
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; POOL_AFFINITY=1 ./e2e.sh
 
-# A–C and G (5–10 minutes)
+# A–C and F (5–10 minutes)
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; MATCHER=1 ./e2e.sh</code></pre>
       <p>The output has one line per check: the verdict, the check's ID, what it checks, the expected result, and
         what came back.</p>
@@ -449,7 +486,7 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
             <tr>
               <td>OBSERVE</td>
               <td>Behavior not confirmed yet. The result is printed and never counted as a failure. Once confirmed on a
-                real gateway, it goes into the README with the date and becomes a check with an expected result. None
+                real gateway, it goes into this FAQ under its group's results with the date and becomes a check with an expected result. None
                 are left as of November 30, 2026</td>
             </tr>
           </tbody>
@@ -459,74 +496,8 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
         <code>loc=&lt;Location&gt;</code> for a redirect, and <code>code=&lt;HTTP code&gt;</code> otherwise. The
         counting checks (C, D2) count a request with no response as <code>code=ERR</code>.
       </p>
-    </section>
-
-    <section id="checks">
-      <h2>What does it check? <a class="hlink" href="#checks" aria-label="Link to this heading">#</a></h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Part</th>
-              <th scope="col">Checks</th>
-              <th scope="col">Changes the configuration</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>A</td>
-              <td>Advanced rule matching: each request reaches the expected server (ports 80 and 8100). See the
-                <a href="#checks-a">breakdown of A</a> for the requests and the expected results</td>
-              <td>No</td>
-            </tr>
-            <tr>
-              <td>B</td>
-              <td>The WAF User-Agent rule (<code>BlockDemoUA</code>) returns 403 on all eight listeners</td>
-              <td>No</td>
-            </tr>
-            <tr>
-              <td>C</td>
-              <td>Counts: priority-based selection (8090) sends everything to <code>srv-primary</code>; the canary
-                (8080) sends 80–97% to srv-web (C1, C2). Cookie affinity on 8140: without a cookie both
-                <code>srv-aff-a</code> and <code>srv-aff-b</code> answer (C3), with a cookie jar every request reaches
-                one server (C4), and the cookies the gateway sets (C5, OBSERVE)
-              </td>
-              <td>No</td>
-            </tr>
-            <tr>
-              <td>D</td>
-              <td>No request is dropped while the canary weights change step by step (D1), the split after each change
-                matches the weights within 10 points (D2), and the weights end at 90:10 (D3)</td>
-              <td>Changes the weights for a while</td>
-            </tr>
-            <tr>
-              <td>E</td>
-              <td>Changes the weights while 100 requests go over keep-alive connections: no in-flight request is cut
-                (E1), no timeout or 4xx/5xx (E2), how many idle connections were closed (E3, OBSERVE), and the temporary
-                servers are removed (E4). See <a href="#inflight">the in-flight question</a></td>
-              <td>Changes the weights and both canary pools for a while</td>
-            </tr>
-            <tr>
-              <td>F</td>
-              <td>With cookie affinity on for the canary: after the weights change to 10:90, a client with the cookie
-                stays on <code>srv-web</code> (F2) and clients without one go about 90% to <code>srv-canary</code> (F3);
-                after 0:100, the client with the cookie moves to <code>srv-canary</code> (F5); weights and affinity are
-                restored (F4). See <a href="#affinity">the F question</a></td>
-              <td>Turns affinity on for <code>hs-pool-web</code> and changes the weights for a while</td>
-            </tr>
-            <tr>
-              <td>G</td>
-              <td>Regex condition options on temporary rules: <code>ignoreCase: false</code> (G1),
-                <code>negate: true</code> including a missing header (G2), both together (G3), <code>negate</code> on a
-                query string including a missing name (G4), and the temporary rules are removed (G9). See <a
-                  href="#matcher">the G question</a>
-              </td>
-              <td>Adds four rules to port 80 for a while</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <h3 id="checks-a">Breakdown of A <a class="hlink" href="#checks-a" aria-label="Link to this heading">#</a></h3>
+      <h3 id="checks-a">A: Advanced rule matching <a class="hlink" href="#checks-a" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-a-steps">Steps <a class="hlink" href="#checks-a-steps" aria-label="Link to this heading">#</a></h4>
       <p>Requests go to port 80 unless a port is given.</p>
       <div class="table-wrap">
         <table>
@@ -644,11 +615,144 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section id="restore">
-      <h2>Does D change the gateway, and does it restore it? <a class="hlink" href="#restore"
-          aria-label="Link to this heading">#</a></h2>
+      <h4 id="checks-a-results">Results (2026-11-30) <a class="hlink" href="#checks-a-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>Every check printed PASS, as the table expects</li>
+        <li>Not in the table: when the template omits <code>ignoreCase</code> and <code>negate</code>, the gateway fills in <code>ignoreCase: true</code> and <code>negate: false</code></li>
+      </ul>
+      <h3 id="checks-b">B: WAF <a class="hlink" href="#checks-b" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-b-results">Results (2026-11-30) <a class="hlink" href="#checks-b-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>The User-Agent rule (<code>BlockDemoUA</code>) returned 403 on all eight listeners</li>
+      </ul>
+      <h3 id="checks-c">C: Counts <a class="hlink" href="#checks-c" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-c-steps">Steps <a class="hlink" href="#checks-c-steps" aria-label="Link to this heading">#</a></h4>
+      <p>N defaults to 100.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Check</th>
+              <th scope="col">What it checks</th>
+              <th scope="col">Request</th>
+              <th scope="col">Expected result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>C1</td>
+              <td>Priority-based pool selection</td>
+              <td>N requests to port 8090</td>
+              <td>All reach <code>srv-primary</code></td>
+            </tr>
+            <tr>
+              <td>C2</td>
+              <td>Canary weights (90:10)</td>
+              <td>N requests to port 8080</td>
+              <td><code>srv-web</code> gets 80–97%</td>
+            </tr>
+            <tr>
+              <td>C3</td>
+              <td>Cookie affinity, no cookie</td>
+              <td>N requests to port 8140 without a cookie</td>
+              <td>Both <code>srv-aff-a</code> and <code>srv-aff-b</code> answer</td>
+            </tr>
+            <tr>
+              <td>C4</td>
+              <td>Cookie affinity, with the cookie</td>
+              <td>N requests to port 8140, sending back the cookie received</td>
+              <td>All reach the same server</td>
+            </tr>
+            <tr>
+              <td>C5</td>
+              <td>Cookies the gateway sets</td>
+              <td>One request to port 8140</td>
+              <td>OBSERVE: prints the <code>Set-Cookie</code> names and attributes (no pass or fail)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h4 id="checks-c-results">Results (2026-11-30, 2026-12-01) <a class="hlink" href="#checks-c-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>Port 8090 went all to <code>srv-primary</code>; port 8080 sent about 90% to <code>srv-web</code></li>
+        <li>On port 8140, 100 requests without a cookie went 51 to <code>srv-aff-a</code> and 49 to <code>srv-aff-b</code>; 100 requests sending the cookie back all reached one server</li>
+        <li>The gateway sets only <code>ApplicationGatewayAffinity=&lt;32 hex digits&gt;; Path=/</code> (no <code>Secure</code> over HTTP). Sending the issued value back reaches the same server, also through another gateway instance, with no <code>Set-Cookie</code>. A value the gateway did not issue is treated like no cookie. The cookie is forwarded to the backend unchanged</li>
+      </ul>
+      <h3 id="checks-d">D: Changing the canary weights <a class="hlink" href="#checks-d" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-d-steps">Steps <a class="hlink" href="#checks-d-steps" aria-label="Link to this heading">#</a></h4>
+      <p>The request checks (D1–D3) run only when <code>CANARY_STEPS</code> is set; the connection checks (D0, D4–D7) only with <code>INFLIGHT=1</code>. "Requests" are new requests that arrive while the weights change; "Connections" are requests in progress and keep-alive connections open at the moment of the change.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Target</th>
+              <th scope="col">Check</th>
+              <th scope="col">What it checks</th>
+              <th scope="col">Request</th>
+              <th scope="col">Expected result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Setup</td>
+              <td>D0</td>
+              <td>Setup</td>
+              <td>Add slow servers (<code>SLOW_DELAY_MS</code>) to both canary pools</td>
+              <td>The slow servers answer on port 8080</td>
+            </tr>
+            <tr>
+              <td>Requests</td>
+              <td>D1</td>
+              <td>No request fails during an update</td>
+              <td>Set each weight in <code>CANARY_STEPS</code> in turn, sending requests to ports 8080 and 80 throughout</td>
+              <td>No failed request on either port</td>
+            </tr>
+            <tr>
+              <td>Requests</td>
+              <td>D2</td>
+              <td>The split after a change</td>
+              <td>Wait <code>SETTLE</code> seconds after each change, then N requests to port 8080</td>
+              <td>The share of <code>srv-web</code> is within ±10 points of the weights</td>
+            </tr>
+            <tr>
+              <td>Connections</td>
+              <td>D4</td>
+              <td>In-flight requests</td>
+              <td>Send 100 requests to port 8080 over keep-alive connections and set the weights to 70:30 meanwhile</td>
+              <td>No request waiting for its response is cut</td>
+            </tr>
+            <tr>
+              <td>Connections</td>
+              <td>D5</td>
+              <td>Timeouts and errors</td>
+              <td>The same requests as D4</td>
+              <td>No timeout and no 4xx/5xx</td>
+            </tr>
+            <tr>
+              <td>Connections</td>
+              <td>D6</td>
+              <td>Idle connections</td>
+              <td>The same requests as D4</td>
+              <td>OBSERVE: prints how many idle connections the update closed (timing-dependent, so no pass or fail)</td>
+            </tr>
+            <tr>
+              <td>Cleanup</td>
+              <td>D3</td>
+              <td>Restored</td>
+              <td>Read the weights after the final 90:10</td>
+              <td>90:10</td>
+            </tr>
+            <tr>
+              <td>Cleanup</td>
+              <td>D7</td>
+              <td>Cleanup</td>
+              <td>Remove the slow servers and set 90:10 again</td>
+              <td>Pools, VMs and NICs are as before</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h4 id="restore">How the request checks change the gateway and restore it <a class="hlink" href="#restore" aria-label="Link to this heading">#</a></h4>
       <p>D changes only the weights of <code>canaryMap</code> / <code>canary-split</code> on the live gateway.
         <code>main.bicep</code> stays at 90:10, and the script sets 90:10 again when it exits, also after a failure. If
         it cannot, it says so; run <code>deploy.sh</code> again to bring the configuration back to the template.
@@ -671,25 +775,32 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       </ol>
       <p>Before changing anything, D reads the weights. If <code>canary-split</code> does not have <code>pool-web</code>
         and <code>pool-canary</code>, it stops with D0 FAIL and changes nothing.</p>
-    </section>
-
-    <section id="inflight">
-      <h2>What happens to in-flight requests and open connections during an update? <a class="hlink" href="#inflight"
-          aria-label="Link to this heading">#</a></h2>
-      <p>D's monitor opens a new connection per request, so it says nothing about connections that are already open. E
+      <p>D does not use the Azure CLI for this. On November 30, 2026, a no-op Azure CLI 2.93.0 update on the real gateway
+        (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule,
+        yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum
+        healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to
+        <code>srv-canary</code> until <code>deploy.sh</code> ran again.
+      </p>
+      <figure class="e2e-fig" data-fig="cli"></figure>
+      <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code>
+        commands do not show the weights or priority pools either. To read the whole configuration, use
+        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.
+      </p>
+      <h4 id="inflight">What the connection checks do to in-flight requests and open connections <a class="hlink" href="#inflight" aria-label="Link to this heading">#</a></h4>
+      <p>The monitor in D's request checks opens a new connection per request, so it says nothing about connections that are already open. D's connection checks
         (<code>INFLIGHT=1</code>) sends 100 requests over 10 keep-alive connections (10 each) while the weights change
         to 70:30 and back to 90:10. So that responses are still on their way while the update runs, it adds a slow
         server to each canary pool for the duration. <code>SLOW_DELAY_MS</code> sets how long it takes (default 3,000
         ms).</p>
       <figure class="e2e-fig" data-fig="inflight"></figure>
       <p>A pool member is an address only; its port comes from the pool's HTTP settings (<code>hs-pool-web</code>,
-        8080). So E adds a second private IP to the existing NICs of VM 1 and VM 2 and redirects port 8080 of that IP to
+        8080). So D adds a second private IP to the existing NICs of VM 1 and VM 2 and redirects port 8080 of that IP to
         a temporary slow server (<code>srv-slow-web</code> on VM 1, <code>srv-slow-canary</code> on VM 2, both on port
         8095). The existing <code>srv-slow</code> used by ports 8120 and 8130 is left alone. At the end it removes the
         pool members, the redirects, and the extra IPs, in that order. <code>pool-web</code> is also port 80's default
-        pool, so during E half of port 80's default requests take 3 seconds too. While the IPs were added to the NICs,
+        pool, so during D half of port 80's default requests take 3 seconds too. While the IPs were added to the NICs,
         no existing request (ports 8080 and 80) failed.</p>
-      <p>Three runs on November 30, 2026: the first by hand, the second and third as E. The third used 15-second
+      <p>Three runs on November 30, 2026: the first by hand, the second and third as D. The third used 15-second
         responses (<code>SLOW_DELAY_MS=15000</code>).</p>
       <div class="table-wrap">
         <table>
@@ -735,41 +846,45 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
       <p>So a weight change has no time during which the service is down. But connections that are idle at the update
         are closed, so a client that reuses such a connection and does not retry gets one error for its next request on
         it. Browsers and many HTTP libraries retry idempotent requests such as GET on their own, so users probably do
-        not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by E.
+        not see it. This was checked only with Python's <code>http.client</code> (which does not retry), as used by D.
       </p>
-    </section>
-
-    <section id="affinity">
-      <h2>What does F check about weighted selection and cookie affinity? <a class="hlink" href="#affinity"
-          aria-label="Link to this heading">#</a></h2>
+      <h4 id="checks-d-results">Results (2026-11-30) <a class="hlink" href="#checks-d-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>70:30 → 50:50 → 0:100 → 90:10 dropped no request: 2,240 requests each to ports 8080 and 80 from VM 1, 0 failures</li>
+        <li>Each update took 24–56 s, and the split changed before the update finished</li>
+        <li>In-flight requests are not cut. Responses on their way finish and carry <code>Connection: close</code>. Responses that took 15 s also finished</li>
+        <li>Idle keep-alive connections are closed without notice, so a client that does not retry gets one error on its next request (see <a href="#inflight">in-flight requests and connections</a>)</li>
+      </ul>
+      <h3 id="checks-e">E: Weights and cookie affinity <a class="hlink" href="#checks-e" aria-label="Link to this heading">#</a></h3>
+      <h4 id="affinity">Steps <a class="hlink" href="#affinity" aria-label="Link to this heading">#</a></h4>
       <p>Learn's advanced load balancing page says that with cookie-based affinity on, weighted pool selection issues a
         pool cookie (<code>ApplicationGatewayPoolAffinity</code>) that keeps an existing session on its pool, so a
         weight change affects new sessions only. A weight of 0 is the exception: it invalidates that pool's cookie, and
-        its clients are reassigned by the remaining weights. F (<code>POOL_AFFINITY=1</code>) checks both on the canary:
+        its clients are reassigned by the remaining weights. E (<code>POOL_AFFINITY=1</code>) checks both on the canary:
       </p>
       <figure class="e2e-fig" data-fig="affinity"></figure>
       <ol>
-        <li>It reads the weights; if they are not 90:10, it stops with F0 FAIL and changes nothing.</li>
+        <li>It reads the weights; if they are not 90:10, it stops with E0 FAIL and changes nothing.</li>
         <li>It turns <code>cookieBasedAffinity</code> on for <code>hs-pool-web</code>, the backend settings both
-          <code>canary-split</code> pools use (<code>az rest</code>, If-Match, as in D and E).
+          <code>canary-split</code> pools use (<code>az rest</code>, If-Match, as in D).
         </li>
         <li>Client X keeps a cookie jar and sends requests to port 8080 until one reaches <code>srv-web</code> (up to 20
-          tries, a new jar after each miss). F1 (OBSERVE) lists the cookies X got.</li>
-        <li>It sets the weights to 10:90. F2: X's requests, with the cookie, all still reach <code>srv-web</code>. F3:
+          tries, a new jar after each miss). E1 (OBSERVE) lists the cookies X got.</li>
+        <li>It sets the weights to 10:90. E2: X's requests, with the cookie, all still reach <code>srv-web</code>. E3:
           requests without a cookie reach <code>srv-canary</code> 80–97% of the time, as in C2.</li>
-        <li>It sets the weights to 0:100. F5: X's requests, with the cookie, all reach <code>srv-canary</code>.</li>
-        <li>It sets 90:10 and turns affinity off again; the exit handler does the same after a failure. F4 checks both.
+        <li>It sets the weights to 0:100. E5: X's requests, with the cookie, all reach <code>srv-canary</code>.</li>
+        <li>It sets 90:10 and turns affinity off again; the exit handler does the same after a failure. E4 checks both.
         </li>
       </ol>
-      <p>While F runs, port 80's default pool (<code>pool-web</code>, which also uses <code>hs-pool-web</code>) has
+      <p>While E runs, port 80's default pool (<code>pool-web</code>, which also uses <code>hs-pool-web</code>) has
         affinity on too. Port 8140 is a separate, permanent environment with affinity on (checked by C3–C5 without
         changing anything).</p>
-      <p>Results on 2026-12-01 (over phone tethering): X received two cookies,
+      <p>Results on 2026-12-01: X received two cookies,
         <code>ApplicationGatewayPoolAffinity</code> (the pool) and <code>ApplicationGatewayAffinity</code> (the server).
         At 10:90, X stayed on <code>srv-web</code> for 100 of 100 requests while requests without a cookie went 90 to
         <code>srv-canary</code> and 10 to <code>srv-web</code>; at 0:100, X went to <code>srv-canary</code> for 100 of
-        100. The first version of F checked F2 at 0:100, expected X to stay on <code>srv-web</code>, and failed (100 of
-        100 went to <code>srv-canary</code>), which is the weight-0 rule above; F was then changed to the steps listed
+        100. The first version of E checked E2 at 0:100, expected X to stay on <code>srv-web</code>, and failed (100 of
+        100 went to <code>srv-canary</code>), which is the weight-0 rule above; E was then changed to the steps listed
         here.
       </p>
       <p>On port 8140, sending the cookie by hand (<code>curl -H 'Cookie: ApplicationGatewayAffinity=…'</code>) showed
@@ -802,129 +917,81 @@ PASS 36  FAIL 0  OBSERVE 0</code></pre>
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section id="matcher">
-      <h2>What does G check about ignoreCase and negate? <a class="hlink" href="#matcher"
-          aria-label="Link to this heading">#</a></h2>
-      <p>The demo's regex conditions leave out <code>ignoreCase</code> and <code>negate</code>, and the gateway fills in
-        <code>ignoreCase: true</code> and <code>negate: false</code>. The SDK reference describes the two options in one
-        sentence each and does not say whether a request without the header matches a negated condition. G
-        (<code>MATCHER=1</code>) adds four rules to port 80's map for a while, each limited to its own path, and sends
-        requests to them. A match goes to <code>srv-api-v2</code>; no match falls to the default <code>srv-web</code>.
-      </p>
-      <figure class="e2e-fig" data-fig="matcher"></figure>
-      <p>Results on 2026-12-01 (over phone tethering), as in the table: with <code>ignoreCase: false</code> the
-        condition is case-sensitive. With <code>negate: true</code> it matches when the pattern does not, and a request
-        without the header or query name matches too. <code>negate</code> turns around the result after
-        <code>ignoreCase</code>: <code>ABC</code> is not matched by <code>/g-neg</code> (case ignored, so the pattern
-        matches) but is matched by <code>/g-negcs</code>. G removes the rules at the end (G9), also after a failure,
-        through the same exit handler as D–F. If G0 fails because G's rules are already there, an earlier run was cut
-        off before it could remove them; run <code>deploy.sh</code> again.
-      </p>
-    </section>
-
-    <section id="cli">
-      <h2>Why not change the weights with the Azure CLI? <a class="hlink" href="#cli"
-          aria-label="Link to this heading">#</a></h2>
-      <p>Every <code>az network application-gateway</code> command in Azure CLI 2.93.0 uses API version 2026-01-01 or
-        older. That is older than the 2026-03-01 that advanced load balancing needs, and the CLI's schema has no
-        weights, priority pools, or <code>serverSelectionAlgorithm</code>. The CLI's update commands also GET the whole
-        gateway and PUT it back, so settings missing from the schema are dropped from the PUT.</p>
-      <figure class="e2e-fig" data-fig="cli"></figure>
-      <p>On November 30, 2026, a no-op update on the real gateway
-        (<code>advanced-routing-map rule update ... --priority 10</code>, the same value) changed only the canary rule,
-        yet it removed every multi-pool setting on the gateway: the canary weights, the priority pools and minimum
-        healthy percentage, and Least Connections on <code>pool-lc</code>. Port 8080 then sent everything to
-        <code>srv-canary</code> until <code>deploy.sh</code> ran again.
-      </p>
-      <p class="note">Do not use the CLI to change this demo's gateway. Its <code>show</code> and <code>list</code>
-        commands do not show the weights or priority pools either. To read the whole configuration, use
-        <code>az rest --method get --url ".../applicationGateways/&lt;name&gt;?api-version=2026-03-01"</code>.
-      </p>
-    </section>
-
-    <section id="drops">
-      <h2>Why does D1 fail, or ERR show up in the counts? <a class="hlink" href="#drops"
-          aria-label="Link to this heading">#</a></h2>
-      <p>D1 counts failures among the requests sent from the machine that runs <code>e2e.sh</code>. If connections are
-        dropped between that machine and the gateway, D1 fails for reasons unrelated to the weight change. The
-        <code>code=ERR</code> entries in C2 and D2 have the same cause.
-      </p>
-      <p>On November 30, 2026, a Mac on a home network saw about 11% of connections time out on every port (80, 8080,
-        8110), with no change at all. One run at a time, 2 × 200 requests per port:</p>
+      <h4 id="checks-e-results">Results (2026-12-01) <a class="hlink" href="#checks-e-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>With affinity on for <code>hs-pool-web</code>, a client gets <code>ApplicationGatewayPoolAffinity</code> as well</li>
+        <li>After 10:90, a client with the cookie stayed on <code>srv-web</code> (100 of 100); requests without a cookie went 90% to <code>srv-canary</code></li>
+        <li>After 0:100, the client with the cookie moved to <code>srv-canary</code> too (100 of 100). Weight 0 invalidates the pool cookie (see <a href="#affinity">the E section</a>)</li>
+      </ul>
+      <h3 id="checks-f">F: ignoreCase and negate <a class="hlink" href="#checks-f" aria-label="Link to this heading">#</a></h3>
+      <h4 id="checks-f-steps">Steps <a class="hlink" href="#checks-f-steps" aria-label="Link to this heading">#</a></h4>
+      <p>Runs only with <code>MATCHER=1</code>. It adds four temporary rules on port 80; a match reaches <code>srv-api-v2</code>, no match reaches <code>srv-web</code>.</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th scope="col">From</th>
-              <th scope="col">:80</th>
-              <th scope="col">:8080</th>
-              <th scope="col">:8110</th>
+              <th scope="col">Check</th>
+              <th scope="col">What it checks</th>
+              <th scope="col">Request</th>
+              <th scope="col">Expected result</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Mac on the home network (two runs)</td>
-              <td>44 / 400, 44 / 400</td>
-              <td>44 / 400, 44 / 400</td>
-              <td>45 / 400, 44 / 400</td>
+              <td>F1a, F1b</td>
+              <td><code>ignoreCase: false</code></td>
+              <td><code>/g-case</code> with <code>X-G: abc</code> and <code>X-G: ABC</code></td>
+              <td>Only <code>abc</code> matches (<code>srv-api-v2</code>); <code>ABC</code> reaches <code>srv-web</code></td>
             </tr>
             <tr>
-              <td>The same Mac over phone tethering</td>
-              <td>0 / 400</td>
-              <td>0 / 400</td>
-              <td>0 / 400</td>
+              <td>F2a〜F2d</td>
+              <td><code>negate: true</code></td>
+              <td><code>/g-neg</code> with <code>X-G: xyz</code>, <code>abc</code>, <code>ABC</code>, and no header</td>
+              <td><code>xyz</code> and no header match; <code>abc</code> and <code>ABC</code> do not (case is ignored by default)</td>
             </tr>
             <tr>
-              <td>VM 1 in Azure</td>
-              <td>0 / 400</td>
-              <td>0 / 400</td>
-              <td>0 / 400</td>
+              <td>F3a, F3b</td>
+              <td>Both together</td>
+              <td><code>/g-negcs</code> with <code>X-G: ABC</code> and <code>X-G: abc</code></td>
+              <td><code>ABC</code> matches and <code>abc</code> does not; <code>negate</code> applies after <code>ignoreCase</code></td>
+            </tr>
+            <tr>
+              <td>F4a〜F4c</td>
+              <td><code>negate</code> on a query</td>
+              <td><code>/g-negq?g=xyz</code>, <code>?g=abc</code>, and no query</td>
+              <td><code>xyz</code> and no query match; <code>abc</code> does not</td>
+            </tr>
+            <tr>
+              <td>F9</td>
+              <td>Cleanup</td>
+              <td>Read the gateway after removing the temporary rules</td>
+              <td>None of F's rules or condition sets is left</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>Over tethering the same Mac (with Defender network protection and Global Secure Access still running) had no
-        failures, and neither did VM 1 in Azure. So the connections were dropped on that home network's path, not by the
-        gateway or the Mac.</p>
-      <p>The likely cause is how that line shares IPv4. It uses MAP-E (IPv4 shared over IPv6), and the source ports the
-        gateway saw were limited to 240 (the middle two hex digits fixed). Sending 600 requests in a row, one per local
-        source port, showed failures in clusters: the first began once this test had used 219 of the ports, and they
-        repeated about every 250 requests (24 failures in all), with no relation to the local port number. They began
-        before 240 probably because other devices and apps on the same line share the same 240 ports.
-        <code>e2e.sh</code> opens a new TCP connection for every request, so the 240 ports can run out while closed
-        connections are still held in the router's translation table, and new connections are dropped. The router's
-        table was not inspected, so this is an explanation consistent with what was observed, not a confirmed cause.
+      <h4 id="matcher">What F checks about ignoreCase and negate <a class="hlink" href="#matcher" aria-label="Link to this heading">#</a></h4>
+      <p>The demo's regex conditions leave out <code>ignoreCase</code> and <code>negate</code>, and the gateway fills in
+        <code>ignoreCase: true</code> and <code>negate: false</code>. The SDK reference describes the two options in one
+        sentence each and does not say whether a request without the header matches a negated condition. F
+        (<code>MATCHER=1</code>) adds four rules to port 80's map for a while, each limited to its own path, and sends
+        requests to them. A match goes to <code>srv-api-v2</code>; no match falls to the default <code>srv-web</code>.
       </p>
-      <p>For a reliable D result, run D from inside Azure (next question) or from a network without such a limit. On the
-        same day, a monitor on VM 1 in Azure sent 2,240 requests each to ports 8080 and 80 during the four weight
-        changes, and none failed. Running D on the same Mac over tethering, all 44 checks passed and D2 had no
-        <code>ERR</code>; from the home network, D1 failed once (one connection timeout) and each D2 count had 4–5
-        <code>ERR</code>.
+      <figure class="e2e-fig" data-fig="matcher"></figure>
+      <p>Results on 2026-12-01, as in the table: with <code>ignoreCase: false</code> the
+        condition is case-sensitive. With <code>negate: true</code> it matches when the pattern does not, and a request
+        without the header or query name matches too. <code>negate</code> turns around the result after
+        <code>ignoreCase</code>: <code>ABC</code> is not matched by <code>/g-neg</code> (case ignored, so the pattern
+        matches) but is matched by <code>/g-negcs</code>. F removes the rules at the end (F9), also after a failure,
+        through the same exit handler as D–E. If F0 fails because F's rules are already there, an earlier run was cut
+        off before it could remove them; run <code>deploy.sh</code> again.
       </p>
+      <h4 id="checks-f-results">Results (2026-12-01) <a class="hlink" href="#checks-f-results" aria-label="Link to this heading">#</a></h4>
+      <ul>
+        <li>Every check printed PASS, as the table expects</li>
+      </ul>
     </section>
 
-    <section id="azure">
-      <h2>How do I run D from inside Azure? <a class="hlink" href="#azure" aria-label="Link to this heading">#</a></h2>
-      <p>The easiest way is Azure Cloud Shell (Bash). It is already signed in and has python3 and curl, so clone the
-        repository and run the script:</p>
-      <pre><code>git clone https://github.com/koudaiii/agw-advanced-routing-demo.git
-cd agw-advanced-routing-demo/deploy
-AGW_PUBLIC_IP=&lt;gateway public IP&gt; CANARY_STEPS="70:30 50:50 0:100" ./e2e.sh</code></pre>
-      <p>A Cloud Shell session ends after a while without input, and D takes 20–40 minutes, so touch the terminal now
-        and then. If the session ends in the middle, the weights may not be back at 90:10. Run the script again with
-        <code>CANARY_STEPS="90:10"</code>, or run <code>deploy.sh</code> again.
-      </p>
-    </section>
-
-    <section id="results">
-      <h2>Where are the results? <a class="hlink" href="#results" aria-label="Link to this heading">#</a></h2>
-      <p>The behavior confirmed on the real gateway is in the README's Notes, with the date (<a
-          href="https://github.com/koudaiii/agw-advanced-routing-demo/blob/main/README.md#notes">README.md</a>): for
-        example, that regex conditions ignore case and that changing the canary weights dropped no request. The expected
-        results are in the lines of <code>e2e.sh</code>, so if the gateway's behavior changes, those lines fail.</p>
-    </section>
 
     <p class="meta">Based on checks on a real gateway as of November 30 and December 1, 2026. Preview features can
       change.</p>

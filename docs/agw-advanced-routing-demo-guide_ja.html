@@ -1216,7 +1216,7 @@ az network application-gateway advanced-routing-set show -g $RG --gateway-name $
         のコマンドは使わないでください。2026-11-30 に、値を変えない <code>advanced-routing-map rule update</code> (同じ優先度)
         を実行しただけで、ゲートウェイの複数プールの設定がすべて消え、<code>deploy.sh</code> を再実行するまで 8080 番の要求はすべて <code>srv-canary</code> に送られました
         (#148)。ゲートウェイを変えるときは <code>deploy.sh</code> を実行します。負荷分散の設定を読むときは、<code>e2e.sh</code> と同じく API 2026-03-01 を
-        <code>az rest</code> で呼びます (理由は <a href="agw-e2e-faq_ja.html?lang=ja#cli">FAQ</a> を参照)。
+        <code>az rest</code> で呼びます (理由は <a href="agw-e2e-faq_ja.html?lang=ja#restore">FAQ</a> を参照)。
       </p>
       <pre><code>ID=$(az network application-gateway show -g $RG -n $AGW --query id -o tsv)
 az rest --method get --url "https://management.azure.com$ID?api-version=2026-03-01" --query "properties.advancedRoutingMaps"
