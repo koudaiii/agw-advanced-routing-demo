@@ -1037,8 +1037,8 @@ DynamicUser=yes</code></pre>
       <h3 id="agw-2">4.2 動作確認 <a class="hlink" href="#agw-2" aria-label="この見出しへのリンク">#</a></h3>
       <p>確認は <code>deploy/test.sh</code> と <code>deploy/canary-check.sh</code> で行います。</p>
       <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./test.sh
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8080 ./canary-check.sh /app/home 100</code></pre>
-      <p><code>AGW_PUBLIC_IP</code> には、Application Gateway のパブリック IP アドレス (例: <code>203.0.113.10</code>) を、ポートを付けずに指定します。<code>deploy.sh</code> が最後に表示します。あとから確かめるときは <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code> を実行します。<code>canary-check.sh</code> と <code>lb-check.sh</code> では、送り先のポートを <code>PORT</code> で指定します (<code>canary-check.sh</code> の既定は 80)。</p>
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./canary-check.sh canary /app/home 100</code></pre>
+      <p><code>AGW_PUBLIC_IP</code> には、Application Gateway のパブリック IP アドレス (例: <code>203.0.113.10</code>) を、ポートを付けずに指定します。<code>deploy.sh</code> が最後に表示します。あとから確かめるときは <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code> を実行します。<code>canary-check.sh</code> と <code>lb-check.sh</code> は、最初の引数で送り先のリスナー名 (<code>http</code>、<code>canary</code>、<code>priority</code>、<code>flag</code>、<code>rr</code>、<code>rr-slow</code>、<code>lc</code>、<code>affinity</code>) を受け取ります。各リスナーのポートは <code>deploy/listeners.sh</code> の <code>LISTENER_&lt;NAME&gt;_PORT</code> で、<code>main.bicep</code> と同じ値です。ポートが違うゲートウェイでは、環境変数で上書きします (例: <code>LISTENER_CANARY_PORT=9080</code>)。</p>
       <pre><code>Default                HTTP 200  srv-web
 Tenant                 HTTP 200  srv-tenant
 Partner                HTTP 200  srv-partner
@@ -1064,13 +1064,13 @@ Affinity (:8140)       HTTP 200  srv-aff-a     ← または srv-aff-b</code></p
         (VM 1 の <code>srv-standby</code>、8088 番) に切り替わります。<code>canary-check.sh</code> は応答ヘッダーの
         <code>x-backend-srv</code> を数え、サーバー名で表示します。
       </p>
-      <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8090 ./canary-check.sh /app/home 100   # 正常時
+      <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./canary-check.sh priority /app/home 100   # 正常時
 # VM 2 の srv-primary を停止し、2〜3 分待つ
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8090 ./canary-check.sh /app/home 100   # 停止後
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./canary-check.sh priority /app/home 100   # 停止後
 # VM 2 の srv-primary を起動し、2〜3 分待つ
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl start agw-srv@srv-primary"
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8090 ./canary-check.sh /app/home 100   # 復旧後</code></pre>
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./canary-check.sh priority /app/home 100   # 復旧後</code></pre>
       <p>期待結果 (例):</p>
       <pre><code>正常時   100 件すべて srv-primary (VM 2)
 停止後   100 件すべて srv-standby (VM 1)
@@ -1104,9 +1104,9 @@ X-Feature: NEW    x-backend-srv: srv-flag-off  (オフ)</code></pre>
         <code>srv-slow</code> (3 秒待つ) と <code>srv-fast</code> の Round Robin で、約半分の要求が待たされます。8130 は同じ 2 台の Least
         Connections で、新しい要求は遅いサーバーを避けます。<code>x-backend-srv</code> には応答したサーバーが出ます。
       </p>
-      <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8110 ./lb-check.sh /app/home 100 6
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8120 ./lb-check.sh /app/home 100 6
-AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; PORT=8130 ./lb-check.sh /app/home 100 6</code></pre>
+      <pre><code>AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./lb-check.sh rr /app/home 100 6
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./lb-check.sh rr-slow /app/home 100 6
+AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; ./lb-check.sh lc /app/home 100 6</code></pre>
       <table>
         <thead>
           <tr>
@@ -1351,14 +1351,14 @@ if (req.method === &quot;OPTIONS&quot; &amp;&amp; req.headers[&quot;access-contr
             <td>8</td>
             <td>カナリア (ポート 8080)</td>
             <td>「カナリア (ポート 8080)」→ 重み付けの予測 (90:10)</td>
-            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; PORT=8080 ./canary-check.sh /app/home 100</code> → srv-web 約 90 件、srv-canary 約 10 件
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./canary-check.sh canary /app/home 100</code> → srv-web 約 90 件、srv-canary 約 10 件
               (実機確認: 91 / 9)</td>
           </tr>
           <tr>
             <td>9</td>
             <td>優先度ベース (ポート 8090)</td>
             <td>「優先度 (ポート 8090)」→ Primary (VM 2) が正常なら Primary、停止していれば Standby (VM 1)</td>
-            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; PORT=8090 ./canary-check.sh /app/home 100</code> → 正常時は srv-primary (VM 2)。VM 2 の
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./canary-check.sh priority /app/home 100</code> → 正常時は srv-primary (VM 2)。VM 2 の
               <code>agw-srv@srv-primary</code> を止めて 2〜3 分後は srv-standby (VM 1)。影響は 8090 番だけ。確認後は起動して戻す
             </td>
           </tr>
@@ -1374,7 +1374,7 @@ if (req.method === &quot;OPTIONS&quot; &amp;&amp; req.headers[&quot;access-contr
             <td>サーバー選択 (ポート 8110 / 8120 / 8130)</td>
             <td>「Round Robin (ポート 8110)」「Round Robin 遅いサーバーあり (ポート 8120)」「Least Connections (ポート 8130)」→
               テスト要求で、サーバーごとの件数と平均の時間、全体の所要時間を見る</td>
-            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; PORT=8130 ./lb-check.sh /app/home 100 6</code> → srv-slow は 10 件以下。8120
+            <td><code>AGW_PUBLIC_IP=&lt;IP&gt; ./lb-check.sh lc /app/home 100 6</code> → srv-slow は 10 件以下。8120
               では約半分で、所要時間がずっと長い</td>
           </tr>
           <tr>
@@ -1432,7 +1432,7 @@ if (req.method === &quot;OPTIONS&quot; &amp;&amp; req.headers[&quot;access-contr
           </tr>
           <tr>
             <td>8080 の割合が 90:10 にならない</td>
-            <td>件数が少ないと期待値から外れる。<code>./canary-check.sh /app/home 100</code> で 100 件以上確認する。マップ <code>canaryMap</code>
+            <td>件数が少ないと期待値から外れる。<code>./canary-check.sh canary /app/home 100</code> で 100 件以上確認する。マップ <code>canaryMap</code>
               のルール <code>canary-split</code> の重みを確認する (ポータルで変更した場合は、<code>deploy.sh</code> で定義に戻る)</td>
           </tr>
           <tr>

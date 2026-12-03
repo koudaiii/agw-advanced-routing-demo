@@ -118,7 +118,7 @@ AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; INFLIGHT=1 ./e2e.s
 AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; INFLIGHT=1 SLOW_DELAY_MS=15000 ./e2e.sh   # E の応答を 15 秒にする
 AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; POOL_AFFINITY=1 ./e2e.sh                  # A〜C と F (10〜15 分)
 AGW_PUBLIC_IP=&lt;ゲートウェイのパブリック IP&gt; MATCHER=1 ./e2e.sh                        # A〜C と G (5〜10 分)</code></pre>
-<p><code>AGW_PUBLIC_IP</code> には、Application Gateway のパブリック IP アドレス (例: <code>203.0.113.10</code>) をポートを付けずに指定します。<code>deploy.sh</code> が最後に表示し、あとからは <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code> で確かめられます。スクリプトがリスナーごとにポート (80、8080、8090、8100、8110〜8140) を付けて送ります。そのほかの設定は環境変数で変えられます。</p>
+<p><code>AGW_PUBLIC_IP</code> には、Application Gateway のパブリック IP アドレス (例: <code>203.0.113.10</code>) をポートを付けずに指定します。<code>deploy.sh</code> が最後に表示し、あとからは <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code> で確かめられます。ポートは、スクリプトがリスナーごとに付けて送ります。値は <code>deploy/listeners.sh</code> の <code>LISTENER_&lt;NAME&gt;_PORT</code> (80、8080、8090、8100、8110〜8140) で、ポートが違うゲートウェイでは環境変数で上書きします (例: <code>LISTENER_CANARY_PORT=9080</code>)。そのほかの設定は環境変数で変えられます。</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">変数</th><th scope="col">既定値</th><th scope="col">意味</th></tr></thead><tbody>
 <tr><td><code>N</code></td><td>100</td><td>C と D2 で、比率を数えるために送る件数</td></tr>
 <tr><td><code>CANARY_STEPS</code></td><td>(なし)</td><td>指定したときだけ D を実行する。<code>web:canary</code> の重みを空白区切りで並べる。最後に必ず 90:10 に戻す</td></tr>

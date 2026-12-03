@@ -73,7 +73,7 @@ az network application-gateway show-backend-health -g rg-agw-advrouting-demo -n 
 cd deploy && AGW_PUBLIC_IP=<public IP printed by deploy.sh> ./test.sh
 ```
 
-`AGW_PUBLIC_IP` is the Application Gateway's public IP address (for example, `203.0.113.10`), without a port. `deploy.sh` prints it at the end; to look it up later, run `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv`. `canary-check.sh` and `lb-check.sh` take the listener port as `PORT` (`canary-check.sh` defaults to 80).
+`AGW_PUBLIC_IP` is the Application Gateway's public IP address (for example, `203.0.113.10`), without a port. `deploy.sh` prints it at the end; to look it up later, run `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv`. `canary-check.sh` and `lb-check.sh` take the listener name as their first argument (`http`, `canary`, `priority`, `flag`, `rr`, `rr-slow`, `lc`, `affinity`). Each listener's port is `LISTENER_<NAME>_PORT` in `deploy/listeners.sh`, the same as `main.bicep`; for a gateway with other ports, override it from the environment (for example, `LISTENER_CANARY_PORT=9080`).
 
 **Expected results** (confirmed on the real gateway; they do not depend on the source IP):
 
@@ -142,8 +142,8 @@ The simulator predicts the same result with the "WAF block" preset. `BlockDemoIp
 ### Canary (port 8080)
 
 ```bash
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8080 ./canary-check.sh /app/home 100   # → about 90 srv-web, 10 srv-canary (measured: 91 / 9)
-cd deploy && AGW_PUBLIC_IP=<IP>      ./canary-check.sh /app/home 100   # → port 80: advanced rules, no split
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh canary /app/home 100   # → about 90 srv-web, 10 srv-canary (measured: 91 / 9)
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh http /app/home 100   # → port 80: advanced rules, no split
 ```
 
 The weights are expected values. With few requests the counts drift from 90 / 10.
@@ -171,7 +171,7 @@ The weights are expected values. With few requests the counts drift from 90 / 10
 
 | State | Expected | How |
 |---|---|---|
-| Normal | All 100 requests to `srv-primary` (VM 2 :8088) | `AGW_PUBLIC_IP=<IP> PORT=8090 ./canary-check.sh /app/home 100` |
+| Normal | All 100 requests to `srv-primary` (VM 2 :8088) | `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100` |
 | `srv-primary` stopped | After about 2–3 minutes, all 100 to `srv-standby` (VM 1 :8088) | Stop with the command below, wait 2–3 minutes |
 | Restored | All 100 back to `srv-primary` | Start with the command below, wait 2–3 minutes |
 
@@ -215,9 +215,9 @@ These ports show how the gateway picks a server inside one pool, and what happen
 | 8130 | `rule-lc` / `pool-lc` (Least Connections) | the same two servers as 8120 | `srv-slow` 10 or fewer, total much shorter than 8120 |
 
 ```bash
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8110 ./lb-check.sh /app/home 100 6
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8120 ./lb-check.sh /app/home 100 6
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8130 ./lb-check.sh /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6
 ```
 
 - Least Connections only differs from Round Robin while the slow server still holds earlier requests. `lb-check.sh` and the simulator's test requests keep 6 open at a time; `canary-check.sh` sends one at a time and cannot show it.

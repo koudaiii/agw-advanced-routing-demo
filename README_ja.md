@@ -66,8 +66,9 @@
 | `deploy/make-cloud-init.sh` / `cloud-init.yaml` | バックエンド VM 1 の初期化データ (`backend/server.js` を埋め込み)。NodeSource から Node.js 26 (現行の LTS) を入れる |
 | `deploy/nodesource-repo.gpg.key` | NodeSource の apt リポジトリの署名鍵。両方の初期化データに埋め込む。指紋 `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4` |
 | `deploy/cloud-init-canary.yaml` | カナリア VM 2 の初期化データ (`backend/pools-canary.conf` から生成) |
-| `deploy/canary-check.sh` | 指定した URI に 100 回連続で送り、`x-backend-srv` からサーバー別の件数と割合を表示します。カナリアは `AGW_PUBLIC_IP=<IP> PORT=8080` |
-| `deploy/lb-check.sh` | 指定した URI に件数分 (既定は同時 6 件) 送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。サーバー選択は `AGW_PUBLIC_IP=<IP> PORT=8110` (`8120`、`8130` も同様) |
+| `deploy/canary-check.sh` | 指定した URI に 100 回連続で送り、`x-backend-srv` からサーバー別の件数と割合を表示します。最初の引数はリスナー名です。カナリアは `./canary-check.sh canary` |
+| `deploy/lb-check.sh` | 指定した URI に件数分 (既定は同時 6 件) 送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。サーバー選択は `./lb-check.sh rr` (`rr-slow`、`lc` も同様) |
+| `deploy/listeners.sh` | リスナーごとのポートの変数 (`LISTENER_<NAME>_PORT`。既定値は `main.bicep` と同じ)。`e2e.sh`、`test.sh`、`canary-check.sh`、`lb-check.sh` が読み込みます |
 | `deploy/test.sh` | シミュレーターのシナリオを curl で実機に送り、応答したサーバーを一覧表示します |
 | `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `AGW_PUBLIC_IP=<IP> ./e2e.sh`。実行のしかたと結果の読み方は [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html) (`docs/agw-e2e-faq_ja.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | ワークショップを進めるためのエージェント スキル (「AI エージェントでワークショップを進める」を参照)。`.claude/skills` はここへのリンクです |
@@ -81,10 +82,10 @@ az login
 cd deploy
 ./deploy.sh
 AGW_PUBLIC_IP=<deploy.sh が表示したパブリック IP> ./test.sh
-AGW_PUBLIC_IP=<ゲートウェイのパブリック IP> PORT=8080 ./canary-check.sh /app/home 100   # ポート 8080 に 100 回送り、サーバー別に数える
+AGW_PUBLIC_IP=<ゲートウェイのパブリック IP> ./canary-check.sh canary /app/home 100   # リスナー canary (ポート 8080) に 100 回送り、サーバー別に数える
 ```
 
-`AGW_PUBLIC_IP` には、Application Gateway のパブリック IP アドレス (例: `203.0.113.10`) を、ポートを付けずに指定します。`deploy.sh` が最後に表示します。あとから確かめるときは `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv` を実行します。`canary-check.sh` と `lb-check.sh` では、送り先のポートを `PORT` で指定します (`canary-check.sh` の既定は 80)。
+`AGW_PUBLIC_IP` には、Application Gateway のパブリック IP アドレス (例: `203.0.113.10`) を、ポートを付けずに指定します。`deploy.sh` が最後に表示します。あとから確かめるときは `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv` を実行します。`canary-check.sh` と `lb-check.sh` は、最初の引数で送り先のリスナー名 (`http`、`canary`、`priority`、`flag`、`rr`、`rr-slow`、`lc`、`affinity`) を受け取ります。各リスナーのポートは `deploy/listeners.sh` の `LISTENER_<NAME>_PORT` で、`main.bicep` と同じ値です。ポートが違うゲートウェイでは、環境変数で上書きします (例: `LISTENER_CANARY_PORT=9080`)。
 
 デプロイには 15〜20 分ほどかかります (Application Gateway の作成と更新に時間がかかるため)。ブラウザーで `http://<ゲートウェイのパブリック IP>/app/home` を開くと、応答したサーバーのページが表示されます。ヘッダーを付ける場合は、curl かブラウザー拡張 (ModHeader など) を使います。
 
@@ -128,7 +129,7 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 
 ルール `rule-priority` (Advanced、優先度 300) がマップ `priorityMap` を使います。マップの中では、全パスに一致するルール `priority-split` が `pool-primary` (VM 2 の `srv-primary`、8088 番、優先度 1) に送ります。`pool-primary` の正常なサーバーが最小正常割合 60% を下回ると、`pool-standby` (VM 1 の `srv-standby`、8088 番、優先度 2) に切り替えます。既定の振り分け先は `pool-standby` です。各プールは 1 台なので、切り替えはプール全体の単位です。
 
-- 確認: `AGW_PUBLIC_IP=<IP> PORT=8090 ./canary-check.sh /app/home 100`
+- 確認: `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100`
 - 停止と復旧 (手動): `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` で VM 2 のサーバー `srv-primary` を止めます。切り替わるまで約 2〜3 分かかります。`systemctl start agw-srv@srv-primary` で戻すと、また `pool-primary` に送られます。このサーバーは 8090 番だけに使われているため、ほかのポートには影響しません。
 - シミュレーターの「テスト要求」は、入力欄の要求 (メソッド、パス、クエリ、ヘッダー。「要求を送信」と同じ) を件数分送り、どのプールのどのサーバーに届いたかを数えます (例: `pool-primary › srv-primary`)。結果は「実機の応答」に表示します。10 秒以内に応答がない要求は、失敗として数えます。
 
@@ -149,9 +150,9 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 | 8130 | `rule-lc` / `pool-lc` | 8120 と同じ 2 台 | Least Connections: 新しい要求は遅いサーバーを避ける |
 
 ```bash
-AGW_PUBLIC_IP=<IP> PORT=8110 ./lb-check.sh /app/home 100 6   # 約半分ずつ。所要時間は短い
-AGW_PUBLIC_IP=<IP> PORT=8120 ./lb-check.sh /app/home 100 6   # srv-slow が約半分。所要時間は約 25 秒以上
-AGW_PUBLIC_IP=<IP> PORT=8130 ./lb-check.sh /app/home 100 6   # srv-slow は 10 件以下。所要時間は 8120 より明らかに短い
+AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6   # 約半分ずつ。所要時間は短い
+AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6   # srv-slow が約半分。所要時間は約 25 秒以上
+AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow は 10 件以下。所要時間は 8120 より明らかに短い
 ```
 
 - `lb-check.sh` は同時に 6 件を保って送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出るため、要求を重ねて送る必要があります。1 件ずつ送る `canary-check.sh` では差が出ません。

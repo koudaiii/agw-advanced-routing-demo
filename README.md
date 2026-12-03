@@ -66,8 +66,9 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 | `deploy/make-cloud-init.sh` / `cloud-init.yaml` | Bootstrap data for backend VM 1 (embeds `backend/server.js`). Installs Node.js 26 (current LTS) from NodeSource |
 | `deploy/nodesource-repo.gpg.key` | Signing key of the NodeSource apt repository, embedded in both bootstrap files. Fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4` |
 | `deploy/cloud-init-canary.yaml` | Bootstrap data for canary VM 2 (generated from `backend/pools-canary.conf`) |
-| `deploy/canary-check.sh` | Sends 100 consecutive requests to one URI and prints the count and share per server from `x-backend-srv`. For the canary use `AGW_PUBLIC_IP=<IP> PORT=8080` |
-| `deploy/lb-check.sh` | Sends N requests to one URI, 6 at a time by default, and prints the count, share, and average time per server, then the total time. For server selection use `AGW_PUBLIC_IP=<IP> PORT=8110` (or `8120`, `8130`) |
+| `deploy/canary-check.sh` | Sends 100 consecutive requests to one URI and prints the count and share per server from `x-backend-srv`. The first argument is the listener; for the canary use `./canary-check.sh canary` |
+| `deploy/lb-check.sh` | Sends N requests to one URI, 6 at a time by default, and prints the count, share, and average time per server, then the total time. For server selection use `./lb-check.sh rr` (or `rr-slow`, `lc`) |
+| `deploy/listeners.sh` | The listener ports, one variable per listener (`LISTENER_<NAME>_PORT`, defaults from `main.bicep`). `e2e.sh`, `test.sh`, `canary-check.sh`, and `lb-check.sh` read it |
 | `deploy/test.sh` | Sends the simulator's scenarios to the real gateway with curl and lists which server answered. |
 | `deploy/e2e.sh` | End-to-end checks on the real gateway for behavior the simulator assumes: rule overlap, case, duplicate headers, path normalization, query strings, WAF on every listener, and pool selection counts. Prints PASS / FAIL / OBSERVE (not yet confirmed). It does not change the gateway: `AGW_PUBLIC_IP=<IP> ./e2e.sh`. How to run it and read the results: [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html) (`docs/agw-e2e-faq.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | Agent skill for running the workshop (see "Running the workshop with an AI agent"). `.claude/skills` links here |
@@ -81,10 +82,10 @@ az login
 cd deploy
 ./deploy.sh
 AGW_PUBLIC_IP=<public IP printed by deploy.sh> ./test.sh
-AGW_PUBLIC_IP=<gateway public IP> PORT=8080 ./canary-check.sh /app/home 100   # 100 requests to port 8080, count per server
+AGW_PUBLIC_IP=<gateway public IP> ./canary-check.sh canary /app/home 100   # 100 requests to listener-canary (port 8080), count per server
 ```
 
-`AGW_PUBLIC_IP` is the Application Gateway's public IP address (for example, `203.0.113.10`), without a port. `deploy.sh` prints it at the end; to look it up later, run `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv`. `canary-check.sh` and `lb-check.sh` take the listener port as `PORT` (`canary-check.sh` defaults to 80).
+`AGW_PUBLIC_IP` is the Application Gateway's public IP address (for example, `203.0.113.10`), without a port. `deploy.sh` prints it at the end; to look it up later, run `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv`. `canary-check.sh` and `lb-check.sh` take the listener name as their first argument (`http`, `canary`, `priority`, `flag`, `rr`, `rr-slow`, `lc`, `affinity`). Each listener's port is `LISTENER_<NAME>_PORT` in `deploy/listeners.sh`, the same as `main.bicep`; for a gateway with other ports, override it from the environment (for example, `LISTENER_CANARY_PORT=9080`).
 
 Deployment takes about 15–20 minutes, because creating and updating an Application Gateway is slow. Open `http://<gateway public IP>/app/home` in a browser to see the page of the server that answered. To add headers, use curl or a browser extension such as ModHeader.
 
@@ -128,7 +129,7 @@ The server of `pool-canary` (`srv-canary`) runs on VM 2 (192.168.1.11), port 808
 
 The rule `rule-priority` (Advanced, priority 300) uses the map `priorityMap`. In the map, the rule `priority-split` matches every path and uses `pool-primary` (`srv-primary` on VM 2, port 8088, priority 1). When the healthy servers of `pool-primary` fall below the minimum healthy percentage of 60%, it switches to `pool-standby` (`srv-standby` on VM 1, port 8088, priority 2). The default target is `pool-standby`. Each pool has one server, so the switch is for the whole pool.
 
-- Check: `AGW_PUBLIC_IP=<IP> PORT=8090 ./canary-check.sh /app/home 100`
+- Check: `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100`
 - Stop and restore by hand: `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` stops the server `srv-primary` on VM 2. The switch takes about 2–3 minutes. `systemctl start agw-srv@srv-primary` restores it, and requests go to `pool-primary` again. The server serves port 8090 only, so the other ports are not affected.
 - The simulator's "Test requests" button sends the request in the form (method, path, query, and headers, the same as "Send request") the chosen number of times and counts which pool and server answered (for example `pool-primary › srv-primary`). The results appear under "Real response". A request with no response within 10 seconds is counted as failed.
 
@@ -149,9 +150,9 @@ These three ports show how the gateway picks a server inside one pool, and what 
 | 8130 | `rule-lc` / `pool-lc` | the same two servers as 8120 | Least Connections: new requests avoid the slow server |
 
 ```bash
-AGW_PUBLIC_IP=<IP> PORT=8110 ./lb-check.sh /app/home 100 6   # about half each, short total time
-AGW_PUBLIC_IP=<IP> PORT=8120 ./lb-check.sh /app/home 100 6   # srv-slow about half, total about 25 s or more
-AGW_PUBLIC_IP=<IP> PORT=8130 ./lb-check.sh /app/home 100 6   # srv-slow 10 or fewer, total much shorter than 8120
+AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6   # about half each, short total time
+AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6   # srv-slow about half, total about 25 s or more
+AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow 10 or fewer, total much shorter than 8120
 ```
 
 - `lb-check.sh` keeps 6 requests open at a time and prints the count, share, and average time per server, then the total time. Least Connections only differs from Round Robin while a slow server still holds earlier requests, so the requests must overlap. `canary-check.sh` sends one at a time and cannot show it.

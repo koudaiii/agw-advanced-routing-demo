@@ -68,7 +68,7 @@ az network application-gateway show-backend-health -g rg-agw-advrouting-demo -n 
 cd deploy && AGW_PUBLIC_IP=<deploy.sh が表示したパブリック IP> ./test.sh
 ```
 
-`AGW_PUBLIC_IP` には、Application Gateway のパブリック IP アドレス (例: `203.0.113.10`) を、ポートを付けずに指定します。`deploy.sh` が最後に表示します。あとから確かめるときは `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv` を実行します。`canary-check.sh` と `lb-check.sh` では、送り先のポートを `PORT` で指定します (`canary-check.sh` の既定は 80)。
+`AGW_PUBLIC_IP` には、Application Gateway のパブリック IP アドレス (例: `203.0.113.10`) を、ポートを付けずに指定します。`deploy.sh` が最後に表示します。あとから確かめるときは `az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv` を実行します。`canary-check.sh` と `lb-check.sh` は、最初の引数で送り先のリスナー名 (`http`、`canary`、`priority`、`flag`、`rr`、`rr-slow`、`lc`、`affinity`) を受け取ります。各リスナーのポートは `deploy/listeners.sh` の `LISTENER_<NAME>_PORT` で、`main.bicep` と同じ値です。ポートが違うゲートウェイでは、環境変数で上書きします (例: `LISTENER_CANARY_PORT=9080`)。
 
 **期待結果** (実機で確認済み。送信元 IP には依存しません):
 
@@ -137,8 +137,8 @@ curl -i http://<ゲートウェイのパブリック IP>/app/home               
 ### カナリア (ポート 8080)
 
 ```bash
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8080 ./canary-check.sh /app/home 100   # → srv-web 約 90 件、srv-canary 約 10 件 (実機確認: 91 / 9)
-cd deploy && AGW_PUBLIC_IP=<IP>      ./canary-check.sh /app/home 100   # → ポート 80: 高度なルール、振り分けなし
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh canary /app/home 100   # → srv-web 約 90 件、srv-canary 約 10 件 (実機確認: 91 / 9)
+cd deploy && AGW_PUBLIC_IP=<IP> ./canary-check.sh http /app/home 100   # → ポート 80: 高度なルール、振り分けなし
 ```
 
 重みは期待値です。件数が少ないと 90 / 10 からずれます。
@@ -166,7 +166,7 @@ cd deploy && AGW_PUBLIC_IP=<IP>      ./canary-check.sh /app/home 100   # → ポ
 
 | 状態 | 期待 | 手順 |
 |---|---|---|
-| 正常 | 100 件すべて `srv-primary` (VM 2 の 8088 番) | `AGW_PUBLIC_IP=<IP> PORT=8090 ./canary-check.sh /app/home 100` |
+| 正常 | 100 件すべて `srv-primary` (VM 2 の 8088 番) | `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100` |
 | `srv-primary` 停止 | 約 2〜3 分後、100 件すべて `srv-standby` (VM 1 の 8088 番) | 下のコマンドで停止し、2〜3 分待つ |
 | 復旧 | 100 件すべて `srv-primary` に戻る | 下のコマンドで起動し、2〜3 分待つ |
 
@@ -210,9 +210,9 @@ curl -s -D - -o /dev/null -H "X-Feature: new" http://<ゲートウェイのパ�
 | 8130 | `rule-lc` / `pool-lc` (Least Connections) | 8120 と同じ 2 台 | `srv-slow` が 10 件以下。所要時間は 8120 より明らかに短い |
 
 ```bash
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8110 ./lb-check.sh /app/home 100 6
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8120 ./lb-check.sh /app/home 100 6
-cd deploy && AGW_PUBLIC_IP=<IP> PORT=8130 ./lb-check.sh /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6
+cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6
 ```
 
 - Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出ます。`lb-check.sh` とシミュレーターのテスト要求は、同時に 6 件を保って送ります。1 件ずつ送る `canary-check.sh` では差が出ません。

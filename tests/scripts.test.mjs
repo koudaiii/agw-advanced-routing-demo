@@ -195,3 +195,15 @@ test("e2e.sh has no listener port numbers in its commands", () => {
     /watch_\w+ "\$t0" \d/.test(l));
   assert.deepEqual(bad.map(([n, l]) => `${n}: ${l.trim()}`), []);
 });
+
+// The pages show the check commands with a listener name, the way the scripts take it, and no PORT= before them.
+// (PORT= elsewhere is backend/server.js's own setting.)
+for (const page of pages) {
+  test(`${page} passes a listener name, not PORT, to the check scripts`, () => {
+    const src = readFileSync(new URL(page, root), "utf8");
+    assert.doesNotMatch(src, /(?<![A-Z_])PORT=\S+\s+\.\/(canary-check|lb-check)\.sh/);
+    for (const m of src.matchAll(/\.\/(canary-check|lb-check)\.sh ([^\s`<]+)/g)) {
+      assert.ok(LISTENERS.includes(m[2]), `${m[0]} in ${page}`);
+    }
+  });
+}

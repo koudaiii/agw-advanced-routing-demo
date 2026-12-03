@@ -416,8 +416,9 @@ AGW_PUBLIC_IP=&lt;gateway public IP&gt; POOL_AFFINITY=1 ./e2e.sh                
 AGW_PUBLIC_IP=&lt;gateway public IP&gt; MATCHER=1 ./e2e.sh                        # A–C and G (5–10 minutes)</code></pre>
       <p><code>AGW_PUBLIC_IP</code> is the Application Gateway's public IP address (for example,
         <code>203.0.113.10</code>), without a port. <code>deploy.sh</code> prints it at the end; to look it up later, run
-        <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code>. The script adds each listener's port (80, 8080, 8090, 8100,
-        8110–8140). Other settings are environment variables.</p>
+        <code>az network public-ip show -g rg-agw-advrouting-demo -n agwdemo-agw-pip --query ipAddress -o tsv</code>. The script adds each listener's port, from <code>LISTENER_&lt;NAME&gt;_PORT</code> in
+        <code>deploy/listeners.sh</code> (80, 8080, 8090, 8100, 8110–8140); for a gateway with other ports, override it
+        from the environment (for example, <code>LISTENER_CANARY_PORT=9080</code>). Other settings are environment variables.</p>
       <div class="table-wrap">
         <table>
           <thead>
