@@ -25,7 +25,7 @@
 set -uo pipefail
 : "${AGW_PUBLIC_IP:?Set AGW_PUBLIC_IP to the Application Gateway public IP address, without a port (deploy.sh prints it at the end)}"
 case "$AGW_PUBLIC_IP" in *:*)
-  echo "AGW_PUBLIC_IP takes the IP address only ($AGW_PUBLIC_IP has a port); the scripts add the port (canary-check.sh and lb-check.sh take it as PORT=)" >&2
+  echo "AGW_PUBLIC_IP takes the IP address only ($AGW_PUBLIC_IP has a port); the scripts take the port from the listener (LISTENER_<NAME>_PORT in listeners.sh)" >&2
   exit 2 ;;
 esac
 N="${N:-100}"

@@ -2,14 +2,40 @@
 // The old name FRONTEND did not say what to put in it, nor in which form.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
 
-function run(script, env = {}) {
+function run(script, env = {}, args = []) {
   const clean = { PATH: process.env.PATH, HOME: process.env.HOME };
-  return spawnSync("bash", [`deploy/${script}`], { cwd: root, env: { ...clean, ...env }, encoding: "utf8", timeout: 10000 });
+  return spawnSync("bash", [`deploy/${script}`, ...args], { cwd: root, env: { ...clean, ...env }, encoding: "utf8", timeout: 10000 });
+}
+
+// Runs a script without blocking, so a local server in this process can answer its requests.
+function runAsync(script, env = {}, args = []) {
+  const clean = { PATH: process.env.PATH, HOME: process.env.HOME };
+  return new Promise((resolve) => {
+    const child = spawn("bash", [`deploy/${script}`, ...args], { cwd: root, env: { ...clean, ...env } });
+    let stdout = "", stderr = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+// A stand-in for one listener: answers every request with x-backend-srv: <srv> (and a Location for /landing).
+function fakeListener(srv) {
+  return new Promise((resolve) => {
+    const server = createServer((req, res) => {
+      const headers = { "x-backend-srv": srv };
+      if (req.url.startsWith("/landing")) headers.location = "https://www.contoso.com/campaign";
+      res.writeHead(200, headers);
+      res.end();
+    });
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
 }
 
 for (const script of ["e2e.sh", "test.sh", "canary-check.sh", "lb-check.sh"]) {
@@ -23,19 +49,22 @@ for (const script of ["e2e.sh", "test.sh", "canary-check.sh", "lb-check.sh"]) {
 // The old form was FRONTEND=<IP>:8080; the same value in AGW_PUBLIC_IP would make every URL invalid (IP:8080:80).
 for (const script of ["e2e.sh", "test.sh", "canary-check.sh", "lb-check.sh"]) {
   test(`${script} stops and names PORT when AGW_PUBLIC_IP has a port`, () => {
-    const r = run(script, { AGW_PUBLIC_IP: "192.0.2.1:8080", PORT: "8110" });
+    const r = run(script, { AGW_PUBLIC_IP: "192.0.2.1:8080" });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /AGW_PUBLIC_IP/);
-    assert.match(r.stderr, /PORT/);
+    assert.match(r.stderr, /IP address only/);
     assert.equal(r.stdout, "");
   });
 }
 
-test("lb-check.sh stops and names PORT when it is not set", () => {
-  const r = run("lb-check.sh", { AGW_PUBLIC_IP: "192.0.2.1" });
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /PORT/);
-});
+for (const script of ["canary-check.sh", "lb-check.sh"]) {
+  test(`${script} stops and lists the listeners when none is given`, () => {
+    const r = run(script, { AGW_PUBLIC_IP: "192.0.2.1" });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /http canary priority flag rr rr-slow lc affinity/);
+    assert.equal(r.stdout, "");
+  });
+}
 
 test("deploy.sh prints the next command with AGW_PUBLIC_IP", () => {
   const src = readFileSync(new URL("deploy/deploy.sh", root), "utf8");
@@ -96,3 +125,35 @@ test("listeners.sh rejects a port that is not a number", () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /LISTENER_CANARY_PORT/);
 });
+
+for (const [script, extra] of [["canary-check.sh", []], ["lb-check.sh", ["1"]]]) {
+  test(`${script} sends to the port of the listener it is given`, async () => {
+    const server = await fakeListener("srv-test");
+    try {
+      const env = { AGW_PUBLIC_IP: "127.0.0.1", LISTENER_CANARY_PORT: String(server.address().port) };
+      const r = await runAsync(script, env, ["canary", "/app/home", "3", ...extra]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /srv-test\s+3/);
+    } finally {
+      server.close();
+    }
+  });
+
+  test(`${script} ignores PORT from the environment`, async () => {
+    const server = await fakeListener("srv-test");
+    try {
+      const env = { AGW_PUBLIC_IP: "127.0.0.1", LISTENER_CANARY_PORT: String(server.address().port), PORT: "1" };
+      const r = await runAsync(script, env, ["canary", "/app/home", "3", ...extra]);
+      assert.match(r.stdout, /srv-test\s+3/);
+    } finally {
+      server.close();
+    }
+  });
+
+  test(`${script} stops when called the old way, with a URI first`, () => {
+    const r = run(script, { AGW_PUBLIC_IP: "192.0.2.1" }, ["/app/home", "100"]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /Unknown listener "\/app\/home"/);
+    assert.equal(r.stdout, "");
+  });
+}
