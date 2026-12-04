@@ -221,17 +221,20 @@ test("e2e.sh check IDs and sections use groups A–F", () => {
 // The FAQ reads per group: the checks table links each group, and each group runs from its steps to its
 // results. Confirmed results live in the FAQ, not in the README.
 for (const [f, res] of [["docs/agw-e2e-faq.html", "Results"], ["docs/agw-e2e-faq_ja.html", "結果"]]) {
-  test(`${f}: each group A–F goes from steps to results, linked from the checks table`, () => {
+  test(`${f}: each group with steps goes from steps to results, linked from the checks table; B has no block`, () => {
     const doc = readFileSync(new URL(f, root), "utf8");
     assert.doesNotMatch(doc, /<nav|id="results"|#results"|id="drops"|#drops"/);
     const checks = doc.slice(doc.indexOf('<section id="checks">'), doc.indexOf("</section>", doc.indexOf('<section id="checks">')));
     const run = doc.slice(doc.indexOf('<section id="run">'), doc.indexOf("</section>", doc.indexOf('<section id="run">')));
     const groups = [...run.matchAll(/<h3 id="checks-([a-f])">/g)].map((m) => m[1]);
-    assert.deepEqual(groups, ["a", "b", "c", "d", "e", "f"]);
+    // B (the WAF rule) is what the simulator already shows, so it has a row in the table but no block.
+    assert.deepEqual(groups, ["a", "c", "d", "e", "f"]);
+    assert.doesNotMatch(doc, /checks-b/);
+    assert.match(checks, /<td>B<\/td>/);
     groups.forEach((k, i) => {
       assert.match(checks, new RegExp(`href="#checks-${k}"`), k);
       const start = run.indexOf(`<h3 id="checks-${k}">`);
-      const end = i < 5 ? run.indexOf(`<h3 id="checks-${groups[i + 1]}">`) : run.length;
+      const end = i < groups.length - 1 ? run.indexOf(`<h3 id="checks-${groups[i + 1]}">`) : run.length;
       const heads = [...run.slice(start, end).matchAll(/<h4 id="([^"]+)">([^<]*)/g)];
       assert.equal(heads.at(-1)[1], `checks-${k}-results`, k);
       assert.ok(heads.at(-1)[2].startsWith(res), k);
