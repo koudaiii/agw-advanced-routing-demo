@@ -25,17 +25,17 @@
 ## Review Focus
 
 1. **保存済みの負荷分散の設定に `delay` がない** (以前のバージョンの localStorage)。読み込みでエラーにせず、遅延 0 として扱う。→ Task 4 の Step 1 に確認を入れる。
-2. **同時 6 件の送り方でのキャンセル**。送信中に押すとすぐ止まり、送っていない要求は「未送信」、送信中は「中止」になる。今の 10 件まとめての動作と同じ。→ Task 2 の Step 1 に確認を入れる。
-3. **応答がない要求 (10 秒のタイムアウト)** が混ざったときの所要時間と平均。タイムアウトした要求は平均に入れず、所要時間には入れる。→ Task 2 の Step 1 に確認を入れる。
+2. **同時 6 件の送り方でのキャンセル**。送信中に押すとすぐ止まり、送っていないリクエストは「未送信」、送信中は「中止」になる。今の 10 件まとめての動作と同じ。→ Task 2 の Step 1 に確認を入れる。
+3. **応答がないリクエスト (10 秒のタイムアウト)** が混ざったときの所要時間と平均。タイムアウトしたリクエストは平均に入れず、所要時間には入れる。→ Task 2 の Step 1 に確認を入れる。
 4. **`DELAY_MS` が数字でない、または負の値**。0 として扱い、プロセスは起動する。→ Task 1 の Step 1 に確認を入れる。
-5. **8120 と 8130 のプリセットを、ゲートウェイ URL が空のまま選ぶ**。予測欄に、サーバー選択のポートであることと、テスト要求で確かめることを表示する。既存の 8080 / 8090 と同じ扱い。→ Task 4 の Step 1 に確認を入れる。
+5. **8120 と 8130 のプリセットを、ゲートウェイ URL が空のまま選ぶ**。予測欄に、サーバー選択のポートであることと、テストリクエストで確かめることを表示する。既存の 8080 / 8090 と同じ扱い。→ Task 4 の Step 1 に確認を入れる。
 
 ---
 
 ### Task 1: バックエンドの遅延と 4 つのプロセス (#81)
 
 **Files:**
-- Modify: `backend/server.js` (環境変数の読み込みと、要求の処理)
+- Modify: `backend/server.js` (環境変数の読み込みと、リクエストの処理)
 - Modify: `backend/pools.conf`、`backend/pools-canary.conf` (列を追加、行を追加)
 - Modify: `deploy/make-cloud-init.sh` (5 列目を読む)
 - Regenerate: `deploy/cloud-init.yaml`、`deploy/cloud-init-canary.yaml`
@@ -94,16 +94,16 @@ git commit -m "feat: add DELAY_MS and the slow/fast and round robin backend proc
 - Test: scratchpad の `sim-test-run.mjs` (headless Chrome)、scratchpad の `slow-local.mjs` (ローカルの代役サーバー)
 
 **Interfaces:**
-- Produces: `const TEST_CONCURRENCY = 6;`、`async function runLimited(n, limit, task, isCancelled)` (`task(i)` を同時 `limit` 件まで走らせ、1 件終わるごとに次を始める。`isCancelled()` が真なら新しい要求を始めない)。`run.seq[i].ms` (応答までのミリ秒)、`run.elapsedMs` (全体の所要時間)。CLI: `FRONTEND=<IP>:<port> ./lb-check.sh [URI] [N] [CONCURRENCY]`。
+- Produces: `const TEST_CONCURRENCY = 6;`、`async function runLimited(n, limit, task, isCancelled)` (`task(i)` を同時 `limit` 件まで走らせ、1 件終わるごとに次を始める。`isCancelled()` が真なら新しいリクエストを始めない)。`run.seq[i].ms` (応答までのミリ秒)、`run.elapsedMs` (全体の所要時間)。CLI: `FRONTEND=<IP>:<port> ./lb-check.sh [URI] [N] [CONCURRENCY]`。
 
 - [ ] **Step 1: 失敗する確認スクリプトを書く**
 
-`slow-local.mjs` は 127.0.0.1:8080 で動き、CORS と `x-backend-pool` を返す。要求ごとに `pool-slow` (3000 ms) と `pool-fast` (0 ms) を交互に名乗る。7 件に 1 件は応答しない。`sim-test-run.mjs` はシミュレーターを ja と en で開き、ゲートウェイ URL を `http://127.0.0.1` にして 30 件送り、次を確かめる。
+`slow-local.mjs` は 127.0.0.1:8080 で動き、CORS と `x-backend-pool` を返す。リクエストごとに `pool-slow` (3000 ms) と `pool-fast` (0 ms) を交互に名乗る。7 件に 1 件は応答しない。`sim-test-run.mjs` はシミュレーターを ja と en で開き、ゲートウェイ URL を `http://127.0.0.1` にして 30 件送り、次を確かめる。
 - 結果に「所要時間」(en: "Total time") が出る。
 - 凡例の各行に平均の秒数 (例 `平均 3.0 秒` / `avg 3.0 s`) が出る。
-- 同時に走っている要求が 6 件を超えない (代役サーバー側で同時接続数の最大を記録して返す)。
-- 6 件目を送った直後にキャンセルすると 300 ms 以内に止まり、送っていない要求は「未送信」、送信中は「中止」になる。
-- タイムアウトした要求は平均に入らない。
+- 同時に走っているリクエストが 6 件を超えない (代役サーバー側で同時接続数の最大を記録して返す)。
+- 6 件目を送った直後にキャンセルすると 300 ms 以内に止まり、送っていないリクエストは「未送信」、送信中は「中止」になる。
+- タイムアウトしたリクエストは平均に入らない。
 
 - [ ] **Step 2: 失敗を確かめる**
 
@@ -112,7 +112,7 @@ Expected: 「所要時間」が見つからず FAIL。
 
 - [ ] **Step 3: 実装する**
 
-`runTestRequests` の 10 件まとめての `Promise.all` を `runLimited(n, TEST_CONCURRENCY, ...)` に置き換える。1 件ごとのタイムアウトとキャンセルの扱いは今のまま。`performance.now()` で 1 件ごとの `ms` と全体の `elapsedMs` を記録する。`renderTestRun` では、凡例の各行に平均 (`ms` がある要求だけで計算、秒、小数 1 桁) を足し、凡例の前に `L(\`所要時間: ${s} 秒\`, \`Total time: ${s} s\`)` を出す。テスト要求の説明文 (HTML の `data-ja` と英語) に、同時 6 件で送ることを書く。
+`runTestRequests` の 10 件まとめての `Promise.all` を `runLimited(n, TEST_CONCURRENCY, ...)` に置き換える。1 件ごとのタイムアウトとキャンセルの扱いは今のまま。`performance.now()` で 1 件ごとの `ms` と全体の `elapsedMs` を記録する。`renderTestRun` では、凡例の各行に平均 (`ms` があるリクエストだけで計算、秒、小数 1 桁) を足し、凡例の前に `L(\`所要時間: ${s} 秒\`, \`Total time: ${s} s\`)` を出す。テストリクエストの説明文 (HTML の `data-ja` と英語) に、同時 6 件で送ることを書く。
 
 - [ ] **Step 4: 確認が通ることを確かめる**
 
@@ -143,7 +143,7 @@ git commit -m "feat: send test requests six at a time and show the time taken (#
 ブランチ `server-selection-gateway` は `origin/main` から切る。Bicep はバックエンドのコードを読まないので、Task 1 とは独立に作れる。実機での確認だけは両方がそろってから行う (Task 6)。
 
 **Files:**
-- Modify: `deploy/main.bicep` (フロントエンド ポート、プローブの後のプール、バックエンド設定、リスナー、要求ルーティング ルール)
+- Modify: `deploy/main.bicep` (フロントエンド ポート、プローブの後のプール、バックエンド設定、リスナー、リクエストルーティング ルール)
 
 **Interfaces:**
 - Consumes: Task 1 のプロセスとポート (8086 / 8087)。
@@ -195,7 +195,7 @@ PR `Closes #82`。実機での確認は Task 6 で行い、結果を PR にコ�
 
 - [ ] **Step 1: 失敗する確認スクリプトを書く**
 
-`sim-ports.mjs` (ja と en、ゲートウェイ URL は空): 3 つのプリセット `L("Round Robin (ポート 8110)", "Round Robin (port 8110)")`、`L("Round Robin 遅いサーバーあり (ポート 8120)", "Round Robin with a slow server (port 8120)")`、`L("Least Connections (ポート 8130)", "Least Connections (port 8130)")` がある。それぞれを選ぶと、予測欄にポート番号、アルゴリズム名、「テスト要求で確かめる」旨が出て、JavaScript のエラーがない。構成図にそのポートのステージが出る。
+`sim-ports.mjs` (ja と en、ゲートウェイ URL は空): 3 つのプリセット `L("Round Robin (ポート 8110)", "Round Robin (port 8110)")`、`L("Round Robin 遅いサーバーあり (ポート 8120)", "Round Robin with a slow server (port 8120)")`、`L("Least Connections (ポート 8130)", "Least Connections (port 8130)")` がある。それぞれを選ぶと、予測欄にポート番号、アルゴリズム名、「テストリクエストで確かめる」旨が出て、JavaScript のエラーがない。構成図にそのポートのステージが出る。
 
 `sim-dist.mjs`: 負荷分散欄のプリセット `L("8120: Round Robin、片方が 3 秒", "8120: Round Robin, one server takes 3 s")` と `L("8130: Least Connections、片方が 3 秒", "8130: Least Connections, one server takes 3 s")` を選び、100 件、同時 6 件で、8120 は `pool-slow` が 35〜65 件、8130 は 10 件以下。8130 の所要時間が 8120 より短い。サーバーごとの遅延の入力欄がある。`delay` のない古い設定を localStorage (`agw-routing-simulator:v1` の `dist`) に入れて開いても、エラーにならず遅延 0 として表示される。
 
@@ -210,7 +210,7 @@ Expected: プリセットが見つからず FAIL。
 
 - [ ] **Step 4: 負荷分散の模擬処理を時間で動かす**
 
-`simulate` を、同時 `concurrency` 人の利用者がそれぞれ 1 件ずつ順に送る形に変える。1 件の所要時間は `BASE_MS (20) + server.delay`。いちばん早く終わる利用者から次の要求を出し、そのたびに終わった接続を `st.active` から引く。Least Connections の同点は今と同じ (送った件数が少ない方、次に並び順)。遅延の入力欄と検証、`elapsedMs` と平均の表示を足す。2 つのプリセットを足す (`pool-rr-slow` と `pool-lc`、サーバーは `sv("pool-slow", 1, true, 3000)` と `sv("pool-fast")`)。読み込み時に `delay` がないサーバーは 0 にする。
+`simulate` を、同時 `concurrency` 人の利用者がそれぞれ 1 件ずつ順に送る形に変える。1 件の所要時間は `BASE_MS (20) + server.delay`。いちばん早く終わる利用者から次のリクエストを出し、そのたびに終わった接続を `st.active` から引く。Least Connections の同点は今と同じ (送った件数が少ない方、次に並び順)。遅延の入力欄と検証、`elapsedMs` と平均の表示を足す。2 つのプリセットを足す (`pool-rr-slow` と `pool-lc`、サーバーは `sv("pool-slow", 1, true, 3000)` と `sv("pool-fast")`)。読み込み時に `delay` がないサーバーは 0 にする。
 
 - [ ] **Step 5: 確認が通ることを確かめる**
 
@@ -275,7 +275,7 @@ Expected: Global Constraints の合格の基準を満たす。
 
 - [ ] **Step 4: シミュレーターでも確かめる**
 
-ゲートウェイ URL に実機の IP を入れ、3 つのプリセットでテスト要求を 100 件ずつ送る。Expected: CLI と同じ傾向。
+ゲートウェイ URL に実機の IP を入れ、3 つのプリセットでテストリクエストを 100 件ずつ送る。Expected: CLI と同じ傾向。
 
 - [ ] **Step 5: 結果を残す**
 

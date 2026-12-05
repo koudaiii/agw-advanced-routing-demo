@@ -98,7 +98,7 @@ cd deploy && AGW_PUBLIC_IP=<deploy.sh が表示したパブリック IP> ./test.
 ```bash
 AGW_PUBLIC_IP=<IP> ./deploy/e2e.sh                                   # A〜C: ゲートウェイを何も変えない
 AGW_PUBLIC_IP=<IP> CANARY_STEPS="70:30 50:50 0:100" ./deploy/e2e.sh  # D も: カナリアの重みを順に変える
-AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # D も: 重みの変更中の処理中の要求
+AGW_PUBLIC_IP=<IP> INFLIGHT=1 ./deploy/e2e.sh                        # D も: 重みの変更中の処理中のリクエスト
 AGW_PUBLIC_IP=<IP> POOL_AFFINITY=1 ./deploy/e2e.sh                   # E も: 重み付けのプール選択と Cookie アフィニティ
 AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # F も: 正規表現の ignoreCase / negate
 ```
@@ -115,14 +115,14 @@ AGW_PUBLIC_IP=<IP> MATCHER=1 ./deploy/e2e.sh                         # F も: �
 おすすめの順序:
 
 1. **既定と一致するルール**: 「テナント」と「API v2」のプリセットを送り、実機の `x-backend-srv` が予測 (プール › サーバーの形で表示) のサーバーと一致することを見せます。
-2. **優先度**: パートナーのルール (10) とテナントのルール (20) の両方に一致する要求を作り、数字の小さいほうが勝つことを見せます。
+2. **優先度**: パートナーのルール (10) とテナントのルール (20) の両方に一致するリクエストを作り、数字の小さいほうが勝つことを見せます。
 3. **パスの正規化**: 「エンコード済みパス」で、`/api%2Forders` がデコードされて一致することを見せます。
 4. **リダイレクト**: 「キャンペーン」を送り、302 と Location ヘッダーを確認します (クエリ文字列は引き継がれます)。
 5. **WAF はルーティングより前**: 次の節を参照。
 
 ### WAF ブロック
 
-WAF は、ルーティングより前に要求を遮断します。テンプレートが作る User-Agent のルール `BlockDemoUA` (優先度 12) を使います。どのクライアントからでも再現でき、CLI での変更も要りません。
+WAF は、ルーティングより前にリクエストを遮断します。テンプレートが作る User-Agent のルール `BlockDemoUA` (優先度 12) を使います。どのクライアントからでも再現でき、CLI での変更も要りません。
 
 ```bash
 curl -i -A "agw-block-demo" http://<ゲートウェイのパブリック IP>/app/home   # → 403 (ルーティングの前に遮断)
@@ -176,15 +176,15 @@ az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --c
 az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl start agw-srv@srv-primary"
 ```
 
-- VM 2 の `srv-primary` を止めないと、すべての要求が Primary に送られ続け、切り替えは見えません。
+- VM 2 の `srv-primary` を止めないと、すべてのリクエストが Primary に送られ続け、切り替えは見えません。
 - `agw-srv@srv-primary` (VM 2 の 8088 番) は 8090 番だけに使われているため、止めても 8080、8100、8110〜8130 番には影響しません。確認後は起動して戻してください。
-- シミュレーターの「テスト要求」は、入力欄の要求 (メソッド、パス、クエリ、ヘッダー。「要求を送信」と同じ) を件数分送ります。Primary / Standby を数えるには、先に「優先度 (ポート 8090)」のプリセットを選びます。送信中はボタンが「キャンセル」に変わります。結果は「実機の応答」に 50 件ずつ表示します。10 秒以内に応答がない要求は、失敗として数えます。
+- シミュレーターの「テストリクエスト」は、入力欄のリクエスト (メソッド、パス、クエリ、ヘッダー。「リクエストを送信」と同じ) を件数分送ります。Primary / Standby を数えるには、先に「優先度 (ポート 8090)」のプリセットを選びます。送信中はボタンが「キャンセル」に変わります。結果は「実機の応答」に 50 件ずつ表示します。10 秒以内に応答がないリクエストは、失敗として数えます。
 
 ### 機能フラグ (ポート 8100)
 
-クライアントがヘッダーでフラグをオンにします。ルール `flag-on` (優先度 10) は、ヘッダー `X-Feature: new` の要求を `pool-flag-on` (VM 2 の `srv-flag-on`、8089 番) に送ります。それ以外は、マップの既定 `pool-flag-off` (VM 1 の `srv-flag-off`、8089 番) に送ります。
+クライアントがヘッダーでフラグをオンにします。ルール `flag-on` (優先度 10) は、ヘッダー `X-Feature: new` のリクエストを `pool-flag-on` (VM 2 の `srv-flag-on`、8089 番) に送ります。それ以外は、マップの既定 `pool-flag-off` (VM 1 の `srv-flag-off`、8089 番) に送ります。
 
-| 要求 | 期待 |
+| リクエスト | 期待 |
 |---|---|
 | `:8100/` (ヘッダーなし) | srv-flag-off (オフ、既定) |
 | `:8100/` + `X-Feature: other` | srv-flag-off (オフ、既定) |
@@ -214,7 +214,7 @@ cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6
 cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6
 ```
 
-- Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出ます。`lb-check.sh` とシミュレーターのテスト要求は、同時に 6 件を保って送ります。1 件ずつ送る `canary-check.sh` では差が出ません。
+- Least Connections と Round Robin の差は、遅いサーバーに前のリクエストが残っている間にだけ出ます。`lb-check.sh` とシミュレーターのテストリクエストは、同時に 6 件を保って送ります。1 件ずつ送る `canary-check.sh` では差が出ません。
 - ポートは 1 つずつ試してください。8120 と 8130 は同じ 2 台を使います。
 - 3 秒の遅延はプローブのタイムアウト (20 秒) より短いため、`srv-slow` は正常のままです。応答しなくなったサーバーは、どちらのアルゴリズムでもヘルス プローブで外れます。Least Connections が役に立つのは、プローブには合格するが遅いサーバーがあるときです。
 - Cookie によるアフィニティが有効だと、Least Connections は使われません。`hs-8086` と `hs-8087` では無効にしています。
@@ -224,14 +224,14 @@ cd deploy && AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6
 
 ### Cookie アフィニティ (ポート 8140)
 
-Cookie を持たない要求は、`srv-aff-a` (VM 1) と `srv-aff-b` (VM 2) に交互に届きます。最初の応答でゲートウェイがアフィニティの Cookie (`ApplicationGatewayAffinity`) を発行し、それを送り返すクライアントは毎回同じサーバーに届きます。
+Cookie を持たないリクエストは、`srv-aff-a` (VM 1) と `srv-aff-b` (VM 2) に交互に届きます。最初の応答でゲートウェイがアフィニティの Cookie (`ApplicationGatewayAffinity`) を発行し、それを送り返すクライアントは毎回同じサーバーに届きます。
 
 ```bash
 curl -s -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv                 # 交互に届く
 curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv   # 繰り返すと毎回同じサーバー
 ```
 
-- シミュレーターのプリセット「Cookie アフィニティ (ポート 8140)」で説明を表示します。テスト要求はブラウザーから送るため Cookie を送れず、2 台に分かれて届きます。固定されることは curl で見せます。
+- シミュレーターのプリセット「Cookie アフィニティ (ポート 8140)」で説明を表示します。テストリクエストはブラウザーから送るため Cookie を送れず、2 台に分かれて届きます。固定されることは curl で見せます。
 - `deploy/e2e.sh` で確かめられます (C3: Cookie なしで 2 台とも応答する、C4: Cookie 用ファイルを使うと 1 台に固定される、C5: 発行された Cookie)。`POOL_AFFINITY=1` を付けると、セクション E で、カナリアの重み付けとアフィニティの組み合わせも確かめます (e2e の FAQ `docs/agw-e2e-faq_ja.html` の「E は、重み付けと Cookie アフィニティの何を確かめるか」を参照)。重みの変更で移るのは新しいセッションだけで、重みを 0 にするとそのプールの Cookie は無効になり、クライアントは移ります (2026-12-01 に確認)。
 
 ## 6. 負荷分散シミュレーション (シミュレーター)
@@ -308,7 +308,7 @@ cd deploy && ./cleanup.sh --yes       # 確認なしで削除 (端末がない�
 - `deploy/lb-check.sh`: 件数分を同時 6 件で送り、サーバーごとの件数と平均の時間、全体の所要時間を表示 (8110〜8130 のサーバー選択)
 - `deploy/cleanup.sh`: リソース グループを削除 (`--dry-run` は一覧表示だけ、`--yes` は確認を省く)
 - `backend/server.js`、`backend/pools.conf`、`backend/pools-canary.conf`: バックエンドとサーバー定義
-- `agw-routing-simulator.html`: 予測と実機の応答の比較、テスト要求、負荷分散シミュレーション (英語 / 日本語)
+- `agw-routing-simulator.html`: 予測と実機の応答の比較、テストリクエスト、負荷分散シミュレーション (英語 / 日本語)
 - `docs/agw-advanced-routing-demo-guide.html` (英語)、`docs/agw-advanced-routing-demo-guide_ja.html` (日本語): 参加者向けガイド
 - `docs/agw-e2e-faq.html` (英語)、`docs/agw-e2e-faq_ja.html` (日本語): 区分 A〜F ごとの確かめること、手順、補足、実機での結果
 - `README.md` (英語)、`README_ja.md` (日本語)
