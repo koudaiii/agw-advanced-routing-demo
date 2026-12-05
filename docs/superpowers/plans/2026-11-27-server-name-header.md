@@ -93,7 +93,7 @@ test("the HTML page says which server answered", async () => {
 ### Task 3: シミュレーターがサーバー名を読み、「プール › サーバー」で表示する
 
 **Files:**
-- Modify: `agw-routing-simulator.html` (`SERVER_INFO`、`PRIORITY_COLOR` 周辺 474-496 行、`describe` 498-505 行、送信 625-640 行、`liveSummary` / `verdict` 687-703 行、候補一覧 829-863 行、`backendPage`、`renderSim` 880-900 行、実機の応答 930-945 行、テスト要求 1385-1460 行、負荷分散のプリセット 1095-1110 行、停止手順 168-172 行)
+- Modify: `agw-routing-simulator.html` (`SERVER_INFO`、`PRIORITY_COLOR` 周辺 474-496 行、`describe` 498-505 行、送信 625-640 行、`liveSummary` / `verdict` 687-703 行、候補一覧 829-863 行、`backendPage`、`renderSim` 880-900 行、実機の応答 930-945 行、テストリクエスト 1385-1460 行、負荷分散のプリセット 1095-1110 行、停止手順 168-172 行)
 - Test: `tests/simulator.test.mjs` (代役ゲートウェイ 81-91 行、`standIn` 284-296 行、#131 のテスト 252-330 行を書き換え)
 
 **Interfaces:**
@@ -112,7 +112,7 @@ test("a live response on 8090 shows the pool and the server", …)
 test("live 8100 srv-flag-on matches the prediction, and 8090 test requests count pool-primary › srv-primary", …)
   // badge === "Matches the prediction"; testResult に /pool-primary › srv-primary: 6 \(100%\)/
 test("srv-slow is pool-rr-slow on 8120 and pool-lc on 8130", …)
-  // standIn(8120,"srv-slow") と standIn(8130,"srv-slow"); 各 preset でテスト要求 3 件
+  // standIn(8120,"srv-slow") と standIn(8130,"srv-slow"); 各 preset でテストリクエスト 3 件
   // 8120 の testResult に /pool-rr-slow › srv-slow: 3/、8130 に /pool-lc › srv-slow: 3/
 test("an old gateway that only sends x-backend-pool shows that x-backend-srv is missing", …)
   // 代役が x-backend-pool: pool-web だけを返す → liveOut に /No x-backend-srv header/、pageErrors は空
@@ -125,7 +125,7 @@ test("with the default pool set to pool-mobile, a live srv-mobile matches the pr
 停止手順のテスト (253-262 行) は `agw-srv@srv-primary` を含み、`agw-pool@` を含まないことに替える (英日)。
 
 - [ ] **Step 2: 失敗を見る。** Run: `node --test tests/simulator.test.mjs` → Expected: 上の各件が FAIL (表示がまだ `x-backend-pool`)。
-- [ ] **Step 3: 実装する。** 送信 (`processPool` の行) と、テスト要求 (`run.seq[i] = …`) で `x-backend-srv` を読み、`{ server, pool: poolOfServer(server, port) }` を入れる。ヘッダーがないときの文言を「x-backend-srv ヘッダーなし (デモ用バックエンドではないか、旧環境か、CORS の Expose-Headers 未設定)」/ "No x-backend-srv header (not the demo backend, an old deployment, or CORS Expose-Headers is missing)" にする。`verdict` は `l.pool === d.pool` のまま (`l.pool` が変換済みになる)。`describe`、`liveSummary`、候補一覧、`backendPage` の見出し、状態表示、テスト要求の凡例とマスの title を `routeName` にする。マスの本文はサーバー名だけ。予測の代わりのページ (`renderSim`) も、1 対 1 のプールでは `routeName(pool, "srv-" + pool.slice(5))` を見出しにする。停止手順と負荷分散のプリセットのサーバー名を `srv-` にする。
+- [ ] **Step 3: 実装する。** 送信 (`processPool` の行) と、テストリクエスト (`run.seq[i] = …`) で `x-backend-srv` を読み、`{ server, pool: poolOfServer(server, port) }` を入れる。ヘッダーがないときの文言を「x-backend-srv ヘッダーなし (デモ用バックエンドではないか、旧環境か、CORS の Expose-Headers 未設定)」/ "No x-backend-srv header (not the demo backend, an old deployment, or CORS Expose-Headers is missing)" にする。`verdict` は `l.pool === d.pool` のまま (`l.pool` が変換済みになる)。`describe`、`liveSummary`、候補一覧、`backendPage` の見出し、状態表示、テストリクエストの凡例とマスの title を `routeName` にする。マスの本文はサーバー名だけ。予測の代わりのページ (`renderSim`) も、1 対 1 のプールでは `routeName(pool, "srv-" + pool.slice(5))` を見出しにする。停止手順と負荷分散のプリセットのサーバー名を `srv-` にする。
 - [ ] **Step 4: 通る。** Run: `node --test backend/server.test.js tests/simulator.test.mjs` → Expected: 全件 PASS。
 - [ ] **Step 5: Commit.** `git commit -m "simulator: read x-backend-srv and show pool › server"`
 
@@ -190,5 +190,5 @@ test("pool-rr-slow and pool-lc both draw lines to srv-slow and srv-fast", …)
   - `FRONTEND=<IP> ./test.sh` → 各行に `srv-` で始まるサーバー名が出る。
   - `FRONTEND=<IP>:8130 ./lb-check.sh /app/home 100 6` → `srv-slow` が 10 件以下。続けて `:8120` → `srv-slow` が 35〜65 件で、全体の所要時間が 8130 よりはっきり長い。
   - `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` の 2〜3 分後、`:8090` が `srv-standby` を返す。`systemctl start agw-srv@srv-primary` で戻す。
-  - ブラウザーのシミュレーターに新しい IP を入れ、:8120 のテスト要求の結果に `pool-rr-slow › srv-slow` / `pool-rr-slow › srv-fast`、経路図の 3 列の強調が出る。
+  - ブラウザーのシミュレーターに新しい IP を入れ、:8120 のテストリクエストの結果に `pool-rr-slow › srv-slow` / `pool-rr-slow › srv-fast`、経路図の 3 列の強調が出る。
 - [ ] **Step 4: PR を出す。** 本文に、変更の要約、実機の結果 (件数と時間)、新しい公開 IP を書く。実機の確認がすべて済むまでマージしない。

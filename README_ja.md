@@ -6,9 +6,9 @@
 
 発表の内容は、Microsoft Ignite 2026 の Application Gateway の発表まとめを参照してください: [Markdown](docs/agw-ignite-2026-announcements_ja.md) / [Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements_ja.html)。
 
-**シミュレーター** (`agw-routing-simulator.html`。ファイルをブラウザーで開きます): 左で要求を選ぶと、経路図と予測に、どのプールのどのサーバーが応答するかが表示されます。ゲートウェイ URL を入れると実機にも要求を送り、実機の応答を予測と並べて表示します。
+**シミュレーター** (`agw-routing-simulator.html`。ファイルをブラウザーで開きます): 左でリクエストを選ぶと、経路図と予測に、どのプールのどのサーバーが応答するかが表示されます。ゲートウェイ URL を入れると実機にもリクエストを送り、実機の応答を予測と並べて表示します。
 
-![シミュレーター: 左に要求のプリセットと入力欄、中央にクライアントから WAF とルールを経てプールとサーバーに至る経路図、下に予測した応答](docs/images/simulator_ja.png)
+![シミュレーター: 左にリクエストのプリセットと入力欄、中央にクライアントから WAF とルールを経てプールとサーバーに至る経路図、下に予測した応答](docs/images/simulator_ja.png)
 
 **構築ガイド** ([Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide_ja.html)、`docs/agw-advanced-routing-demo-guide_ja.html`): 構成、バックエンドとゲートウェイの作り方、デモの進め方をまとめています。
 
@@ -47,14 +47,14 @@
 ![バックエンドプール内で Round Robin、Weighted Round Robin、Least Connections を比較する図](https://learn.microsoft.com/azure/application-gateway/media/advanced-load-distribution/server-selection.png)
 
 **読み方**: 一致したルールのプールは、次の 2 つの方式のどちらかで選ばれます。
-- **重み付け (Weighted)**: 重みの比率で振り分けます (例: 重み 8 と 2 なら 80% / 20%)。プールが異常でも、設定した割合は変わりません。そのため、正常なサーバーがないプールに送られた要求は失敗します。
+- **重み付け (Weighted)**: 重みの比率で振り分けます (例: 重み 8 と 2 なら 80% / 20%)。プールが異常でも、設定した割合は変わりません。そのため、正常なサーバーがないプールに送られたリクエストは失敗します。
 - **優先度 (Priority)**: 優先度 1 のプールが最小正常割合を満たす間は、そこに送ります。満たさなければ、優先度 2 のスタンバイに切り替えます。
 
 ## このリポジトリの内容
 
 | パス | 内容 |
 |---|---|
-| `agw-routing-simulator.html` | 単体で動くシミュレーター。ゲートウェイ URL が空ならオフラインで動き、URL を入れると実機に要求を送って予測と比べます。ブラウザーの言語に合わせて日本語か英語で表示します |
+| `agw-routing-simulator.html` | 単体で動くシミュレーター。ゲートウェイ URL が空ならオフラインで動き、URL を入れると実機にリクエストを送って予測と比べます。ブラウザーの言語に合わせて日本語か英語で表示します |
 | `tests/simulator.test.mjs` | シミュレーターのブラウザー テスト (「テスト」を参照) |
 | `docs/agw-advanced-routing-demo-guide_ja.html` | 構築ガイド (日本語)。英語は `docs/agw-advanced-routing-demo-guide.html` |
 | `docs/agw-ignite-2026-announcements_ja.md` / `.html` | Microsoft Ignite 2026 の Application Gateway の発表まとめ (日本語)。デモ環境での検証結果を含みます。英語は `docs/agw-ignite-2026-announcements.md` / `.html` |
@@ -73,7 +73,7 @@
 | `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `AGW_PUBLIC_IP=<IP> ./e2e.sh`。実行のしかたと結果の読み方は [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html) (`docs/agw-e2e-faq_ja.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | ワークショップを進めるためのエージェント スキル (「AI エージェントでワークショップを進める」を参照)。`.claude/skills` はここへのリンクです |
 | `docs/images/` | この README で使うスクリーンショット |
-| `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイドと Ignite 2026 の発表まとめだけを GitHub Pages で公開します。シミュレーターは任意の URL に多数の要求を送れるため公開せず、シミュレーターへのリンクはこのリポジトリ内のファイルを指します。トップ ページ (`index.html`) は英語ガイドのコピーで、日本語のブラウザーでは日本語ガイドを開きます。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、シミュレーターを含むリポジトリ全体が公開されます |
+| `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイドと Ignite 2026 の発表まとめだけを GitHub Pages で公開します。シミュレーターは任意の URL に多数のリクエストを送れるため公開せず、シミュレーターへのリンクはこのリポジトリ内のファイルを指します。トップ ページ (`index.html`) は英語ガイドのコピーで、日本語のブラウザーでは日本語ガイドを開きます。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、シミュレーターを含むリポジトリ全体が公開されます |
 
 ## 手順
 
@@ -106,7 +106,7 @@ AGW_PUBLIC_IP=<ゲートウェイのパブリック IP> ./canary-check.sh canary
 
 ### カナリア (ポート 8080)
 
-ルール `canary-split` が、ポート 8080 のすべての要求を `pool-web` 90% / `pool-canary` 10% に振り分けます (高度なルールの重み付け)。URI では絞りません。
+ルール `canary-split` が、ポート 8080 のすべてのリクエストを `pool-web` 90% / `pool-canary` 10% に振り分けます (高度なルールの重み付け)。URI では絞りません。
 
 ```text
 client --:8080--> listener-canary --> rule-canary (Advanced)
@@ -131,11 +131,11 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 
 - 確認: `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100`
 - 停止と復旧 (手動): `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` で VM 2 のサーバー `srv-primary` を止めます。切り替わるまで約 2〜3 分かかります。`systemctl start agw-srv@srv-primary` で戻すと、また `pool-primary` に送られます。このサーバーは 8090 番だけに使われているため、ほかのポートには影響しません。
-- シミュレーターの「テスト要求」は、入力欄の要求 (メソッド、パス、クエリ、ヘッダー。「要求を送信」と同じ) を件数分送り、どのプールのどのサーバーに届いたかを数えます (例: `pool-primary › srv-primary`)。結果は「実機の応答」に表示します。10 秒以内に応答がない要求は、失敗として数えます。
+- シミュレーターの「テストリクエスト」は、入力欄のリクエスト (メソッド、パス、クエリ、ヘッダー。「リクエストを送信」と同じ) を件数分送り、どのプールのどのサーバーに届いたかを数えます (例: `pool-primary › srv-primary`)。結果は「実機の応答」に表示します。10 秒以内に応答がないリクエストは、失敗として数えます。
 
 ### 機能フラグ (ポート 8100)
 
-クライアントがヘッダーでフラグをオンにします。`X-Feature: new` を付けた要求は `pool-flag-on` (VM 2 の `srv-flag-on`、8089 番) に、それ以外は既定の `pool-flag-off` (VM 1 の `srv-flag-off`、8089 番) に送ります。確認: `curl -H "X-Feature: new" http://<ゲートウェイのパブリック IP>:8100/`。完全一致で書いたヘッダーの値は、大文字と小文字を区別します。`X-Feature: NEW` は `pool-flag-off` に送られます (2026-11-26 に実機で確認)。一方、正規表現の条件は区別しません (「補足」を参照)。
+クライアントがヘッダーでフラグをオンにします。`X-Feature: new` を付けたリクエストは `pool-flag-on` (VM 2 の `srv-flag-on`、8089 番) に、それ以外は既定の `pool-flag-off` (VM 1 の `srv-flag-off`、8089 番) に送ります。確認: `curl -H "X-Feature: new" http://<ゲートウェイのパブリック IP>:8100/`。完全一致で書いたヘッダーの値は、大文字と小文字を区別します。`X-Feature: NEW` は `pool-flag-off` に送られます (2026-11-26 に実機で確認)。一方、正規表現の条件は区別しません (「補足」を参照)。
 
 クライアントが選ぶ方式で、ランダムには分けないため、A/B テストではありません。統計的な A/B テストは issue #27 で扱います。
 
@@ -146,8 +146,8 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 | ポート | ルール / プール | サーバー (`x-backend-srv`) | 見せること |
 |---|---|---|---|
 | 8110 | `rule-rr` / `pool-rr` | `srv-rr-a` (VM 1 の 8087 番)、`srv-rr-b` (VM 2 の 8087 番)。どちらも速い | Round Robin: 交互に届く |
-| 8120 | `rule-rr-slow` / `pool-rr-slow` | `srv-slow` (VM 1 の 8086 番、3 秒待つ)、`srv-fast` (VM 2 の 8086 番) | 遅いサーバーがある Round Robin: 約半分の要求が 3 秒待つ |
-| 8130 | `rule-lc` / `pool-lc` | 8120 と同じ 2 台 | Least Connections: 新しい要求は遅いサーバーを避ける |
+| 8120 | `rule-rr-slow` / `pool-rr-slow` | `srv-slow` (VM 1 の 8086 番、3 秒待つ)、`srv-fast` (VM 2 の 8086 番) | 遅いサーバーがある Round Robin: 約半分のリクエストが 3 秒待つ |
+| 8130 | `rule-lc` / `pool-lc` | 8120 と同じ 2 台 | Least Connections: 新しいリクエストは遅いサーバーを避ける |
 
 ```bash
 AGW_PUBLIC_IP=<IP> ./lb-check.sh rr /app/home 100 6   # 約半分ずつ。所要時間は短い
@@ -155,10 +155,10 @@ AGW_PUBLIC_IP=<IP> ./lb-check.sh rr-slow /app/home 100 6   # srv-slow が約半�
 AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow は 10 件以下。所要時間は rr-slow より明らかに短い
 ```
 
-- `lb-check.sh` は同時に 6 件を保って送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。Least Connections と Round Robin の差は、遅いサーバーに前の要求が残っている間にだけ出るため、要求を重ねて送る必要があります。1 件ずつ送る `canary-check.sh` では差が出ません。
-- シミュレーターの「テスト要求」も同じ送り方 (同時 6 件) で、全体の所要時間とサーバーごとの平均を表示します。プリセットは「Round Robin (ポート 8110)」「Round Robin 遅いサーバーあり (ポート 8120)」「Least Connections (ポート 8130)」です。
-- ポートは 1 つずつ試してください。8120 と 8130 は同じ 2 台を使うため、一方の要求が、もう一方から見える接続数を変えます。
-- `srv-slow` は `/healthz` 以外のすべての要求で 3 秒待ちます。プローブのタイムアウト (20 秒) より短いため、遅いサーバーも正常のままです。応答しなくなったサーバーは、どちらのアルゴリズムでもヘルス プローブで外れます。Least Connections が役に立つのは、プローブには合格するが遅いサーバーがあるときです。
+- `lb-check.sh` は同時に 6 件を保って送り、サーバーごとの件数、割合、平均の時間と、全体の所要時間を表示します。Least Connections と Round Robin の差は、遅いサーバーに前のリクエストが残っている間にだけ出るため、リクエストを重ねて送る必要があります。1 件ずつ送る `canary-check.sh` では差が出ません。
+- シミュレーターの「テストリクエスト」も同じ送り方 (同時 6 件) で、全体の所要時間とサーバーごとの平均を表示します。プリセットは「Round Robin (ポート 8110)」「Round Robin 遅いサーバーあり (ポート 8120)」「Least Connections (ポート 8130)」です。
+- ポートは 1 つずつ試してください。8120 と 8130 は同じ 2 台を使うため、一方のリクエストが、もう一方から見える接続数を変えます。
+- `srv-slow` は `/healthz` 以外のすべてのリクエストで 3 秒待ちます。プローブのタイムアウト (20 秒) より短いため、遅いサーバーも正常のままです。応答しなくなったサーバーは、どちらのアルゴリズムでもヘルス プローブで外れます。Least Connections が役に立つのは、プローブには合格するが遅いサーバーがあるときです。
 - Cookie によるアフィニティが有効だと、Least Connections は使われません。バックエンド設定 `hs-8086` と `hs-8087` では無効にしています。
 - アルゴリズムはプールに設定します: `pool-lc` の `serverSelectionAlgorithm: 'LeastConnections'`。このプレビューの項目は、公開 API 仕様にも Bicep の型定義にもありません。ポータルでプールを変更し、前後のゲートウェイを比べて見つけました (`docs/superpowers/specs/2026-11-25-server-selection-demo-design.md`)。
 - サーバーは最初の起動時 (cloud-init) に入ります。この変更より前にデプロイした環境は、`./cleanup.sh` の後に `./deploy.sh` で作り直してください。`srv-` への名前変更より前にデプロイした環境も、VM の初期化 (cloud-init) が変わったため同様に作り直してください。
@@ -169,7 +169,7 @@ AGW_PUBLIC_IP=<IP> ./lb-check.sh lc /app/home 100 6   # srv-slow は 10 件以�
 
 ポート 8140 では、Cookie によるアフィニティを見せます。Basic のルール `rule-affinity` は、バックエンドのポート 8084 で動く 2 台 (VM 1 の `srv-aff-a` と VM 2 の `srv-aff-b`) が入った `pool-affinity` に送ります。バックエンド設定 `hs-8084` は `cookieBasedAffinity: 'Enabled'` で、ほかのバックエンド設定はすべてアフィニティを無効にしています。
 
-- Cookie を持たない要求は、Round Robin で 2 台に分かれて届きます。
+- Cookie を持たないリクエストは、Round Robin で 2 台に分かれて届きます。
 - 最初の応答で、ゲートウェイがアフィニティの Cookie (`ApplicationGatewayAffinity`) を発行します。それを送り返すクライアントは、毎回同じサーバーに届きます。
 
 ```bash
@@ -177,7 +177,7 @@ curl -s -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv     
 curl -s -c jar -b jar -o /dev/null -D - http://<IP>:8140/app/home | grep -i x-backend-srv      # 繰り返すと毎回同じサーバー
 ```
 
-シミュレーターのプリセット「Cookie アフィニティ (ポート 8140)」でも説明を表示します。ただし、テスト要求はブラウザーから送るため Cookie を送れず、2 台に分かれて届きます。固定されることは、curl か `deploy/e2e.sh` (C3〜C5) で確かめてください。
+シミュレーターのプリセット「Cookie アフィニティ (ポート 8140)」でも説明を表示します。ただし、テストリクエストはブラウザーから送るため Cookie を送れず、2 台に分かれて届きます。固定されることは、curl か `deploy/e2e.sh` (C3〜C5) で確かめてください。
 
 ## テスト
 
@@ -186,14 +186,14 @@ node --test backend/server.test.js tests/simulator.test.mjs tests/docs.test.mjs 
 ```
 
 - `backend/server.test.js`: バックエンドの遅延、正常性の確認、CORS の事前確認。
-- `tests/simulator.test.mjs`: headless Chrome でシミュレーターを動かします。「要求を送信」や「テスト要求を送る」を押したときに、予測が入力欄 (ヘッダー、メソッド、パス、クエリ、クライアント IP) に従うこと、テスト要求が入力欄の要求を送ること (ローカルの代役ゲートウェイで確認)、ポート 8080、8090、8110〜8140 では要求で振り分けないと表示すること、ポート 8140 で Cookie アフィニティを説明すること、ルールの編集で 100 件の上限をマップごとに数え、`(?i)` などの RE2 のフラグを受け付けること (先読みは受け付けない)、経路図のリスナーが要求のポートに従うこと (WAF に遮断された場合も)、保存した設定がそのまま読み込まれることを確かめます。Chrome が見つからないときはスキップします。場所は `CHROME_PATH` で指定できます。
+- `tests/simulator.test.mjs`: headless Chrome でシミュレーターを動かします。「リクエストを送信」や「テストリクエストを送る」を押したときに、予測が入力欄 (ヘッダー、メソッド、パス、クエリ、クライアント IP) に従うこと、テストリクエストが入力欄のリクエストを送ること (ローカルの代役ゲートウェイで確認)、ポート 8080、8090、8110〜8140 ではリクエストで振り分けないと表示すること、ポート 8140 で Cookie アフィニティを説明すること、ルールの編集で 100 件の上限をマップごとに数え、`(?i)` などの RE2 のフラグを受け付けること (先読みは受け付けない)、経路図のリスナーがリクエストのポートに従うこと (WAF に遮断された場合も)、保存した設定がそのまま読み込まれることを確かめます。Chrome が見つからないときはスキップします。場所は `CHROME_PATH` で指定できます。
 - `tests/pools-conf.test.mjs`: バックエンドのサーバーの一覧 (`backend/pools.conf`、`backend/pools-canary.conf`) が 1 行 5 項目でポートが重複しないこと、`srv-aff-a` と `srv-aff-b` が 8084 番であること、`deploy/main.bicep` で Cookie アフィニティが有効なのは `hs-8084` だけであることを確かめます。
 - `tests/docs.test.mjs`: ドキュメントの各ページで、h1〜h4 の見出しが自分へのリンクを持つこと、id が重複しないこと、英語版と日本語版が同じアンカーを使うことを確かめます。
 - GitHub Actions (`.github/workflows/test.yml`) が、pull request ごとと `main` への push ごとに同じコマンドを実行します。
 
 ## 補足
 
-- WAF はルーティングより前に評価されます。User-Agent に `agw-block-demo` を含む要求は、どのクライアントからでも 403 になります。ルールはテンプレートの `BlockDemoUA` (優先度 12) です。
+- WAF はルーティングより前に評価されます。User-Agent に `agw-block-demo` を含むリクエストは、どのクライアントからでも 403 になります。ルールはテンプレートの `BlockDemoUA` (優先度 12) です。
   ```bash
   curl -i -A "agw-block-demo" http://<ゲートウェイのパブリック IP>/app/home   # → 403
   curl -i http://<ゲートウェイのパブリック IP>/app/home                        # → 200
