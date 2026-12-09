@@ -3,7 +3,10 @@
 // keeps location.hash, so a link to #agw-2 must reach the same heading in both languages).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const pairs = [
   ["docs/agw-advanced-routing-demo-guide.html", "docs/agw-advanced-routing-demo-guide_ja.html"],
@@ -55,6 +58,22 @@ test("the Pages workflow runs when any published docs file changes", () => {
   const copied = [...build.matchAll(/^cp (docs\/\S+)/gm)].map((m) => m[1]);
   const paths = [...workflow.matchAll(/^\s+- (\S+)$/gm)].map((m) => m[1]);
   for (const f of [...loop, ...copied]) assert.ok(paths.includes(f), `${f} is published but not in pages.yml paths`);
+});
+
+// The site publishes the simulator next to the docs, and every link between them stays inside the site.
+test("the Pages build publishes the simulator and links to it within the site", () => {
+  const out = mkdtempSync(join(tmpdir(), "pages-"));
+  execFileSync("bash", [".github/pages/build.sh", out], { cwd: new URL("..", import.meta.url), stdio: "ignore" });
+  const sim = readFileSync(join(out, "agw-routing-simulator.html"), "utf8");
+  for (const f of ["agw-advanced-routing-demo-guide.html", "agw-advanced-routing-demo-guide_ja.html"]) {
+    const page = readFileSync(join(out, f), "utf8");
+    assert.match(page, /href="agw-routing-simulator\.html\?lang=(en|ja)"/, f);
+    assert.doesNotMatch(page, /github\.com\/[^"]*\/blob\/main\/agw-routing-simulator\.html/, f);
+  }
+  assert.doesNotMatch(sim, /"docs\//);
+  assert.match(sim, /href="agw-e2e-faq\.html\?lang=en"/);
+  const workflow = readFileSync(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
+  assert.match(workflow, /^\s+- agw-routing-simulator\.html$/m);
 });
 
 // The figure specs (docs/e2e-figures.js) must not claim more than the FAQ says.
