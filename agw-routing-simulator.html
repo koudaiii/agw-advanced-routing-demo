@@ -807,7 +807,7 @@
             each finishes. The results appear under &quot;Real response&quot;, with the total time and the average
             response time per pool › server.</p>
           <div style="inline-size:110px"><label for="testN" data-ja="件数">Count</label><input id="testN" type="number"
-              min="1" max="1000" value="100" class="mono"></div>
+              min="1" max="100" value="100" class="mono"></div>
           <button type="button" id="testBtn" class="primary small" data-ja="テストリクエストを送る">Send test requests</button>
           <span class="note" id="testState"></span>
           <div class="err" style="border-left:3px solid var(--line-soft);padding-left:10px">
@@ -2198,6 +2198,7 @@
       // Answers are kept in order. Results are shown 50 at a time (paging); cancel stops the requests not yet sent.
       const TEST_PAGE = 50;
       const TEST_TIMEOUT_MS = 10000; // per request, the same as a single "Send"
+      const TEST_MAX = 100; // test requests per click
       // Requests kept open at once. Browsers allow about 6 HTTP/1.1 connections per host and port, and Least Connections
       // only shows its effect when the next request arrives while a slow server still holds earlier ones (#83).
       const TEST_CONCURRENCY = 6;
@@ -2229,7 +2230,9 @@
         state.sent = r; state.ev = evaluate(state.config, r); state.live = null;
         renderAll();
         const port = Number(r.port) || 80;
-        const n = Number($("testN").value) || 100;
+        // The input's max does not stop a typed value, so the count is capped here too.
+        const n = Math.min(Math.max(Math.floor(Number($("testN").value)) || 100, 1), TEST_MAX);
+        $("testN").value = n;
         if (r.method === "CONNECT") { state_.textContent = CONNECT_ERROR(); out.replaceChildren(); return; }
         // Each test request is the request in the form (method, path, query, headers), the same as "Send request".
         const { url, headers } = gatewayRequest(r);
