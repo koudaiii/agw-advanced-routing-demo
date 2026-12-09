@@ -204,6 +204,16 @@ test("Send test requests: the prediction and the requests follow the form", { sk
   assert.match(second.s, /pool-partner/);
 });
 
+test("Send test requests: the count is capped at 100", { skip }, async () => {
+  await open("en");
+  await page(`t.set("backendUrl", ${JSON.stringify(gatewayUrl)}); await t.wait(500);`);
+  received = [];
+  const max = await page(`return t.$("testN").max;`);
+  await page(`t.preset("^Default$"); await t.testRequests(250); return 0;`);
+  assert.equal(max, "100");
+  assert.equal(received.length, 100);
+});
+
 for (const lang of ["en", "ja"]) {
   test(`ports that ignore the request say so, and a header change does not change their prediction (${lang})`, { skip }, async () => {
     await open(lang);
