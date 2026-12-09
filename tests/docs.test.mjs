@@ -73,6 +73,7 @@ test("the Pages build publishes the simulator and links to it within the site", 
   for (const f of readdirSync(out).filter((f) => f.endsWith(".html"))) {
     assert.doesNotMatch(readFileSync(join(out, f), "utf8"), /href="https:\/\/koudaiii\.com\/agw-advanced-routing-demo/, `${f} links to its own site by absolute URL`);
   }
+  assert.equal(readFileSync(join(out, "index.html"), "utf8"), sim, "the top page is the simulator");
   assert.doesNotMatch(sim, /"docs\//);
   assert.match(sim, /href="agw-e2e-faq\.html\?lang=en"/);
   const workflow = readFileSync(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");

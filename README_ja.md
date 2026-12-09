@@ -73,7 +73,7 @@
 | `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `AGW_PUBLIC_IP=<IP> ./e2e.sh`。実行のしかたと結果の読み方は [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html) (`docs/agw-e2e-faq_ja.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | ワークショップを進めるためのエージェント スキル (「AI エージェントでワークショップを進める」を参照)。`.claude/skills` はここへのリンクです |
 | `docs/images/` | この README で使うスクリーンショット |
-| `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイド、Ignite 2026 の発表まとめ、実機確認の FAQ、シミュレーターを GitHub Pages で公開します。シミュレーターのテストリクエストは、読者自身のブラウザーから 1 回につき最大 100 件送ります。トップ ページ (`index.html`) は英語ガイドのコピーで、日本語のブラウザーでは日本語ガイドを開きます。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、リポジトリ全体が公開されます |
+| `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイド、Ignite 2026 の発表まとめ、実機確認の FAQ、シミュレーターを GitHub Pages で公開します。シミュレーターのテストリクエストは、読者自身のブラウザーから 1 回につき最大 100 件送ります。トップ ページ (`index.html`) はシミュレーターのコピーで、ブラウザーの言語に合わせて日本語か英語で表示します。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、リポジトリ全体が公開されます |
 
 ## 手順
 
