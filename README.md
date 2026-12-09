@@ -73,7 +73,7 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 | `deploy/e2e.sh` | End-to-end checks on the real gateway for behavior the simulator assumes: rule overlap, case, duplicate headers, path normalization, query strings, WAF on every listener, and pool selection counts. Prints PASS / FAIL / OBSERVE (not yet confirmed). It does not change the gateway: `AGW_PUBLIC_IP=<IP> ./e2e.sh`. How to run it and read the results: [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html) (`docs/agw-e2e-faq.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | Agent skill for running the workshop (see "Running the workshop with an AI agent"). `.claude/skills` links here |
 | `docs/images/` | Screenshots used in this README |
-| `.github/workflows/pages.yml` / `.github/pages/build.sh` | Publishes the build guide, the Ignite 2026 summary, the e2e FAQ, and the simulator to GitHub Pages. The simulator sends at most 100 test requests per click, from the reader's own browser. The top page (`index.html`) is a copy of the English guide; it opens the Japanese guide in a Japanese browser. Needs Settings → Pages → Source: "GitHub Actions"; with "Deploy from a branch", the whole repository would be published |
+| `.github/workflows/pages.yml` / `.github/pages/build.sh` | Publishes the build guide, the Ignite 2026 summary, the e2e FAQ, and the simulator to GitHub Pages. The simulator sends at most 100 test requests per click, from the reader's own browser. The top page (`index.html`) is a copy of the simulator; it shows Japanese or English from the browser language. Needs Settings → Pages → Source: "GitHub Actions"; with "Deploy from a branch", the whole repository would be published |
 
 ## Steps
 
