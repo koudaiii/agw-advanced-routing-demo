@@ -131,7 +131,7 @@ The rule `rule-priority` (Advanced, priority 300) uses the map `priorityMap`. In
 
 - Check: `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100`
 - Stop and restore by hand: `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` stops the server `srv-primary` on VM 2. The switch takes about 2–3 minutes. `systemctl start agw-srv@srv-primary` restores it, and requests go to `pool-primary` again. The server serves port 8090 only, so the other ports are not affected.
-- The simulator's "Test requests" button sends the request in the form (method, path, query, and headers, the same as "Send request") the chosen number of times and counts which pool and server answered (for example `pool-primary › srv-primary`). The results appear under "Real response". A request with no response within 10 seconds is counted as failed.
+- The simulator's "Test requests" button sends the request in the form (method, path, query, and headers, the same as "Send request") the chosen number of times (at most 100) and counts which pool and server answered (for example `pool-primary › srv-primary`). The results appear under "Real response". A request with no response within 10 seconds is counted as failed.
 
 ### Feature flag (port 8100)
 

@@ -131,7 +131,7 @@ client --:8080--> listener-canary --> rule-canary (Advanced)
 
 - 確認: `AGW_PUBLIC_IP=<IP> ./canary-check.sh priority /app/home 100`
 - 停止と復旧 (手動): `az vm run-command invoke -g rg-agw-advrouting-demo -n agwdemo-backend-canary --command-id RunShellScript --scripts "systemctl stop agw-srv@srv-primary"` で VM 2 のサーバー `srv-primary` を止めます。切り替わるまで約 2〜3 分かかります。`systemctl start agw-srv@srv-primary` で戻すと、また `pool-primary` に送られます。このサーバーは 8090 番だけに使われているため、ほかのポートには影響しません。
-- シミュレーターの「テストリクエスト」は、入力欄のリクエスト (メソッド、パス、クエリ、ヘッダー。「リクエストを送信」と同じ) を件数分送り、どのプールのどのサーバーに届いたかを数えます (例: `pool-primary › srv-primary`)。結果は「実機の応答」に表示します。10 秒以内に応答がないリクエストは、失敗として数えます。
+- シミュレーターの「テストリクエスト」は、入力欄のリクエスト (メソッド、パス、クエリ、ヘッダー。「リクエストを送信」と同じ) を件数分 (最大 100 件) 送り、どのプールのどのサーバーに届いたかを数えます (例: `pool-primary › srv-primary`)。結果は「実機の応答」に表示します。10 秒以内に応答がないリクエストは、失敗として数えます。
 
 ### 機能フラグ (ポート 8100)
 

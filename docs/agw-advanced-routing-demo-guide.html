@@ -1355,7 +1355,7 @@ if (req.method === "OPTIONS" &amp;&amp; req.headers["access-control-request-meth
 
       <h3 id="front-3">5.3 Test requests (many requests at once) <a class="hlink" href="#front-3"
           aria-label="Link to this heading">#</a></h3>
-      <p>"Send test requests" sends the selected request to its port the given number of times (100 by default), keeping
+      <p>"Send test requests" sends the selected request to its port the given number of times (100 by default, at most 100), keeping
         6 open at a time, and shows under "Real response" which pool › server answered each one, the average time per
         pool › server, and the total time. Use it for the ports where one request says little: the canary (8080),
         priority-based selection (8090), and server selection (8110 / 8120 / 8130). Each request is the one in the form
