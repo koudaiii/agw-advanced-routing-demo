@@ -204,6 +204,19 @@ test("Send test requests: the prediction and the requests follow the form", { sk
   assert.match(second.s, /pool-partner/);
 });
 
+// The published page is HTTPS and the demo gateway is HTTP, so the browser blocks live requests there.
+for (const lang of ["en", "ja"]) {
+  test(`over HTTPS the page says live requests need the local file (${lang})`, { skip }, async () => {
+    await open(lang);
+    const r = await page(`const n = t.$("httpsNote"); const local = n.hidden;
+      window.simShowHttpsNote("https:"); return { local, hosted: n.hidden, text: n.textContent };`);
+    assert.equal(r.local, true);
+    assert.equal(r.hosted, false);
+    assert.match(r.text, lang === "ja" ? /HTTP/ : /HTTP/);
+    assert.match(r.text, lang === "ja" ? /ダウンロード/ : /download/i);
+  });
+}
+
 test("Send test requests: the count is capped at 100", { skip }, async () => {
   await open("en");
   await page(`t.set("backendUrl", ${JSON.stringify(gatewayUrl)}); await t.wait(500);`);

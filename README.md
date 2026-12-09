@@ -6,7 +6,7 @@ A demo of [Azure Application Gateway advanced routing rules (preview)](https://l
 
 For what was announced, see the summary of the Application Gateway announcements at Microsoft Ignite 2026: [Markdown](docs/agw-ignite-2026-announcements.md) / [web page](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements.html).
 
-**Simulator** ([web page](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=en), or open `agw-routing-simulator.html` in a browser): pick a request on the left; the route diagram and the prediction show which pool and server answer it. With a gateway URL, it also sends the request and shows the real response next to the prediction.
+**Simulator** ([web page](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=en), or open `agw-routing-simulator.html` in a browser; the web page is HTTPS, so sending to the HTTP gateway works only from the file): pick a request on the left; the route diagram and the prediction show which pool and server answer it. With a gateway URL, it also sends the request and shows the real response next to the prediction.
 
 ![The simulator: request presets and form on the left, the route diagram from client through WAF and rules to pools and servers, and the predicted response](docs/images/simulator.png)
 

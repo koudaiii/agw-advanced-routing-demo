@@ -6,7 +6,7 @@
 
 発表の内容は、Microsoft Ignite 2026 の Application Gateway の発表まとめを参照してください: [Markdown](docs/agw-ignite-2026-announcements_ja.md) / [Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements_ja.html)。
 
-**シミュレーター** ([Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=ja)。`agw-routing-simulator.html` をブラウザーで開いても使えます): 左でリクエストを選ぶと、経路図と予測に、どのプールのどのサーバーが応答するかが表示されます。ゲートウェイ URL を入れると実機にもリクエストを送り、実機の応答を予測と並べて表示します。
+**シミュレーター** ([Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=ja)。`agw-routing-simulator.html` をブラウザーで開いても使えます。Web ページは HTTPS なので、HTTP のゲートウェイへの送信はファイルから行います): 左でリクエストを選ぶと、経路図と予測に、どのプールのどのサーバーが応答するかが表示されます。ゲートウェイ URL を入れると実機にもリクエストを送り、実機の応答を予測と並べて表示します。
 
 ![シミュレーター: 左にリクエストのプリセットと入力欄、中央にクライアントから WAF とルールを経てプールとサーバーに至る経路図、下に予測した応答](docs/images/simulator_ja.png)
 
