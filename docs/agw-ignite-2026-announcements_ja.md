@@ -227,7 +227,7 @@ Application Gateway のデータプレーンをハードウェアの信頼され
 
 ## デモ環境での検証結果
 
-- 公開先：構築ガイド https://koudaiii.com/agw-advanced-routing-demo/ 、シミュレーターと Bicep 一式 https://github.com/koudaiii/agw-advanced-routing-demo
+- 公開先：[構築ガイド](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide_ja.html?lang=ja)、[シミュレーター](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=ja)、Bicep 一式 https://github.com/koudaiii/agw-advanced-routing-demo
 - 構成：WAF_v2（容量 1）、Basic リスナー 7 つ（:80 / :8080 / :8090 / :8100 / :8110 / :8120 / :8130）、Advanced ルール 4 つと Basic ルール 3 つを Bicep でデプロイ
 - Advanced routing の CLI コマンド（`advanced-routing-set` / `advanced-routing-map`）は Azure CLI 2.92.0 以降で使える。デモは Bicep でデプロイし、実機の確認に CLI を使う
 - 重み 90:10 のカナリア（100 件で 91 / 9）、ヘッダーによる機能フラグ（`X-Feature: new`）、最小正常割合 60% の優先度フェイルオーバーが動作した。プライマリ停止から切替まで約 2〜3 分

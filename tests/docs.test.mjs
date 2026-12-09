@@ -3,7 +3,7 @@
 // keeps location.hash, so a link to #agw-2 must reach the same heading in both languages).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync } from "node:fs";
+import { readFileSync, mkdtempSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,6 +69,9 @@ test("the Pages build publishes the simulator and links to it within the site", 
     const page = readFileSync(join(out, f), "utf8");
     assert.match(page, /href="agw-routing-simulator\.html\?lang=(en|ja)"/, f);
     assert.doesNotMatch(page, /github\.com\/[^"]*\/blob\/main\/agw-routing-simulator\.html/, f);
+  }
+  for (const f of readdirSync(out).filter((f) => f.endsWith(".html"))) {
+    assert.doesNotMatch(readFileSync(join(out, f), "utf8"), /href="https:\/\/koudaiii\.com\/agw-advanced-routing-demo/, `${f} links to its own site by absolute URL`);
   }
   assert.doesNotMatch(sim, /"docs\//);
   assert.match(sim, /href="agw-e2e-faq\.html\?lang=en"/);

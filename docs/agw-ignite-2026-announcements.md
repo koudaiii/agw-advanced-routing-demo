@@ -227,7 +227,7 @@ All of these are previews. Decide on production use after GA and the Learn updat
 
 ## Results in the demo environment
 
-- Published: build guide https://koudaiii.com/agw-advanced-routing-demo/ , simulator and Bicep https://github.com/koudaiii/agw-advanced-routing-demo
+- Published: [build guide](https://koudaiii.com/agw-advanced-routing-demo/agw-advanced-routing-demo-guide.html), [simulator](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=en), and the Bicep files at https://github.com/koudaiii/agw-advanced-routing-demo
 - Setup: WAF_v2 (capacity 1), 7 Basic listeners (:80 / :8080 / :8090 / :8100 / :8110 / :8120 / :8130), 4 Advanced rules and 3 Basic rules deployed with Bicep
 - The Advanced routing CLI commands (`advanced-routing-set` / `advanced-routing-map`) are available in Azure CLI 2.92.0 and later. The demo deploys with Bicep and uses the CLI to check the real gateway
 - A 90:10 weighted canary (91 / 9 over 100 requests), a header feature flag (`X-Feature: new`), and priority failover with a 60% minimum healthy percentage worked. The switch took about 2–3 minutes after the primary was stopped
