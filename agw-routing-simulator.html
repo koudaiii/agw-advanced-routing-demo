@@ -775,6 +775,11 @@
     <div>
       <label for="backendUrl" data-ja="ゲートウェイ URL (空ならオフライン)">Gateway URL (empty = offline)</label>
       <input id="backendUrl" class="mono" placeholder="http://20.x.x.x" autocomplete="off">
+      <p class="note" id="httpsNote" hidden
+        data-ja="この Web ページ (HTTPS) からは、HTTP のゲートウェイに送れません (ブラウザーが止めます)。実機に送るときは、リポジトリから agw-routing-simulator.html をダウンロードして、ブラウザーで開いてください。オフラインの予測は、このページでも使えます。">
+        This web page (HTTPS) cannot send to the HTTP gateway (the browser blocks it). To send to the real gateway,
+        download agw-routing-simulator.html from the repository and open the file in a browser. The offline
+        prediction works on this page too.</p>
     </div>
   </header>
 
@@ -1015,6 +1020,9 @@
         document.querySelectorAll("[data-ja-aria-label]").forEach((n) => { n.setAttribute("aria-label", n.dataset.jaAriaLabel); });
       }
       document.getElementById("guideLink").href = L("docs/agw-advanced-routing-demo-guide_ja.html?lang=ja", "docs/agw-advanced-routing-demo-guide.html?lang=en");
+      // On an HTTPS page (GitHub Pages) the browser blocks requests to the HTTP gateway (mixed content), so say so.
+      window.simShowHttpsNote = (protocol) => { document.getElementById("httpsNote").hidden = protocol !== "https:"; };
+      window.simShowHttpsNote(window.location.protocol);
       // ---------- data ----------
       const POOLS = [
         { id: "pool-web", label: L("Web (既定)", "Web (default)"), port: 8080, color: "#334155" },

@@ -1,4 +1,4 @@
-# Publishes only the build guide, the Ignite 2026 summary, and the e2e FAQ (with its figure script) to GitHub Pages. The simulator is left out on purpose (see .github/pages/build.sh).
+# Publishes the build guide, the Ignite 2026 summary, the e2e FAQ (with its figure script), and the simulator to GitHub Pages (see .github/pages/build.sh).
 # Needs Settings → Pages → Source: "GitHub Actions".
 name: Publish guide
 
@@ -13,6 +13,7 @@ on:
       - docs/agw-e2e-faq.html
       - docs/agw-e2e-faq_ja.html
       - docs/e2e-figures.js
+      - agw-routing-simulator.html
       - .github/pages/**
       - .github/workflows/pages.yml
   workflow_dispatch:
