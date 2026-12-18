@@ -851,6 +851,183 @@ test("the answering-backend heading says pool › server in both languages", { s
   }
 });
 
+test("the simulator's guide, FAQ and slide links preserve its language", { skip }, async () => {
+  for (const lang of ["en", "ja"]) {
+    await open(lang);
+    const suffix = lang === "ja" ? "_ja" : "";
+    assert.deepEqual(await evaluate(`["guideLink", "faqLink", "slidesLink"].map(id => document.getElementById(id)?.getAttribute("href"))`), [
+      `docs/agw-advanced-routing-demo-guide${suffix}.html?lang=${lang}`,
+      `docs/agw-e2e-faq${suffix}.html?lang=${lang}`,
+      `docs/agw-ignite-2026-slides${suffix}.html?lang=${lang}`,
+    ]);
+    assert.equal(await evaluate(`document.getElementById("slidesLink").textContent`), lang === "ja" ? "スライド" : "Slides");
+  }
+});
+
+async function openSlides(lang = "en", hash = "") {
+  const file = `agw-ignite-2026-slides${lang === "ja" ? "_ja" : ""}.html`;
+  const url = new URL(`docs/${file}`, new URL("../", import.meta.url));
+  url.search = `lang=${lang}`;
+  url.hash = hash;
+  await cdp("Page.navigate", { url: url.href });
+  for (let i = 0; i < 50; i++) {
+    if (await evaluate(`!!document.querySelector(".slide.is-active")`)) return;
+    await sleep(50);
+  }
+  assert.fail("slides did not initialize");
+}
+
+async function slideKey(key, code = key) {
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key, code });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code });
+}
+
+for (const lang of ["en", "ja"]) {
+  test(`slides: navigation, staged diagrams, language links and history (${lang})`, { skip }, async () => {
+    await openSlides(lang, "request-flow");
+    const initial = await evaluate(`({
+      count: document.querySelectorAll(".slide").length,
+      active: document.querySelector(".slide.is-active").id,
+      visible: [...document.querySelectorAll(".slide")].filter(s => !s.hidden).length,
+      steps: document.querySelectorAll(".slide.is-active .is-pending").length
+    })`);
+    assert.equal(initial.count, 16);
+    assert.equal(initial.active, "request-flow");
+    assert.equal(initial.visible, 1);
+    assert.ok(initial.steps > 0);
+    await slideKey("ArrowRight");
+    assert.equal(await evaluate(`document.querySelectorAll(".slide.is-active .is-pending").length`), initial.steps - 1);
+    assert.equal(await evaluate(`location.hash`), "#request-flow");
+    await slideKey("ArrowLeft");
+    assert.equal(await evaluate(`document.querySelectorAll(".slide.is-active .is-pending").length`), initial.steps);
+    await evaluate(`document.getElementById("slide-picker").value = "cookie-affinity"; document.getElementById("slide-picker").dispatchEvent(new Event("change"))`);
+    assert.equal(await evaluate(`location.hash`), "#cookie-affinity");
+    assert.equal(await evaluate(`new URL(document.getElementById("language-link").href).hash`), "#cookie-affinity");
+    await evaluate(`history.back()`);
+    for (let i = 0; i < 30 && await evaluate(`document.querySelector(".slide.is-active").id`) !== "request-flow"; i++) await sleep(30);
+    assert.equal(await evaluate(`document.querySelector(".slide.is-active").id`), "request-flow");
+    await slideKey("End");
+    assert.equal(await evaluate(`document.querySelector(".slide.is-active").id`), "takeaways");
+    assert.equal(await evaluate(`document.getElementById("next-slide").disabled`), true);
+    await slideKey("Home");
+    assert.equal(await evaluate(`document.querySelector(".slide.is-active").id`), "overview");
+    assert.equal(await evaluate(`document.getElementById("previous-slide").disabled`), true);
+    await evaluate(`document.getElementById("next-slide").click()`);
+    assert.equal(await evaluate(`document.querySelector(".slide.is-active").id`), "announcements");
+  });
+}
+
+test("slides: print includes every slide and reveal; mobile controls stay within the viewport", { skip }, async () => {
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await openSlides("ja", "cookie-affinity");
+  assert.ok(await evaluate(`document.querySelector(".slide.is-active").textContent.includes("0:100")`));
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector(".slide.is-active [data-reveal]")).transitionDuration`), "0s");
+  await cdp("Emulation.setEmulatedMedia", { media: "print" });
+  const printed = await evaluate(`({
+    slides: [...document.querySelectorAll(".slide")].filter(s => getComputedStyle(s).display !== "none").length,
+    pending: [...document.querySelectorAll(".is-pending")].map(s => ({ slide: s.closest(".slide").id, opacity: getComputedStyle(s).opacity, visibility: getComputedStyle(s).visibility, transition: getComputedStyle(s).transition })).filter(s => s.visibility === "hidden" || s.opacity !== "1"),
+    controls: getComputedStyle(document.querySelector(".controls")).display
+  })`);
+  assert.equal(printed.slides, 16);
+  assert.deepEqual(printed.pending, []);
+  assert.equal(printed.controls, "none");
+  await cdp("Emulation.setEmulatedMedia", { media: "screen" });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
+  try {
+    assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), "mobile page overflows");
+    assert.ok(await evaluate(`(() => { const r = document.querySelector(".controls").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`));
+    // Native select arrows change options on Linux; isolate the presentation's shortcut handler.
+    const pickerKey = await evaluate(`(() => {
+      const picker = document.getElementById("slide-picker");
+      picker.focus();
+      const event = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+      picker.dispatchEvent(event);
+      return { active: document.querySelector(".slide.is-active").id, prevented: event.defaultPrevented };
+    })()`);
+    assert.deepEqual(pickerKey, { active: "cookie-affinity", prevented: false }, "picker keys must not trigger presentation shortcuts");
+  } finally {
+    await cdp("Emulation.clearDeviceMetricsOverride");
+    await cdp("Emulation.setEmulatedMedia", { media: "", features: [] });
+  }
+});
+
+test("slides: invalid hashes recover and translated pages have matching anchors and working source links", { skip }, async () => {
+  await openSlides("en", "missing-slide");
+  assert.equal(await evaluate(`document.querySelector(".slide.is-active").id`), "overview");
+  const en = await evaluate(`[...document.querySelectorAll(".slide")].map(s => s.id)`);
+  await openSlides("ja");
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll(".slide")].map(s => s.id)`), en);
+  const links = await evaluate(`[...document.querySelectorAll(".source a, .resource-link")].map(a => a.href)`);
+  assert.ok(links.length >= 16);
+  for (const link of links) {
+    const url = new URL(link);
+    if (url.protocol !== "file:") continue;
+    const html = readFileSync(fileURLToPath(url), "utf8");
+    if (url.hash) assert.ok(html.includes(`id="${url.hash.slice(1)}"`), `missing target: ${link}`);
+  }
+});
+
+test("slides: every desktop slide fits on screen and keyboard navigation works after a button click", { skip }, async () => {
+  for (const lang of ["en", "ja"]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    try {
+      await openSlides(lang);
+      const overflow = await evaluate(`(() => {
+        const picker = document.getElementById("slide-picker"), bad = [];
+        for (const option of picker.options) {
+          picker.value = option.value; picker.dispatchEvent(new Event("change"));
+          const slide = document.querySelector(".slide.is-active"), rect = slide.getBoundingClientRect();
+          const controls = document.querySelector(".controls").getBoundingClientRect();
+          if (slide.scrollHeight > slide.clientHeight + 1 || rect.bottom > controls.top || controls.bottom > innerHeight)
+            bad.push({ id: slide.id, height: slide.clientHeight, content: slide.scrollHeight, bottom: rect.bottom, controls: controls.top });
+        }
+        return bad;
+      })()`);
+      assert.deepEqual(overflow, [], lang);
+      await slideKey("Home");
+      await evaluate(`document.getElementById("next-slide").focus(); document.getElementById("next-slide").click()`);
+      await slideKey("ArrowRight");
+      assert.equal(await evaluate(`document.querySelector(".slide.is-active").id`), "request-flow");
+    } finally {
+      await cdp("Emulation.clearDeviceMetricsOverride");
+    }
+  }
+});
+
+test("slides: print calls the browser and denied fullscreen requests show a usable fallback", { skip }, async () => {
+  await openSlides("en");
+  await evaluate(`window.__prints = 0; window.__fullscreenRequests = 0;
+    window.print = () => window.__prints++;
+    document.documentElement.requestFullscreen = async () => { window.__fullscreenRequests++; throw new TypeError("not granted"); };
+    document.getElementById("print-slides").click();
+    document.getElementById("fullscreen").click();`);
+  assert.equal(await evaluate(`window.__prints`), 1);
+  assert.equal(await evaluate(`window.__fullscreenRequests`), 1);
+  assert.match(await evaluate(`document.getElementById("position").textContent`), /not allowed.*browser's full-screen command/);
+  await slideKey("f", "KeyF");
+  assert.equal(await evaluate(`window.__fullscreenRequests`), 2);
+});
+
+test("slides: both languages use the guide's paper background, serif headings and note palette", { skip }, async () => {
+  const url = new URL("../docs/agw-advanced-routing-demo-guide.html?lang=en", import.meta.url);
+  await cdp("Page.navigate", { url: url.href });
+  await sleep(300);
+  const theme = await evaluate(`({
+    background: getComputedStyle(document.body).backgroundColor,
+    heading: getComputedStyle(document.querySelector("h1")).fontFamily,
+    note: getComputedStyle(document.querySelector(".note")).backgroundColor
+  })`);
+  for (const lang of ["en", "ja"]) {
+    await openSlides(lang);
+    assert.deepEqual(await evaluate(`({
+      background: getComputedStyle(document.body).backgroundColor,
+      heading: getComputedStyle(document.querySelector("h1")).fontFamily,
+      note: getComputedStyle(document.querySelector(".takeaway")).backgroundColor
+    })`), theme);
+    assert.equal(await evaluate(`getComputedStyle(document.documentElement).colorScheme`), "light");
+  }
+});
+
 test("no JavaScript errors", { skip }, () => {
   assert.deepEqual(pageErrors, []);
 });

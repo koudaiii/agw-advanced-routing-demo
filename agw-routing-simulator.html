@@ -767,7 +767,9 @@
     <span id="modeBadge" class="mode" data-ja="オフライン">Offline</span>
     <a class="guide-link" id="guideLink" href="docs/agw-advanced-routing-demo-guide.html?lang=en"
       data-ja="構築ガイド →">Guide</a>
-    <a class="guide-link" id="guideLink" href="docs/agw-e2e-faq.html?lang=en">FAQ</a>
+    <a class="guide-link" id="faqLink" href="docs/agw-e2e-faq.html?lang=en">FAQ</a>
+    <a class="guide-link" id="slidesLink" href="docs/agw-ignite-2026-slides.html?lang=en"
+      data-ja="スライド">Slides</a>
     <span class="guide-link" style="text-decoration:none"><a href="?lang=en" lang="en" hreflang="en"
         style="color:inherit">English</a> | <a href="?lang=ja" lang="ja" hreflang="ja"
         style="color:inherit">日本語</a></span>
@@ -1020,6 +1022,8 @@
         document.querySelectorAll("[data-ja-aria-label]").forEach((n) => { n.setAttribute("aria-label", n.dataset.jaAriaLabel); });
       }
       document.getElementById("guideLink").href = L("docs/agw-advanced-routing-demo-guide_ja.html?lang=ja", "docs/agw-advanced-routing-demo-guide.html?lang=en");
+      document.getElementById("faqLink").href = L("docs/agw-e2e-faq_ja.html?lang=ja", "docs/agw-e2e-faq.html?lang=en");
+      document.getElementById("slidesLink").href = L("docs/agw-ignite-2026-slides_ja.html?lang=ja", "docs/agw-ignite-2026-slides.html?lang=en");
       // On an HTTPS page (GitHub Pages) the browser blocks requests to the HTTP gateway (mixed content), so say so.
       window.simShowHttpsNote = (protocol) => { document.getElementById("httpsNote").hidden = protocol !== "https:"; };
       window.simShowHttpsNote(window.location.protocol);

@@ -6,6 +6,8 @@
 
 発表の内容は、Microsoft Ignite 2026 の Application Gateway の発表まとめを参照してください: [Markdown](docs/agw-ignite-2026-announcements_ja.md) / [Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements_ja.html)。
 
+**発表用スライド** ([日本語](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-slides_ja.html?lang=ja) / [English](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-slides.html?lang=en)): 発表の全体像、リクエストの流れ、実機で確かめたはまりどころを 16 枚で説明します。矢印キー / Space で段階表示とページ送り、F で全画面、「印刷 / PDF」で全スライドを印刷できます。ローカルでは `docs/agw-ignite-2026-slides_ja.html` をブラウザーで開き、日本語を選んでください。同じ場所の `ignite-slides.css` と `ignite-slides.js` も必要です。スライド自体は Azure にリクエストしません。
+
 **シミュレーター** ([Web ページ](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=ja)。`agw-routing-simulator.html` をブラウザーで開いても使えます。Web ページは HTTPS なので、HTTP のゲートウェイへの送信はファイルから行います): 左でリクエストを選ぶと、経路図と予測に、どのプールのどのサーバーが応答するかが表示されます。ゲートウェイ URL を入れると実機にもリクエストを送り、実機の応答を予測と並べて表示します。
 
 ![シミュレーター: 左にリクエストのプリセットと入力欄、中央にクライアントから WAF とルールを経てプールとサーバーに至る経路図、下に予測した応答](docs/images/simulator_ja.png)
@@ -58,6 +60,7 @@
 | `tests/simulator.test.mjs` | シミュレーターのブラウザー テスト (「テスト」を参照) |
 | `docs/agw-advanced-routing-demo-guide_ja.html` | 構築ガイド (日本語)。英語は `docs/agw-advanced-routing-demo-guide.html` |
 | `docs/agw-ignite-2026-announcements_ja.md` / `.html` | Microsoft Ignite 2026 の Application Gateway の発表まとめ (日本語)。デモ環境での検証結果を含みます。英語は `docs/agw-ignite-2026-announcements.md` / `.html` |
+| `docs/agw-ignite-2026-slides.html` / `_ja.html` | 英語・日本語の発表用ページ。テーマ、SVG 図、スライドの内容、ページ操作は `docs/ignite-slides.css` と `docs/ignite-slides.js` で共有します |
 | `backend/server.js` | 依存なしの Node.js バックエンド。1 つのプロセスが 1 台のサーバーです。どのサーバーが応答したかと、受信したリクエスト ヘッダー (Application Gateway が付けた `X-Forwarded-*` などを強調) を HTML か JSON で返します。サーバー名は応答ヘッダー `x-backend-srv` にも入ります。CORS 対応済み (`ALLOW_ORIGIN`、既定は `*`) |
 | `backend/pools.conf` | VM 1 のサーバー名・ポート・表示名・色・遅延。10 台 (`srv-web`、`srv-partner`、`srv-tenant`、`srv-api-v2`、`srv-mobile` がポート 8080–8083、8085。サーバー選択用に、3 秒遅れる `srv-slow` 8086 と `srv-rr-a` 8087。優先度用の `srv-standby` 8088 と機能フラグ用の `srv-flag-off` 8089。Cookie アフィニティ用の `srv-aff-a` 8084) |
 | `backend/pools-canary.conf` | VM 2 のサーバー (`srv-canary` 8080。サーバー選択用に `srv-fast` 8086 と `srv-rr-b` 8087。優先度用の `srv-primary` 8088 と機能フラグ用の `srv-flag-on` 8089。Cookie アフィニティ用の `srv-aff-b` 8084) |
@@ -73,7 +76,7 @@
 | `deploy/e2e.sh` | シミュレーターが前提としている挙動を実機で確かめる E2E テストです。ルールの重なり、大文字と小文字、重複したヘッダー、パスの正規化、クエリ文字列、全リスナーでの WAF、プール選択の件数を調べ、PASS / FAIL / OBSERVE (未確認の挙動) を表示します。ゲートウェイの構成は変えません: `AGW_PUBLIC_IP=<IP> ./e2e.sh`。実行のしかたと結果の読み方は [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq_ja.html) (`docs/agw-e2e-faq_ja.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | ワークショップを進めるためのエージェント スキル (「AI エージェントでワークショップを進める」を参照)。`.claude/skills` はここへのリンクです |
 | `docs/images/` | この README で使うスクリーンショット |
-| `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイド、Ignite 2026 の発表まとめ、実機確認の FAQ、シミュレーターを GitHub Pages で公開します。シミュレーターのテストリクエストは、読者自身のブラウザーから 1 回につき最大 100 件送ります。トップ ページ (`index.html`) はシミュレーターのコピーで、ブラウザーの言語に合わせて日本語か英語で表示します。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、リポジトリ全体が公開されます |
+| `.github/workflows/pages.yml` / `.github/pages/build.sh` | 構築ガイド、Ignite 2026 の発表まとめ・スライド、実機確認の FAQ、シミュレーターを GitHub Pages で公開します。シミュレーターのテストリクエストは、読者自身のブラウザーから 1 回につき最大 100 件送ります。トップ ページ (`index.html`) はシミュレーターのコピーで、ブラウザーの言語に合わせて日本語か英語で表示します。Settings → Pages → Source を「GitHub Actions」にする必要があります。「Deploy from a branch」にすると、リポジトリ全体が公開されます |
 
 ## 手順
 

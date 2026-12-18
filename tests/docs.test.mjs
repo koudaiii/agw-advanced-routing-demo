@@ -3,7 +3,7 @@
 // keeps location.hash, so a link to #agw-2 must reach the same heading in both languages).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, readdirSync } from "node:fs";
+import { readFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,6 +39,13 @@ for (const pair of pairs) {
       const { ids } = headings(file);
       const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
       assert.deepEqual(dup, []);
+    });
+
+    test(`${file}: links to the presentation in the same language`, () => {
+      const lang = file.endsWith("_ja.html") ? "ja" : "en";
+      const suffix = lang === "ja" ? "_ja" : "";
+      const html = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+      assert.ok(html.includes(`href="agw-ignite-2026-slides${suffix}.html?lang=${lang}"`));
     });
   }
 
@@ -76,8 +83,29 @@ test("the Pages build publishes the simulator and links to it within the site", 
   assert.equal(readFileSync(join(out, "index.html"), "utf8"), sim, "the top page is the simulator");
   assert.doesNotMatch(sim, /"docs\//);
   assert.match(sim, /href="agw-e2e-faq\.html\?lang=en"/);
+  assert.match(sim, /href="agw-ignite-2026-slides\.html\?lang=en"/);
   const workflow = readFileSync(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
   assert.match(workflow, /^\s+- agw-routing-simulator\.html$/m);
+});
+
+test("the Pages build publishes both slide decks and their local assets", () => {
+  const out = mkdtempSync(join(tmpdir(), "pages-slides-"));
+  try {
+    execFileSync("bash", [".github/pages/build.sh", out], { cwd: new URL("..", import.meta.url), stdio: "ignore" });
+    for (const suffix of ["", "_ja"]) {
+      const name = `agw-ignite-2026-slides${suffix}.html`;
+      const html = readFileSync(join(out, name), "utf8");
+      assert.match(html, /href="ignite-slides\.css"/);
+      assert.match(html, /src="ignite-slides\.js"/);
+      assert.match(html, /data-simulator="agw-routing-simulator\.html"/);
+      assert.equal(html, readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8").replace("../agw-routing-simulator.html", "agw-routing-simulator.html"));
+    }
+    for (const asset of ["ignite-slides.css", "ignite-slides.js"]) {
+      assert.equal(readFileSync(join(out, asset), "utf8"), readFileSync(new URL(`../docs/${asset}`, import.meta.url), "utf8"));
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 // The figure specs (docs/e2e-figures.js) must not claim more than the FAQ says.
