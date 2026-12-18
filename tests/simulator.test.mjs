@@ -936,9 +936,15 @@ test("slides: print includes every slide and reveal; mobile controls stay within
   try {
     assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), "mobile page overflows");
     assert.ok(await evaluate(`(() => { const r = document.querySelector(".controls").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`));
-    await evaluate(`document.getElementById("slide-picker").focus()`);
-    await slideKey("ArrowRight");
-    assert.equal(await evaluate(`document.querySelector(".slide.is-active").id`), "cookie-affinity", "picker keys must not navigate the deck");
+    // Native select arrows change options on Linux; isolate the presentation's shortcut handler.
+    const pickerKey = await evaluate(`(() => {
+      const picker = document.getElementById("slide-picker");
+      picker.focus();
+      const event = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+      picker.dispatchEvent(event);
+      return { active: document.querySelector(".slide.is-active").id, prevented: event.defaultPrevented };
+    })()`);
+    assert.deepEqual(pickerKey, { active: "cookie-affinity", prevented: false }, "picker keys must not trigger presentation shortcuts");
   } finally {
     await cdp("Emulation.clearDeviceMetricsOverride");
     await cdp("Emulation.setEmulatedMedia", { media: "", features: [] });
