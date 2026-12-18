@@ -1,4 +1,4 @@
-# Publishes the build guide, the Ignite 2026 summary, the e2e FAQ (with its figure script), and the simulator to GitHub Pages (see .github/pages/build.sh).
+# Publishes the build guide, the Ignite 2026 summary and slides, the e2e FAQ, and the simulator to GitHub Pages (see .github/pages/build.sh).
 # Needs Settings → Pages → Source: "GitHub Actions".
 name: Publish guide
 
@@ -10,6 +10,10 @@ on:
       - docs/agw-advanced-routing-demo-guide_ja.html
       - docs/agw-ignite-2026-announcements.html
       - docs/agw-ignite-2026-announcements_ja.html
+      - docs/agw-ignite-2026-slides.html
+      - docs/agw-ignite-2026-slides_ja.html
+      - docs/ignite-slides.css
+      - docs/ignite-slides.js
       - docs/agw-e2e-faq.html
       - docs/agw-e2e-faq_ja.html
       - docs/e2e-figures.js

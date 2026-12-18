@@ -6,6 +6,8 @@ A demo of [Azure Application Gateway advanced routing rules (preview)](https://l
 
 For what was announced, see the summary of the Application Gateway announcements at Microsoft Ignite 2026: [Markdown](docs/agw-ignite-2026-announcements.md) / [web page](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-announcements.html).
 
+**Presentation slides** ([English](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-slides.html?lang=en) / [日本語](https://koudaiii.com/agw-advanced-routing-demo/agw-ignite-2026-slides_ja.html?lang=ja)): 16 slides covering the announcements, request flow, and pitfalls verified on the real gateway. Use the arrow keys or Space for staged diagrams and navigation, F for full screen, and Print / PDF for all slides. For offline use, open `docs/agw-ignite-2026-slides.html` in a browser and choose English; keep `ignite-slides.css` and `ignite-slides.js` beside it. The slides make no Azure requests.
+
 **Simulator** ([web page](https://koudaiii.com/agw-advanced-routing-demo/agw-routing-simulator.html?lang=en), or open `agw-routing-simulator.html` in a browser; the web page is HTTPS, so sending to the HTTP gateway works only from the file): pick a request on the left; the route diagram and the prediction show which pool and server answer it. With a gateway URL, it also sends the request and shows the real response next to the prediction.
 
 ![The simulator: request presets and form on the left, the route diagram from client through WAF and rules to pools and servers, and the predicted response](docs/images/simulator.png)
@@ -58,6 +60,7 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 | `tests/simulator.test.mjs` | Browser tests for the simulator (see Tests) |
 | `docs/agw-advanced-routing-demo-guide.html` | Build guide (English). Japanese: `docs/agw-advanced-routing-demo-guide_ja.html` |
 | `docs/agw-ignite-2026-announcements.md` / `.html` | Summary of the Application Gateway announcements at Microsoft Ignite 2026 (English), with the demo environment's results. Japanese: `docs/agw-ignite-2026-announcements_ja.md` / `.html` |
+| `docs/agw-ignite-2026-slides.html` / `_ja.html` | English and Japanese presentation entry pages; share `docs/ignite-slides.css` and `docs/ignite-slides.js` for the theme, SVG diagrams, slide content, and navigation |
 | `backend/server.js` | Dependency-free Node.js backend. One process is one server. Returns which server answered and the request headers it received (the `X-Forwarded-*` headers added by Application Gateway are highlighted) as HTML or JSON. The server name is also in the `x-backend-srv` response header. CORS is enabled (`ALLOW_ORIGIN`, default `*`) |
 | `backend/pools.conf` | Server name, port, label, color, and delay for VM 1. Ten servers (`srv-web`, `srv-partner`, `srv-tenant`, `srv-api-v2`, `srv-mobile` on ports 8080–8083, 8085; for server selection `srv-slow` 8086 with a 3 s delay and `srv-rr-a` 8087; `srv-standby` 8088 for priority and `srv-flag-off` 8089 for the feature flag; `srv-aff-a` 8084 for cookie affinity) |
 | `backend/pools-canary.conf` | Servers for VM 2 (`srv-canary` 8080; for server selection `srv-fast` 8086 and `srv-rr-b` 8087; `srv-primary` 8088 for priority and `srv-flag-on` 8089 for the feature flag; `srv-aff-b` 8084 for cookie affinity) |
@@ -73,7 +76,7 @@ The diagrams are from Microsoft Learn: [Advanced load balancing on Azure Applica
 | `deploy/e2e.sh` | End-to-end checks on the real gateway for behavior the simulator assumes: rule overlap, case, duplicate headers, path normalization, query strings, WAF on every listener, and pool selection counts. Prints PASS / FAIL / OBSERVE (not yet confirmed). It does not change the gateway: `AGW_PUBLIC_IP=<IP> ./e2e.sh`. How to run it and read the results: [FAQ](https://koudaiii.com/agw-advanced-routing-demo/agw-e2e-faq.html) (`docs/agw-e2e-faq.html`) |
 | `.agents/skills/agw-advanced-routing-workshop/` | Agent skill for running the workshop (see "Running the workshop with an AI agent"). `.claude/skills` links here |
 | `docs/images/` | Screenshots used in this README |
-| `.github/workflows/pages.yml` / `.github/pages/build.sh` | Publishes the build guide, the Ignite 2026 summary, the e2e FAQ, and the simulator to GitHub Pages. The simulator sends at most 100 test requests per click, from the reader's own browser. The top page (`index.html`) is a copy of the simulator; it shows Japanese or English from the browser language. Needs Settings → Pages → Source: "GitHub Actions"; with "Deploy from a branch", the whole repository would be published |
+| `.github/workflows/pages.yml` / `.github/pages/build.sh` | Publishes the build guide, the Ignite 2026 summary and slides, the e2e FAQ, and the simulator to GitHub Pages. The simulator sends at most 100 test requests per click, from the reader's own browser. The top page (`index.html`) is a copy of the simulator; it shows Japanese or English from the browser language. Needs Settings → Pages → Source: "GitHub Actions"; with "Deploy from a branch", the whole repository would be published |
 
 ## Steps
 
